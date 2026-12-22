@@ -288,11 +288,14 @@ namespace DanGian.TamCuc
         /// Bộ được dùng để chưng: đôi từ <see cref="RuleSet.ChungMaxPairStrength"/> (mặc định đôi Xe đỏ) trở xuống,
         /// hoặc Xe–Pháo–Mã nếu luật cho phép.
         /// </summary>
-        public bool IsChungEligible(Combo combo)
+        public bool IsChungEligible(Combo combo) =>
+            IsChungEligible(_rules, combo.Type, combo.Strength, combo.Type == ComboType.Pair && !combo.Cards[0].SameFace(combo.Cards[1]));
+
+        /// <summary>Kiểm tra điều kiện chưng chỉ dựa trên kiểu bộ và sức mạnh (dùng chung cho bot).</summary>
+        public static bool IsChungEligible(RuleSet rules, ComboType type, int strength, bool isGeneralPair)
         {
-            if (combo.Type == ComboType.Pair)
-                return combo.Cards[0].SameFace(combo.Cards[1]) && combo.Strength <= _rules.ChungMaxPairStrength;
-            return combo.Type == ComboType.TrioLower && _rules.ChungAllowTrioLower;
+            if (type == ComboType.Pair) return !isGeneralPair && strength <= rules.ChungMaxPairStrength;
+            return type == ComboType.TrioLower && rules.ChungAllowTrioLower;
         }
 
         private bool HasBeatingOption(int seat, Combo best)

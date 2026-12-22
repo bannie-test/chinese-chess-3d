@@ -50,6 +50,19 @@ namespace DanGian.CoTuong
         public IReadOnlyList<CoTuongEvent> Events => _events;
         public IReadOnlyList<Move> MoveHistory => _history.Select(h => h.Move).ToArray();
 
+        /// <summary>Hash các thế cờ từ lần ăn quân gần nhất đến hiện tại (gồm cả thế hiện tại); bot dùng để tránh lặp nước.</summary>
+        public IReadOnlyList<ulong> RecentPositionHashes
+        {
+            get
+            {
+                var list = new List<ulong>();
+                int windowStart = _history.Count - PliesWithoutCapture;
+                if (windowStart == 0) list.Add(_startHash);
+                for (int i = Math.Max(0, windowStart - 1); i < _history.Count; i++) list.Add(_history[i].HashAfter);
+                return list;
+            }
+        }
+
         public IReadOnlyList<Move> LegalMoves =>
             Status != GameStatus.Ongoing ? (IReadOnlyList<Move>)Array.Empty<Move>() : (_legalCache ??= _position.GenerateLegalMoves());
 

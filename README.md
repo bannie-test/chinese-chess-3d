@@ -12,15 +12,18 @@ Unity (2021.2 trở lên) và cũng chạy được trên server .NET để làm
 src/
   DanGian.Core/       RNG tất định (xoshiro256**), MatchMode, IGameEvent, RuleViolationException
   DanGian.TamCuc/     Bộ bài 32 lá, nhận diện / so sánh bộ, RuleSet cấu hình được, luồng ván 4 người, chưng lượt chót,
-                      PlayerView (che bài người khác), sự kiện có che, hook modifier (lá Bùa), RandomBot
+                      PlayerView (che bài người khác), sự kiện có che, hook modifier (lá Bùa),
+                      Bots/: bot Heuristic và Monte Carlo (4 mức), gợi ý nước đi
   DanGian.CoTuong/    Bàn 9x10, sinh nước đúng luật (cản chân Mã, mắt Tượng, ngòi Pháo, lộ mặt tướng),
-                      FEN, ICCS, Zobrist, chiếu bí / hết nước, lặp nước, chiếu dai, giới hạn nước, hồi nước (chỉ Solo)
+                      FEN, ICCS, Zobrist, chiếu bí / hết nước, lặp nước, chiếu dai, giới hạn nước, hồi nước (chỉ Solo),
+                      Bots/: alpha-beta có iterative deepening, quiescence, bảng chuyển vị (4 mức), gợi ý nước đi
   DanGian.Cosmetics/  Catalog + CosmeticPolicy, Inventory, Loadout, PublicSnapshot, EmoteThrottle
 tests/
-  DanGian.Tests/      52 test: perft cờ tướng, 2000 ván Tam cúc mô phỏng, test kiến trúc công bằng
+  DanGian.Tests/      69 test: perft cờ tướng, 2000 ván Tam cúc mô phỏng, sức mạnh bot, test kiến trúc công bằng
 docs/
   tam-cuc-rules.md    Luật Tam cúc chuẩn đã xác nhận và các tuỳ chọn
   fairness.md         Thiết kế "bán đồ đẹp mà không phá công bằng"
+  bots.md             Bot AI: các mức, cách hoạt động, số đo sức mạnh
 ```
 
 ## Chạy test

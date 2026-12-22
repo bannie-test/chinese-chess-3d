@@ -36,6 +36,7 @@ namespace DanGian.CoTuong
         public static Position Initial() => FromFen(InitialFen);
 
         public Piece this[int square] => new Piece(_board[square]);
+        internal sbyte RawAt(int square) => _board[square];
         public Piece At(int file, int rank) => new Piece(_board[Square.Of(file, rank)]);
         public int GeneralSquare(Side side) => _generalSq[(int)side];
 

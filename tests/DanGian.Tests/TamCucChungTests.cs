@@ -12,17 +12,17 @@ namespace DanGian.Tests
     /// </summary>
     public class TamCucChungTests
     {
-        private static readonly Card[] StrongSingles =
+        internal static readonly Card[] StrongSingles =
         {
             R(CardRank.General), B(CardRank.General), R(CardRank.Advisor, 0),
             R(CardRank.Advisor, 1), R(CardRank.Elephant, 0), R(CardRank.Elephant, 1),
         };
 
-        private static readonly Card[] BlackSoldierPair = { B(CardRank.Soldier, 0), B(CardRank.Soldier, 1) };
+        internal static readonly Card[] BlackSoldierPair = { B(CardRank.Soldier, 0), B(CardRank.Soldier, 1) };
         private static readonly Card[] RedSoldierPair = { R(CardRank.Soldier, 0), R(CardRank.Soldier, 1) };
 
         /// <summary>Ghế 0 thắng 6 lượt lẻ đầu (người khác úp), giữ lại 2 lá cho lượt chót.</summary>
-        private static TamCucGame PlayToLastTrick(Card[] seat0Singles, Card[] seat0Keep, Card[]? seat1Keep = null, RuleSet? rules = null)
+        internal static TamCucGame PlayToLastTrick(Card[] seat0Singles, Card[] seat0Keep, Card[]? seat1Keep = null, RuleSet? rules = null)
         {
             seat1Keep ??= new Card[0];
             var g = Game(new[] { seat0Singles.Concat(seat0Keep).ToArray(), seat1Keep }, rules);
