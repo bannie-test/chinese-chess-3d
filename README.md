@@ -1,0 +1,55 @@
+# Dân Gian 3D: lõi luật
+
+Lõi luật thuần C# cho game mobile **Cờ tướng** và **Tam cúc**, cùng hệ thống **vật phẩm trang trí**
+(skin, animation, huy hiệu) được thiết kế để không thể ảnh hưởng tới kết quả ván đấu.
+
+Toàn bộ code không phụ thuộc Unity: build cho `netstandard2.1`, dùng C# 9, nên chép thẳng được vào
+Unity (2021.2 trở lên) và cũng chạy được trên server .NET để làm trọng tài khi đấu online.
+
+## Cấu trúc
+
+```
+src/
+  DanGian.Core/       RNG tất định (xoshiro256**), MatchMode, IGameEvent, RuleViolationException
+  DanGian.TamCuc/     Bộ bài 32 lá, nhận diện / so sánh bộ, RuleSet cấu hình được, luồng ván 4 người,
+                      PlayerView (che bài người khác), sự kiện có che, hook modifier (lá Bùa), RandomBot
+  DanGian.CoTuong/    Bàn 9x10, sinh nước đúng luật (cản chân Mã, mắt Tượng, ngòi Pháo, lộ mặt tướng),
+                      FEN, ICCS, Zobrist, chiếu bí / hết nước, lặp nước, chiếu dai, giới hạn nước, hồi nước (chỉ Solo)
+  DanGian.Cosmetics/  Catalog + CosmeticPolicy, Inventory, Loadout, PublicSnapshot, EmoteThrottle
+tests/
+  DanGian.Tests/      47 test: perft cờ tướng, 2000 ván Tam cúc mô phỏng, test kiến trúc công bằng
+docs/
+  tam-cuc-rules.md    Luật Tam cúc đang cài và các điểm CẦN XÁC NHẬN
+  fairness.md         Thiết kế "bán đồ đẹp mà không phá công bằng"
+```
+
+## Chạy test
+
+```bash
+dotnet test
+```
+
+## Dùng trong Unity
+
+Chép các thư mục `src/DanGian.*` vào `Assets/Scripts/Rules/`, mỗi thư mục kèm một file `.asmdef`
+(Core không phụ thuộc gì; TamCuc và CoTuong phụ thuộc Core; Cosmetics không phụ thuộc ai).
+Một cách khác là build ra DLL (`dotnet build -c Release`) rồi đặt vào `Assets/Plugins/`.
+
+Lớp hiển thị chỉ đọc `GetView(seat)` / `Position`, gửi thao tác qua `Play(...)` / `MakeMove(...)`,
+và nghe `Events` để chạy animation.
+
+## Ví dụ
+
+```csharp
+// Tam cúc
+var game = TamCucGame.Deal(RuleSet.Standard, seed: 123, firstLeader: 0);
+var view = game.GetView(0);                 // chỉ thấy bài mình
+var options = game.GetLegalPlays(0);        // gợi ý nước đi hợp lệ
+game.Play(0, options[0].Cards, options[0].FaceDown);
+
+// Cờ tướng
+var xq = new CoTuongGame();
+xq.MakeMove("h2e2");                        // Pháo 2 bình 5
+foreach (var e in xq.Events.OfType<MoveMadeEvent>())
+    if (e.IsCapture) { /* chạy animation ăn quân theo skin */ }
+```

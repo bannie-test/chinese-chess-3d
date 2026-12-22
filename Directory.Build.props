@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- Unity dùng C# 9 + .NET Standard 2.1: giữ lõi luật trong giới hạn này để chép thẳng vào Unity. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
