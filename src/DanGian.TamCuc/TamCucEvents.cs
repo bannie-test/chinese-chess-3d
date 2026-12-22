@@ -31,12 +31,6 @@ namespace DanGian.TamCuc
         }
     }
 
-    public sealed class ChungDeclaredEvent : TamCucEvent
-    {
-        public int Seat { get; }
-        public ChungDeclaredEvent(int sequence, int seat) : base(sequence) { Seat = seat; }
-    }
-
     public sealed class CardsPlayedEvent : TamCucEvent
     {
         public int Seat { get; }
@@ -53,8 +47,11 @@ namespace DanGian.TamCuc
         /// <summary>true nếu lượt ra này đang là bộ mạnh nhất trên chiếu.</summary>
         public bool IsNowWinning { get; }
 
+        /// <summary>Người dẫn lượt chót gọi chưng với bộ này.</summary>
+        public bool CalledChung { get; }
+
         public CardsPlayedEvent(int sequence, int seat, int trickIndex, bool faceDown, int cardCount,
-            IReadOnlyList<Card>? cards, Combo? combo, bool isNowWinning) : base(sequence)
+            IReadOnlyList<Card>? cards, Combo? combo, bool isNowWinning, bool calledChung = false) : base(sequence)
         {
             Seat = seat;
             TrickIndex = trickIndex;
@@ -63,6 +60,7 @@ namespace DanGian.TamCuc
             Cards = cards;
             Combo = combo;
             IsNowWinning = isNowWinning;
+            CalledChung = calledChung;
         }
 
         public override TamCucEvent RedactFor(int viewerSeat)

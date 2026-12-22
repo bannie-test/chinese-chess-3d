@@ -16,7 +16,7 @@ namespace DanGian.TamCuc
         {
             int seat = game.ToAct;
             var option = Choose(game, seat, rng);
-            game.Play(seat, option.Cards, option.FaceDown);
+            game.Play(seat, option.Cards, option.FaceDown, option.CallChung);
         }
     }
 }

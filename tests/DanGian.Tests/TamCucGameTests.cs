@@ -103,20 +103,6 @@ namespace DanGian.Tests
         }
 
         [Fact]
-        public void Chung_OnlyBeforeFirstCard()
-        {
-            var g = StandardTrickSetup();
-            g.DeclareChung(2);
-            Assert.Throws<RuleViolationException>(() => g.DeclareChung(2));
-            g.Play(0, new[] { B(CardRank.Horse) });
-            Assert.Throws<RuleViolationException>(() => g.DeclareChung(1));
-            Assert.True(g.GetView(0).ChungDeclared[2]);
-
-            var off = StandardTrickSetup(new RuleSet { EnableChung = false });
-            Assert.Throws<RuleViolationException>(() => off.DeclareChung(0));
-        }
-
-        [Fact]
         public void Deal_IsDeterministicPerSeed()
         {
             var a = TamCucGame.Deal(RuleSet.Standard, 7);
@@ -138,6 +124,7 @@ namespace DanGian.Tests
         [Fact]
         public void RandomGames_SatisfyInvariants_AndReplayDeterministically()
         {
+            int chungCount = 0;
             for (ulong seed = 1; seed <= 2000; seed++)
             {
                 var g = PlaySimulated(seed, out var signature);
@@ -148,9 +135,17 @@ namespace DanGian.Tests
                 Assert.All(Enumerable.Range(0, 4), s => Assert.Empty(g.GetHand(s)));
                 foreach (var s in r.Seats)
                 {
-                    Assert.Equal(s.CapturedCards >= RuleSet.Standard.MinCapturedCardsToSurvive, s.Survived);
-                    Assert.Equal(s.Seat == 0, s.DeclaredChung);
-                    Assert.Equal(s.Seat == 0 && r.LastTrickWinner == 0, s.ChungSucceeded);
+                    Assert.Equal(s.TricksWon < 1, s.IsMom);
+                    Assert.Equal(s.TricksWon - 2, s.TricksVsBreakEven);
+                }
+                var chungPlay = g.Events.OfType<CardsPlayedEvent>().SingleOrDefault(e => e.CalledChung);
+                if (chungPlay == null) Assert.Null(r.Chung);
+                else
+                {
+                    chungCount++;
+                    Assert.Equal(chungPlay.Seat, r.Chung!.CallerSeat);
+                    Assert.Equal(r.LastTrickWinner == chungPlay.Seat, r.Chung.Succeeded);
+                    Assert.True(r.Chung.Succeeded || r.Chung.BeatenBySeat == r.LastTrickWinner);
                 }
                 Assert.Equal(r.LastTrickWinner, g.Events.OfType<TrickWonEvent>().Last().WinnerSeat);
                 Assert.True(g.Events.OfType<TrickWonEvent>().Last().IsLastTrick);
@@ -162,12 +157,12 @@ namespace DanGian.Tests
                     Assert.Equal(signature, again);
                 }
             }
+            Assert.True(chungCount > 0, "Bot ngẫu nhiên phải gặp được ít nhất một lần chưng.");
         }
 
         private static TamCucGame PlaySimulated(ulong seed, out string signature)
         {
             var g = TamCucGame.Deal(RuleSet.Standard, seed, firstLeader: (int)(seed % 4));
-            g.DeclareChung(0);
             var rng = new DeterministicRng(seed * 31 + 1);
             int guard = 0;
             while (g.Phase == GamePhase.Playing)

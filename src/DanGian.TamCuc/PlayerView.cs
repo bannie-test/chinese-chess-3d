@@ -36,7 +36,8 @@ namespace DanGian.TamCuc
         public IReadOnlyList<int> HandCounts { get; init; } = new int[0];
         public IReadOnlyList<int> CapturedCounts { get; init; } = new int[0];
         public IReadOnlyList<int> TricksWon { get; init; } = new int[0];
-        public IReadOnlyList<bool> ChungDeclared { get; init; } = new bool[0];
+        /// <summary>Ghế đang gọi chưng ở lượt chót, -1 nếu không có.</summary>
+        public int ChungCaller { get; init; } = -1;
         public int TrickIndex { get; init; }
         public int Leader { get; init; }
         public int ToAct { get; init; }

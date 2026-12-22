@@ -14,14 +14,19 @@ namespace DanGian.TamCuc
         /// <summary>Bộ bài nếu ra ngửa; null nếu là úp bài.</summary>
         public Combo? Combo { get; }
 
-        public PlayOption(IReadOnlyList<Card> cards, bool faceDown, Combo? combo)
+        /// <summary>Gọi chưng với lượt ra này (chỉ khi dẫn lượt chót bằng bộ đủ điều kiện).</summary>
+        public bool CallChung { get; }
+
+        public PlayOption(IReadOnlyList<Card> cards, bool faceDown, Combo? combo, bool callChung = false)
         {
             Cards = cards;
             FaceDown = faceDown;
             Combo = combo;
+            CallChung = callChung;
         }
 
-        public override string ToString() => FaceDown ? "Úp " + Cards.Count + " lá" : Combo!.DisplayName;
+        public override string ToString() =>
+            FaceDown ? "Úp " + Cards.Count + " lá" : (CallChung ? "Chưng " : "") + Combo!.DisplayName;
     }
 
     /// <summary>
@@ -48,11 +53,11 @@ namespace DanGian.TamCuc
         private readonly List<Card>[] _hands = new List<Card>[RuleSet.PlayerCount];
         private readonly List<Card>[] _captured = new List<Card>[RuleSet.PlayerCount];
         private readonly int[] _tricksWon = new int[RuleSet.PlayerCount];
-        private readonly bool[] _chung = new bool[RuleSet.PlayerCount];
         private readonly List<TrickPlay> _trick = new List<TrickPlay>();
         private readonly List<TamCucEvent> _events = new List<TamCucEvent>();
         private int _winningIndex = -1;
-        private bool _anyCardPlayed;
+        private int _chungCaller = -1;
+        private Combo? _chungCombo;
 
         public RuleSet Rules => _rules;
         public MatchMode Mode { get; }
@@ -118,22 +123,12 @@ namespace DanGian.TamCuc
         /// <summary>Số lá phải ra trong lượt hiện tại; 0 nếu đang chờ người dẫn.</summary>
         public int RequiredCount => _trick.Count == 0 ? 0 : _trick[0].Cards.Length;
 
-        /// <summary>Tuyên bố "chưng" (sẽ thắng lượt cuối). Chỉ được trước khi có lá đầu tiên ra chiếu.</summary>
-        public void DeclareChung(int seat)
-        {
-            CheckSeat(seat);
-            if (!_rules.EnableChung) throw new RuleViolationException("Luật hiện tại không có chưng.");
-            if (Phase != GamePhase.Playing || _anyCardPlayed) throw new RuleViolationException("Chỉ được chưng trước khi ra lá đầu tiên.");
-            if (_chung[seat]) throw new RuleViolationException("Ghế này đã chưng rồi.");
-            _chung[seat] = true;
-            Emit(seq => new ChungDeclaredEvent(seq, seat));
-        }
-
         /// <summary>
         /// Ra bài. <paramref name="faceDown"/> = true để úp (chỉ khi theo, không được khi dẫn).
         /// Ra ngửa khi theo thì bắt buộc phải chặn được bộ mạnh nhất hiện tại.
+        /// <paramref name="callChung"/> = true để gọi chưng khi dẫn lượt chót (xem <see cref="IsChungEligible"/>).
         /// </summary>
-        public void Play(int seat, IReadOnlyList<Card> cards, bool faceDown = false)
+        public void Play(int seat, IReadOnlyList<Card> cards, bool faceDown = false, bool callChung = false)
         {
             CheckSeat(seat);
             if (Phase != GamePhase.Playing) throw new RuleViolationException("Ván đã kết thúc.");
@@ -156,10 +151,17 @@ namespace DanGian.TamCuc
             {
                 if (faceDown) throw new RuleViolationException("Người dẫn không được úp bài.");
                 combo = _evaluator.Classify(played, ctx) ?? throw new RuleViolationException("Không phải bộ hợp lệ.");
+                if (callChung)
+                {
+                    if (!_rules.EnableChung) throw new RuleViolationException("Luật hiện tại không có chưng.");
+                    if (played.Length != hand.Count) throw new RuleViolationException("Chỉ được chưng ở lượt chót.");
+                    if (!IsChungEligible(combo)) throw new RuleViolationException(combo.DisplayName + " không đủ điều kiện chưng.");
+                }
                 nowWinning = true;
             }
             else
             {
+                if (callChung) throw new RuleViolationException("Chỉ người dẫn mới được gọi chưng.");
                 if (played.Length != RequiredCount)
                     throw new RuleViolationException("Phải ra đúng " + RequiredCount + " lá.");
                 var best = _trick[_winningIndex].Combo!;
@@ -179,10 +181,14 @@ namespace DanGian.TamCuc
             }
 
             foreach (var c in played) hand.Remove(c);
-            _anyCardPlayed = true;
+            if (callChung)
+            {
+                _chungCaller = seat;
+                _chungCombo = combo;
+            }
             _trick.Add(new TrickPlay { Seat = seat, Cards = played, FaceDown = faceDown, Combo = combo });
             if (nowWinning) _winningIndex = _trick.Count - 1;
-            Emit(seq => new CardsPlayedEvent(seq, seat, TrickIndex, faceDown, played.Length, played, combo, nowWinning));
+            Emit(seq => new CardsPlayedEvent(seq, seat, TrickIndex, faceDown, played.Length, played, combo, nowWinning, callChung));
 
             if (_trick.Count == RuleSet.PlayerCount) ResolveTrick();
             else ToAct = (ToAct + 1) % RuleSet.PlayerCount;
@@ -215,10 +221,12 @@ namespace DanGian.TamCuc
             for (int s = 0; s < RuleSet.PlayerCount; s++)
             {
                 seats.Add(new SeatResult(s, _captured[s].Count, _tricksWon[s],
-                    _captured[s].Count >= _rules.MinCapturedCardsToSurvive,
-                    _chung[s], _chung[s] && s == lastWinner));
+                    _tricksWon[s] < _rules.MinTricksToAvoidMom,
+                    _tricksWon[s] - _rules.BreakEvenTricks));
             }
-            Result = new TamCucResult(seats, lastWinner);
+            ChungOutcome? chung = _chungCaller < 0 ? null
+                : new ChungOutcome(_chungCaller, _chungCombo!, lastWinner == _chungCaller ? -1 : lastWinner);
+            Result = new TamCucResult(seats, lastWinner, chung);
             Phase = GamePhase.Finished;
             var result = Result;
             Emit(seq => new GameEndedEvent(seq, result));
@@ -245,7 +253,11 @@ namespace DanGian.TamCuc
                 {
                     var combo = _evaluator.Classify(subset, ctx);
                     if (combo != null && seenFaces.Add(FaceSignature(subset, false)))
+                    {
                         options.Add(new PlayOption(subset, false, combo));
+                        if (_rules.EnableChung && subset.Length == hand.Count && IsChungEligible(combo))
+                            options.Add(new PlayOption(subset, false, combo, callChung: true));
+                    }
                 }
                 return options;
             }
@@ -272,6 +284,17 @@ namespace DanGian.TamCuc
             return options;
         }
 
+        /// <summary>
+        /// Bộ được dùng để chưng: đôi từ <see cref="RuleSet.ChungMaxPairStrength"/> (mặc định đôi Xe đỏ) trở xuống,
+        /// hoặc Xe–Pháo–Mã nếu luật cho phép.
+        /// </summary>
+        public bool IsChungEligible(Combo combo)
+        {
+            if (combo.Type == ComboType.Pair)
+                return combo.Cards[0].SameFace(combo.Cards[1]) && combo.Strength <= _rules.ChungMaxPairStrength;
+            return combo.Type == ComboType.TrioLower && _rules.ChungAllowTrioLower;
+        }
+
         private bool HasBeatingOption(int seat, Combo best)
         {
             var ctx = new PlayContext(seat, TrickIndex, false);
@@ -295,7 +318,7 @@ namespace DanGian.TamCuc
                 HandCounts = _hands.Select(h => h.Count).ToArray(),
                 CapturedCounts = _captured.Select(c => c.Count).ToArray(),
                 TricksWon = _tricksWon.ToArray(),
-                ChungDeclared = _chung.ToArray(),
+                ChungCaller = _chungCaller,
                 TrickIndex = TrickIndex,
                 Leader = Leader,
                 ToAct = ToAct,
