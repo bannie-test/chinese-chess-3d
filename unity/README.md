@@ -1,0 +1,44 @@
+# Project Unity: bản chơi thử
+
+Bản chơi thử Cờ tướng và Tam cúc, dựng hoàn toàn bằng khối hình cơ bản (chưa có đồ hoạ).
+Mục đích là chơi thử luật, bot và bảng điểm trên máy thật trước khi chốt concept đồ hoạ.
+
+## Mở project
+
+1. Cài **Unity 6 LTS** qua Unity Hub (project ghi phiên bản `6000.0.23f1`; bản Unity 6 nào gần đó cũng dùng được,
+   Hub sẽ hỏi khi phiên bản khác). Muốn build mobile thì cài thêm module **Android Build Support** và/hoặc **iOS Build Support**.
+2. Unity Hub → **Add project from disk** → chọn thư mục `unity/` của repo này.
+3. Lần mở đầu tiên Unity sẽ nhập package và tạo các thiết lập còn thiếu, mất vài phút.
+4. Bấm **Play** ở bất kỳ scene nào, kể cả scene trống: game tự dựng menu, bàn cờ, chiếu bài bằng code.
+5. Trước khi build: menu **Dân Gian → Tạo scene chơi thử** để tạo `Assets/DanGian/Scenes/Main.unity` và đưa vào Build Settings.
+
+## Cách project nối với lõi luật
+
+`Packages/manifest.json` khai báo `"com.dangian.rules": "file:../../src"`: lõi luật trong `src/` được dùng trực tiếp
+như một **local package**, không chép code. Sửa luật ở `src/`, chạy `dotnet test`, rồi Unity tự nạp lại.
+
+- Mỗi thư viện luật có một `.asmdef` với `noEngineReferences: true`, nên Unity cũng ép lõi luật không được dùng UnityEngine.
+- Code game nằm ở `Assets/DanGian/Scripts` (assembly `DanGian.Game`).
+- Các file `.meta` đã được tạo sẵn với GUID cố định. Hãy commit `.meta` mà Unity sinh thêm, để cả nhóm dùng chung GUID.
+
+## Có gì trong bản chơi thử
+
+| Màn | Tính năng |
+|---|---|
+| Menu | Chọn game, chọn mức bot (Dễ / Vừa / Khó / Cao thủ) |
+| Cờ tướng | Bạn cầm Đỏ. Chạm quân để chọn, chạm ô xanh để đi. Bot nghĩ trên luồng nền. Hồi nước, gợi ý, đổi góc nhìn 3D / từ trên xuống |
+| Tam cúc | Bạn ngồi phía dưới, 3 bot. Chạm lá để chọn rồi bấm Đánh / Úp / Chưng. Gợi ý, sổ điểm cuối ván, cộng dồn điểm cả buổi |
+
+Giao diện tạm dùng IMGUI (`OnGUI`), co giãn theo chiều cao màn hình. Khi chốt thiết kế UI thì thay bằng uGUI / UI Toolkit.
+
+## Thay đồ hoạ sau này
+
+Mọi hình đều được dựng qua `Visuals` (`Prim`, `Label`) và các hàm `MakePiece` / `MakeCard` trong từng controller.
+Khi có model 3D: đổi các hàm này sang `Instantiate(prefab)` theo skin trong `Loadout`. Phần logic game không phải sửa.
+Chỗ gắn animation theo skin đã được đánh dấu: sự kiện ăn quân trong `CoTuongController.ApplyMove`,
+sự kiện ra bài / thắng lượt / chưng trong `TamCucController.ConsumeEvents`.
+
+## Chưa kiểm chứng
+
+Project được dựng và các script được **biên dịch kiểm tra** với thư viện UnityEngine 2021.3, nhưng **chưa được mở trong Unity Editor**.
+Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi để sửa.

@@ -1,0 +1,14 @@
+{
+    "name": "DanGian.Game",
+    "rootNamespace": "DanGian.Game",
+    "references": ["DanGian.Core", "DanGian.TamCuc", "DanGian.CoTuong", "DanGian.Cosmetics"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -19,6 +19,7 @@ src/
                       FEN, ICCS, Zobrist, chiếu bí / hết nước, lặp nước, chiếu dai, giới hạn nước, hồi nước (chỉ Solo),
                       Bots/: alpha-beta có iterative deepening, quiescence, bảng chuyển vị (4 mức), gợi ý nước đi
   DanGian.Cosmetics/  Catalog + CosmeticPolicy, Inventory, Loadout, PublicSnapshot, EmoteThrottle
+unity/                Project Unity chơi thử (dùng src/ làm local package), xem unity/README.md
 tests/
   DanGian.Tests/      79 test: perft cờ tướng, 2000 ván Tam cúc mô phỏng, sức mạnh bot, test kiến trúc công bằng
 docs/
@@ -36,9 +37,9 @@ dotnet test
 
 ## Dùng trong Unity
 
-Chép các thư mục `src/DanGian.*` vào `Assets/Scripts/Rules/`, mỗi thư mục kèm một file `.asmdef`
-(Core không phụ thuộc gì; TamCuc và CoTuong phụ thuộc Core; Cosmetics không phụ thuộc ai).
-Một cách khác là build ra DLL (`dotnet build -c Release`) rồi đặt vào `Assets/Plugins/`.
+`src/` là một package Unity (`com.dangian.rules`, có `package.json` và `.asmdef` cho từng thư viện).
+Project chơi thử ở `unity/` đã khai báo package này qua đường dẫn local; xem `unity/README.md`.
+File build của .NET nằm ở `artifacts/` (ngoài `src/`) để Unity không nạp nhầm.
 
 Lớp hiển thị chỉ đọc `GetView(seat)` / `Position`, gửi thao tác qua `Play(...)` / `MakeMove(...)`,
 và nghe `Events` để chạy animation.

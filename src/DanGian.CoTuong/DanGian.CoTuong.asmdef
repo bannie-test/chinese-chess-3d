@@ -1,0 +1,14 @@
+{
+    "name": "DanGian.CoTuong",
+    "rootNamespace": "DanGian.CoTuong",
+    "references": ["DanGian.Core"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
