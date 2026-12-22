@@ -111,7 +111,7 @@ namespace DanGian.TamCuc.Bots
                     Apply(work, candidates[i]);
                     // Cùng seed cho mọi ứng viên trong một lần đoán: so sánh công bằng, giảm nhiễu.
                     work.Rollout(new DeterministicRng(rolloutSeed), _options.RolloutNoise);
-                    totals[i] += _options.Utility.Evaluate(me, work.Tricks, work.ChungCaller, work.LastWinner, rules);
+                    totals[i] += _options.Utility.Evaluate(me, work.Tricks, work.ChungCaller, work.ChungType, work.ChungStrength, work.LastWinner, rules);
                 }
             }
 

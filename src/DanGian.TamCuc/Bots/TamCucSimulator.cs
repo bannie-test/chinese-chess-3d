@@ -14,7 +14,8 @@ namespace DanGian.TamCuc.Bots
         public readonly int[] Tricks = new int[4];
         public int ToAct, TrickIndex, PlaysInTrick, LeadCount, BestSeat = -1, BestStrength;
         public ComboType BestType;
-        public int ChungCaller = -1, LastWinner = -1;
+        public int ChungCaller = -1, LastWinner = -1, ChungStrength;
+        public ComboType ChungType;
         public bool Finished;
 
         public TamCucSimulator(RuleSet rules) { _rules = rules; }
@@ -39,6 +40,11 @@ namespace DanGian.TamCuc.Bots
                     if (p.Seat == BestSeat && p.Combo != null) { BestType = p.Combo.Type; BestStrength = p.Combo.Strength; }
             }
             ChungCaller = v.ChungCaller;
+            if (ChungCaller >= 0 && v.CurrentTrick.Count > 0 && v.CurrentTrick[0].Combo != null)
+            {
+                ChungType = v.CurrentTrick[0].Combo!.Type;
+                ChungStrength = v.CurrentTrick[0].Combo!.Strength;
+            }
             LastWinner = -1;
             Finished = v.Phase == GamePhase.Finished;
         }
@@ -53,7 +59,7 @@ namespace DanGian.TamCuc.Bots
             }
             ToAct = o.ToAct; TrickIndex = o.TrickIndex; PlaysInTrick = o.PlaysInTrick; LeadCount = o.LeadCount;
             BestSeat = o.BestSeat; BestStrength = o.BestStrength; BestType = o.BestType;
-            ChungCaller = o.ChungCaller; LastWinner = o.LastWinner; Finished = o.Finished;
+            ChungCaller = o.ChungCaller; ChungType = o.ChungType; ChungStrength = o.ChungStrength; LastWinner = o.LastWinner; Finished = o.Finished;
         }
 
         public void Lead(SimCombo combo, bool callChung)
@@ -63,7 +69,12 @@ namespace DanGian.TamCuc.Bots
             BestSeat = ToAct;
             BestType = combo.Type;
             BestStrength = combo.Strength;
-            if (callChung) ChungCaller = ToAct;
+            if (callChung)
+            {
+                ChungCaller = ToAct;
+                ChungType = combo.Type;
+                ChungStrength = combo.Strength;
+            }
             Advance();
         }
 

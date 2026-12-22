@@ -37,7 +37,7 @@ nên muốn thêm "luật làng" chỉ cần tạo `RuleSet` mới, không phả
   - **Chưng ba:** Xe – Pháo – Mã.
 - Thắng lượt chót thì người chưng **ăn thưởng**. Bị đè trúng thì người chưng **đền điểm** cho người đè.
 - Lõi luật ghi nhận đầy đủ trong `TamCucResult.Chung` (ai chưng, bằng bộ nào, thành công hay bị ai đè).
-  Mức thưởng và mức đền cụ thể do lớp tính điểm quyết định.
+  Mức thưởng và mức đền nằm trong bảng điểm (xem `docs/scoring.md`).
 
 ## Móm và hoà vốn (tính theo số lượt thắng)
 
@@ -66,5 +66,4 @@ người chơi ăn lại đủ số lá được chia: 8 × 2 = 16, 3 × 3 = 9, 
 
 ## Chưa cài
 
-- Bảng điểm cụ thể: mức thưởng chưng theo từng đôi, mức đền, điểm phạt móm (để lớp chế độ chơi quyết định, không bao giờ là tiền thật).
 - Bàn 2 người (16 lá mỗi người) và bàn 3 người (9 lá mỗi người, bỏ bớt 5 lá).

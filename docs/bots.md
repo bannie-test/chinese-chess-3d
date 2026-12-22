@@ -20,17 +20,16 @@ Bot không bao giờ nhận đối tượng `TamCucGame`, nên về cấu trúc 
 2. Đánh thử từng ứng viên đến hết ván bằng heuristic có nhiễu, dùng bộ mô phỏng gọn nhẹ `TamCucSimulator`.
 3. Lặp lại N lần rồi chọn ứng viên có điểm trung bình cao nhất. Các ứng viên dùng chung seed trong mỗi lần đoán, nên được so sánh công bằng.
 
-Điểm của một kết cục do `TamCucBotUtility` tính: số lượt thắng so với mốc hoà vốn, phạt khi bị móm, cộng hoặc trừ khi chưng.
-**Khi có bảng điểm chính thức, chỉnh các trọng số trong lớp này** để bot chơi đúng theo cách tính điểm đó.
+Điểm của một kết cục được tính bằng chính bảng điểm của ván (`TamCucScoreTable`, xem `docs/scoring.md`),
+nên đổi bảng điểm thì bot tự chơi theo cách tính mới.
 
-Sức mạnh đo được (điểm trung bình mỗi ván, 200 ván):
+Sức mạnh đo được (điểm trung bình mỗi ván theo bảng điểm chuẩn, 200 ván; tổng bằng 0 nên 4 bot ngang sức thì mỗi bot được 0):
 
-| Trận | Bot | Đối thủ |
+| Trận | Bot | Mỗi đối thủ |
 |---|---|---|
-| Heuristic đấu 3 Random | +2,15 | −2,11 |
-| Monte Carlo 80 mẫu đấu 3 Heuristic | +0,27 | −1,13 |
-| Monte Carlo 300 mẫu đấu 3 Heuristic | +0,43 | −1,14 |
-| Heuristic đấu 3 Heuristic (mốc so sánh) | −0,72 | −0,74 |
+| Heuristic đấu 3 Random | +12,9 | −4,3 |
+| Monte Carlo 40 mẫu đấu 3 Heuristic | +4,1 | −1,4 |
+| Monte Carlo 150 mẫu đấu 3 Heuristic | +4,5 | −1,5 |
 
 Lưu ý: bộ mô phỏng chạy theo luật gốc. Ở chế độ roguelike có lá Bùa, bot vẫn chỉ đi nước hợp lệ (lấy từ engine thật),
 nhưng chưa tính tới tác dụng của Bùa khi đánh giá.

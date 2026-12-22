@@ -112,6 +112,18 @@ namespace DanGian.CoTuong
             Emit(seq => new MoveUndoneEvent(seq, last.Move));
         }
 
+        /// <summary>Điểm trận cho xếp hạng: 1 thắng, 0.5 hoà, 0 thua.</summary>
+        public double ScoreFor(Side side)
+        {
+            switch (Status)
+            {
+                case GameStatus.RedWins: return side == Side.Red ? 1 : 0;
+                case GameStatus.BlackWins: return side == Side.Black ? 1 : 0;
+                case GameStatus.Draw: return 0.5;
+                default: throw new RuleViolationException("Ván chưa kết thúc.");
+            }
+        }
+
         public void Resign(Side side) => EndManually(side == Side.Red ? GameStatus.BlackWins : GameStatus.RedWins, EndReason.Resignation);
 
         /// <summary>Hết giờ: đồng hồ do server quản lý, gọi hàm này khi một bên hết thời gian.</summary>
