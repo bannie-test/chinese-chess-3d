@@ -35,8 +35,8 @@ namespace DanGian.Tests
                     Assert.True(p.Box.Inside(pb.Inset(UiLayout.FramePadX - 0.5f, UiLayout.FramePadY - 0.5f)),
                         $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền khung {pb}");
                 foreach (var c in containers.Where(c => p.Name.StartsWith(c.Name + ".")))
-                    Assert.True(p.Box.Inside(c.Box.Inset(UiLayout.FramePadX - 18.5f, UiLayout.FramePadY - 14.5f)),
-                        $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền thẻ {c.Box}");
+                    Assert.True(p.Box.Inside(c.Framed ? c.Box.Inset(UiLayout.FramePadX - 0.5f, UiLayout.FramePadY - 0.5f) : c.Box.Inset(3.5f, 3.5f)),
+                        $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền khung chứa {c.Box}");
                 if (p.Touch)
                 {
                     Assert.True(p.Box.H >= UiLayout.MinTouch, $"{page}: {p.Name} thấp quá ({p.Box.H})");
@@ -57,7 +57,7 @@ namespace DanGian.Tests
             float k = UiLayout.FrameCorner;
             var framed = new List<Box>();
             if (panel is Box pp) framed.Add(pp);
-            framed.AddRange(containers.Select(c => c.Box));
+            framed.AddRange(containers.Where(c => c.Framed).Select(c => c.Box));
             foreach (var f in framed)
             {
                 var corners = new[]
@@ -92,7 +92,7 @@ namespace DanGian.Tests
         {
             var (w, h) = UiLayout.Canvas(sw, sh);
             var p = UiLayout.Collection(w, h);
-            CheckPage("Bộ sưu tập", w, h, p.Parts(), p.Panel);
+            CheckPage("Bộ sưu tập", w, h, p.Parts(), p.Panel, "back");
             Assert.True(p.View.H >= 300, $"khung lưới thấp quá: {p.View}");
         }
 
@@ -128,9 +128,42 @@ namespace DanGian.Tests
             foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
             {
                 var p = UiLayout.GameScreen(w, h, g);
-                CheckPage("Màn " + g, w, h, p.Parts(), p.Panel);
+                CheckPage("Màn " + g, w, h, p.Parts(), p.Panel, "back");
                 Assert.Equal(UiLayout.Modes(g).Count, p.ModeButtons.Length);
                 Assert.True(p.Art.H >= 200, $"{sw}x{sh}: ảnh minh hoạ thấp quá {p.Art}");
+            }
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void SettingsPageFits(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var p = UiLayout.Settings(w, h, 4);
+            CheckPage("Cài đặt", w, h, p.Parts(), p.Panel, "back");
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void IntroPageFitsAndTextBlocksDoNotOverlap(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var p = UiLayout.Intro(w, h);
+            CheckPage("Giới thiệu", w, h, p.Parts(), p.Panel, "back");
+            Assert.True(p.View.H >= 300 && p.View.W >= 500, $"{sw}x{sh}: khung chữ nhỏ quá {p.View}");
+            foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
+            {
+                var (blocks, height) = UiLayout.IntroContent(g, p.View.W);
+                Assert.Contains(blocks, b => b.Header && b.Text == "Lịch sử");
+                Assert.Contains(blocks, b => b.Header && b.Text == "Cách chơi");
+                for (int i = 0; i < blocks.Count; i++)
+                {
+                    var b = blocks[i];
+                    Assert.True(b.Box.Right <= p.View.W - UiLayout.ScrollBarW + 0.01f, $"{b.Text} tràn sang thanh cuộn");
+                    float size = b.Header ? UiLayout.IntroHeaderFont : UiLayout.IntroBodyFont;
+                    var font = b.Header ? FontKind.Display : FontKind.Body;
+                    Assert.True(UiLayout.EstimateLines(b.Text, size, b.Box.W, font) * UiLayout.LineHeight(size, font) <= b.Box.H + 0.5f, b.Text);
+                    for (int j = i + 1; j < blocks.Count; j++) Assert.False(b.Box.Overlaps(blocks[j].Box), $"{b.Text} chồng {blocks[j].Text}");
+                }
+                Assert.True(height >= blocks[blocks.Count - 1].Box.Bottom);
             }
         }
 
@@ -145,26 +178,39 @@ namespace DanGian.Tests
         [Fact]
         public void TextWidthTracksRealFontMetrics()
         {
-            // Số đo thật (Pillow, cỡ 100) của các phông trong Resources/DanGian/Fonts; ước lượng phải không nhỏ hơn.
-            Assert.InRange(UiLayout.TextWidth("Bộ sưu tập skin", 100, FontKind.Body), 760, 900);
-            Assert.InRange(UiLayout.TextWidth("DÂN GIAN", 100, FontKind.Display), 560, 700);
+            // Alegreya Medium "Bộ sưu tập" = 432; Alegreya SC Bold "Dân Gian" = 414 (đo bằng Pillow, cỡ 100).
+            // Ước lượng không được nhỏ hơn số đo thật, và không dư quá 12%.
+            Assert.InRange(UiLayout.TextWidth("Bộ sưu tập", 100, FontKind.Body), 432, 432 * 1.12f);
+            Assert.InRange(UiLayout.TextWidth("Dân Gian", 100, FontKind.Display), 414, 414 * 1.12f);
             Assert.True(UiLayout.TextWidth("Đường", 100, FontKind.Bold) > UiLayout.TextWidth("Duong", 100, FontKind.Bold));
         }
 
-        [Theory, MemberData(nameof(Screens))]
-        public void SettingsPageFits(int sw, int sh)
+        [Fact]
+        public void IntroHasNoSkinTalk()
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
-            var p = UiLayout.Settings(w, h, 4);
-            CheckPage("Cài đặt", w, h, p.Parts(), p.Panel);
+            // Người chơi: coi skin miễn phí là mặc định, không nhắc ở đâu cả.
+            foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
+                foreach (var (_, paras) in UiLayout.IntroSections(g))
+                    foreach (var para in paras) Assert.DoesNotContain("skin", para, System.StringComparison.OrdinalIgnoreCase);
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void IntroPageFits(int sw, int sh)
+        public void CoTuongHudFits(int sw, int sh)
         {
             var (w, h) = UiLayout.Canvas(sw, sh);
-            var p = UiLayout.Intro(w, h);
-            CheckPage("Giới thiệu", w, h, p.Parts(), p.Panel, "subtitle", "play");
+            var p = UiLayout.CoTuongHud(w, h);
+            CheckPage("Cờ tướng trong ván", w, h, p.Parts(), p.Panel);
+            Assert.True(p.Panel.Right <= w * 0.3f, $"{sw}x{sh}: bảng che bàn cờ {p.Panel}");
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void TamCucHudFits(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var p = UiLayout.TamCucHud(w, h);
+            foreach (bool run in new[] { false, true })
+                CheckPage("Tam cúc trong ván", w, h, p.Parts(run), null);
+            Assert.True(p.Sheet.Bottom <= h && p.Sheet.Y >= p.Bar.Bottom);
         }
 
         [Theory, MemberData(nameof(Screens))]

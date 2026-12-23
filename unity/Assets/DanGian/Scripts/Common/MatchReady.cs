@@ -59,14 +59,18 @@ namespace DanGian.Game
         private static GUIStyle TimerStyle => _timer ??= new GUIStyle(FolkUi.Big) { alignment = TextAnchor.MiddleRight };
         private static GUIStyle BotStyle => _bot ??= new GUIStyle(FolkUi.Small) { fontSize = 15, alignment = TextAnchor.MiddleLeft, wordWrap = false };
 
-        /// <summary>Vẽ lớp sẵn sàng. Vị trí tính ở <see cref="UiLayout.Ready"/> (có test trên nhiều cỡ màn).</summary>
-        public void OnGUI()
+        /// <summary>
+        /// Vẽ lớp sẵn sàng. Vị trí tính ở <see cref="UiLayout.Ready"/> (có test trên nhiều cỡ màn).
+        /// Trả true khi người chơi bấm "Rời bàn" (bên gọi đưa về màn của trò).
+        /// </summary>
+        public bool OnGUI()
         {
-            if (Started) return;
+            if (Started) return false;
             var p = UiLayout.Ready(Gui.Width, Gui.Height, _bots.Length);
             FolkUi.Shade(0.45f);
             GUI.Box(Gui.R(p.Panel), GUIContent.none);
-            GUI.Label(Gui.R(p.Title), _title, FolkUi.Big);
+            if (FolkUi.Back(Gui.R(p.Leave), "Rời bàn")) return true;
+            GUI.Label(Gui.R(p.Title), _title, new GUIStyle(FolkUi.Big) { alignment = TextAnchor.MiddleLeft, wordWrap = false });
             double remaining = _phase.Remaining(Now);
             int left = Mathf.CeilToInt((float)remaining);
             GUI.Label(Gui.R(p.Timer), "Còn " + left + " giây", TimerStyle);
@@ -75,20 +79,20 @@ namespace DanGian.Game
             GUI.DrawTexture(bar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0, new Color(0, 0, 0, 0.18f), 0, 4);
             var fill = new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01((float)(remaining / _phase.Seconds)), bar.height);
             GUI.DrawTexture(fill, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0, left <= 10 ? FolkUi.Son : FolkUi.Luc, 0, 4);
-            GUI.Label(Gui.R(p.Note), UiLayout.ReadyNote, FolkUi.Small);
 
             _panel.Editable = !_phase.IsReady(Me);
             _panel.DrawGrid(Gui.R(p.View));
 
             for (int i = 0; i < _bots.Length; i++)
-                GUI.Label(Gui.R(p.Bots[i]), _bots[i] + (_phase.IsReady(_bots[i]) ? ": đã sẵn sàng" : ": đang chọn...") /* không dùng ký tự ✓: phông mặc định không có */, BotStyle);
+                GUI.Label(Gui.R(p.Bots[i]), _bots[i] + (_phase.IsReady(_bots[i]) ? ": đã sẵn sàng" : ": đang chọn..."), BotStyle);
             GUI.enabled = !_phase.IsReady(Me);
-            if (GUI.Button(Gui.R(p.Ready), _phase.IsReady(Me) ? "Chờ bàn..." : "SẴN SÀNG"))
+            if (GUI.Button(Gui.R(p.Ready), _phase.IsReady(Me) ? "Chờ bàn..." : "Sẵn sàng"))
             {
                 _phase.SetReady(Me, Now);
                 AudioDirector.Instance.Play(SoundCue.UiClick);
             }
             GUI.enabled = true;
+            return false;
         }
     }
 }

@@ -163,58 +163,118 @@ def cloud(d, x, y, s, col, w):
     d.arc((x - s, y - s * 1.6, x + s * 2.4, y + s * 0.9), 200, 340, fill=col, width=w)
 
 
-def frame(size=192, border=56):
-    """Khung bảng: nền giấy điệp, viền đen than kép, dải đỏ son, mây cuộn ở bốn góc (cắt 9 mảnh)."""
-    S = size * 2
-    base = paper(S, seed=7).convert("RGBA")
-    d = ImageDraw.Draw(base)
-    b = 10
-    d.rectangle((0, 0, S - 1, S - 1), outline=THAN, width=b)
-    d.rectangle((b + 6, b + 6, S - b - 7, S - b - 7), outline=SON, width=14)
-    d.rectangle((b + 26, b + 26, S - b - 27, S - b - 27), outline=THAN, width=4)
-    for (cx, cy, fx, fy) in ((0, 0, 1, 1), (S, 0, -1, 1), (0, S, 1, -1), (S, S, -1, -1)):
-        x, y = cx + fx * 70, cy + fy * 70
-        d.rectangle((x - 22, y - 22, x + 22, y + 22), fill=HOE, outline=THAN, width=4)
-        d.polygon(star_points(x, y, 18, 7, 4, rot=math.pi / 4), fill=SON)
-    # mây cuộn giữa cạnh trên và dưới (vùng co giãn được thì lặp lại cũng không sao)
-    im = base.resize((size, size), Image.LANCZOS)
-    # bo góc: nền trong suốt ngoài viền
-    return im
+# ---- Bộ giao diện bản 3 (23/12): bớt đỏ, nút phẳng có trạng thái rõ, khung mảnh, cuốn thư thay băng đỏ ----
+# Người chơi chê bản 2 "quá nhiều đỏ", nút bật/tắt hai màu dễ nhầm, hover không đổi gì, băng tiêu đề đơn giản.
+PANEL = (250, 245, 233)
+INK = (46, 40, 36)
+CHAM2 = (63, 88, 110)
+CHAM2_H = (84, 112, 136)
+CHAM2_A = (46, 66, 84)
+GOLD = (184, 150, 88)
+WOOD = (122, 86, 58)
+WOOD_L = (160, 120, 82)
 
 
-def button(w=128, h=64, fill=SON, line=HOE, text_bg=None):
-    S = 2
+def hoa_thi(d, x, y, r, fill, line, w):
+    """Hoa thị bốn cánh (hoạ tiết trang trí cổ)."""
+    for k in range(4):
+        a = math.pi / 2 * k
+        cx, cy = x + math.cos(a) * r * 0.55, y + math.sin(a) * r * 0.55
+        d.ellipse((cx - r * 0.5, cy - r * 0.5, cx + r * 0.5, cy + r * 0.5), fill=fill, outline=line, width=w)
+    d.ellipse((x - r * 0.28, y - r * 0.28, x + r * 0.28, y + r * 0.28), fill=line)
+
+
+def frame(size=128):
+    """Khung bảng: nền giấy sáng, nét mực ngoài, chỉ vàng trong, góc móc vuông có vòng nhỏ (cắt 9 mảnh, viền 32)."""
+    S = size * 4
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, S - 1, S - 1), fill=PANEL + (250,))
+    d.rectangle((4, 4, S - 5, S - 5), outline=INK, width=8)
+    d.rectangle((26, 26, S - 27, S - 27), outline=GOLD, width=4)
+    for cx, cy, fx, fy in ((0, 0, 1, 1), (S, 0, -1, 1), (0, S, 1, -1), (S, S, -1, -1)):
+        x0, y0 = cx + fx * 26, cy + fy * 26
+        d.line([(x0, y0 + fy * 70), (x0, y0), (x0 + fx * 70, y0)], fill=INK, width=8)
+        x1, y1 = cx + fx * 48, cy + fy * 48
+        d.arc((x1 - 14, y1 - 14, x1 + 14, y1 + 14), 0, 360, fill=INK, width=6)
+        d.ellipse((x1 - 4, y1 - 4, x1 + 4, y1 + 4), fill=INK)
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def button(fill, border, w=128, h=56, alpha=255):
+    """Nút phẳng bo góc, viền mảnh, bóng rất nhẹ (cắt 9 mảnh, viền 14)."""
+    S = 4
     im = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    r = 16 * S
-    d.rounded_rectangle((2, 4, w * S - 3, h * S - 1), r, fill=(0, 0, 0, 90))                   # bóng đổ
-    d.rounded_rectangle((0, 0, w * S - 3, h * S - 7), r, fill=fill, outline=THAN, width=3 * S)
-    d.rounded_rectangle((7 * S, 6 * S, w * S - 10 * S, h * S - 13 * S), r - 6 * S, outline=line, width=2 * S)
-    # ba chấm hoa văn hai đầu
-    for x in (14 * S, w * S - 17 * S):
-        for k in (-1, 0, 1):
-            y = (h * S - 7) / 2 + k * 7 * S
-            d.ellipse((x - 2 * S, y - 2 * S, x + 2 * S, y + 2 * S), fill=line)
+    r = 12 * S
+    d.rounded_rectangle((0, 2 * S, w * S - 1, h * S - 1), r, fill=(0, 0, 0, 40))
+    d.rounded_rectangle((0, 0, w * S - 1, h * S - 2 * S), r, fill=fill + (alpha,), outline=border, width=int(1.5 * S))
     return im.resize((w, h), Image.LANCZOS)
 
 
 def banner(w=720, h=150):
-    """Dải băng đỏ son có đuôi xẻ, viền vàng: đặt tên game lên trên."""
+    """Cuốn thư: tấm thư hai đầu cuộn trục gỗ, giữa giấy viền mực và chỉ vàng, hoa thị hai bên. Chữ tiêu đề màu mực."""
     S = 2
     W, H = w * S, h * S
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    tail = 70 * S
-    for sx in (1, -1):
-        x0 = 0 if sx == 1 else W
-        pts = [(x0, 30 * S), (x0 + sx * tail * 1.4, 30 * S), (x0 + sx * tail * 1.4, H - 20 * S), (x0, H - 20 * S), (x0 + sx * 40 * S, (H + 10 * S) / 2)]
-        d.polygon(pts, fill=SON_DARK, outline=THAN)
-    d.rectangle((tail, 10 * S, W - tail, H - 40 * S), fill=SON, outline=THAN, width=4 * S)
-    d.rectangle((tail + 10 * S, 20 * S, W - tail - 10 * S, H - 50 * S), outline=HOE, width=3 * S)
-    for i in range(0, W - 2 * tail - 60 * S, 46 * S):  # hàng hoa thị vàng dưới băng
-        x = tail + 40 * S + i
-        d.polygon(star_points(x, H - 25 * S, 9 * S, 4 * S, 4), fill=HOE)
+    roll = 34 * S
+    top, bot = 18 * S, H - 22 * S
+
+    def edge(inset, bulge):
+        pts = []
+        for i in range(41):
+            x = roll + inset + (W - 2 * roll - 2 * inset) * i / 40
+            pts.append((x, top + inset + bulge * math.sin(math.pi * i / 40)))
+        for i in range(40, -1, -1):
+            x = roll + inset + (W - 2 * roll - 2 * inset) * i / 40
+            pts.append((x, bot - inset - bulge * math.sin(math.pi * i / 40)))
+        return pts
+
+    outer = edge(0, 6 * S)
+    d.polygon(outer, fill=PANEL)
+    d.line(outer + [outer[0]], fill=INK, width=3 * S)
+    inner = edge(14 * S, 6 * S)
+    d.line(inner + [inner[0]], fill=GOLD, width=2 * S)
+    for x0 in (4 * S, W - 4 * S - roll):
+        d.rounded_rectangle((x0, 4 * S, x0 + roll, H - 6 * S), roll // 2, fill=WOOD, outline=INK, width=3 * S)
+        d.line((x0 + roll * 0.32, 14 * S, x0 + roll * 0.32, H - 16 * S), fill=WOOD_L, width=3 * S)
+        for y in (4 * S + roll // 2, H - 6 * S - roll // 2):
+            d.ellipse((x0 + roll / 2 - 7 * S, y - 7 * S, x0 + roll / 2 + 7 * S, y + 7 * S), fill=GOLD, outline=INK, width=2 * S)
+    for x in (roll + 40 * S, W - roll - 40 * S):
+        hoa_thi(d, x, H / 2 - 2 * S, 14 * S, GOLD, INK, 2 * S)
     return im.resize((w, h), Image.LANCZOS)
+
+
+def divider(w=420, h=28):
+    """Đường kẻ dưới tên game: chỉ vàng hai bên, hoa thị ở giữa."""
+    S = 4
+    im = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = w * S / 2
+    for sx in (1, -1):
+        d.line((c + sx * 26 * S, h * S / 2, c + sx * (w * S / 2 - 4 * S), h * S / 2), fill=GOLD, width=2 * S)
+        d.ellipse((c + sx * (w * S / 2 - 8 * S) - 4 * S, h * S / 2 - 4 * S, c + sx * (w * S / 2 - 8 * S) + 4 * S, h * S / 2 + 4 * S), fill=GOLD)
+    hoa_thi(d, c, h * S / 2, 12 * S, GOLD, INK, S * 2)
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def icon_back(n=64):
+    """Mũi tên trở lại, màu mực (đặt trên nút giấy)."""
+    S = 4
+    im = Image.new("RGBA", (n * S, n * S), (0, 0, 0, 0))
+    ImageDraw.Draw(im).line([(40 * S, 14 * S), (22 * S, 32 * S), (40 * S, 50 * S)], fill=INK + (255,), width=6 * S, joint="curve")
+    return im.resize((n, n), Image.LANCZOS)
+
+
+def icon_close(n=64):
+    """Dấu đóng, màu mực."""
+    S = 4
+    im = Image.new("RGBA", (n * S, n * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for a, b in (((18, 18), (46, 46)), ((46, 18), (18, 46))):
+        d.line([(a[0] * S, a[1] * S), (b[0] * S, b[1] * S)], fill=INK + (255,), width=6 * S)
+    return im.resize((n, n), Image.LANCZOS)
 
 
 def disc(size=512):
@@ -343,10 +403,10 @@ def scroll_track(w=16, h=64):
 
 
 def scroll_thumb(w=16, h=64):
-    """Con trượt thanh cuộn: chàm viền vàng hoè."""
+    """Con trượt thanh cuộn: chàm dịu."""
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((1, 0, w - 2, h - 1), 6, fill=CHAM, outline=HOE, width=2)
+    d.rounded_rectangle((1, 0, w - 2, h - 1), 6, fill=CHAM2, outline=CHAM2_A, width=2)
     return im
 
 
@@ -358,12 +418,20 @@ def main():
     save(paper(), "paper.jpg")
     save(drum(), "drum.png")
     save(frame(), "frame.png")
-    save(button(), "button.png")
-    save(button(fill=(219, 86, 60)), "button_hover.png")
-    save(button(fill=SON_DARK), "button_active.png")
-    save(button(fill=CHAM, line=HOE), "button_cham.png")
-    save(button(fill=(150, 136, 110), line=(200, 186, 160)), "button_off.png")
+    # Nút chính (chàm dịu): thường / di chuột / bấm. Nút phụ (giấy viền mực). Bật-tắt: đang chọn dùng nút chính,
+    # không chọn là nút giấy mờ chữ nhạt (trước đây hai màu đỏ / chàm, dễ nhầm cái nào đang chọn).
+    save(button(CHAM2, CHAM2_A), "button.png")
+    save(button(CHAM2_H, CHAM2_A), "button_hover.png")
+    save(button(CHAM2_A, INK), "button_active.png")
+    save(button(PANEL, (120, 110, 100)), "button_ghost.png")
+    save(button((232, 236, 236), CHAM2), "button_ghost_hover.png")
+    save(button((222, 226, 226), CHAM2_A), "button_ghost_active.png")
+    save(button(PAPER, (190, 180, 165), alpha=200), "button_unsel.png")
+    save(button((214, 206, 190), (190, 180, 165)), "button_off.png")
     save(banner(), "banner.png")
+    save(divider(), "divider.png")
+    save(icon_back(), "icon_back.png")
+    save(icon_close(), "icon_close.png")
     save(scroll_track(), "scroll_track.png")
     save(scroll_thumb(), "scroll_thumb.png")
     save(corner(), "corner.png")

@@ -45,8 +45,9 @@ namespace DanGian.Game
         private Camera _cam = null!;
         private Transform _envRoot = null!, _cardsRoot = null!, _flatRoot = null!;
         public const string KeyFlat = "dangian.tamcuc_2d";
-        private static readonly Color FlatFelt = new Color(0.09f, 0.21f, 0.18f);   // #17352f như bàn thử skin
-        private static readonly Color FlatTray = new Color(0.063f, 0.153f, 0.122f); // #10271f
+        // Bàn 2D: màu cói của chiếu hoa (trước đây nỉ xanh thẫm), ô của mỗi người sẫm hơn một chút.
+        private static readonly Color FlatFelt = new Color32(206, 184, 136, 255);
+        private static readonly Color FlatTray = new Color32(184, 158, 110, 255);
         private bool _flat;
         private MatchReady? _ready;
 
@@ -202,8 +203,7 @@ namespace DanGian.Game
             foreach (Transform c in _envRoot) Destroy(c.gameObject);
             _theme = Venues.Build(_envRoot, venue, _cam);
             ApplyViewModeLater();
-            Visuals.Prim(PrimitiveType.Cylinder, "Mâm", _envRoot, new Vector3(0, -0.07f, 0.1f), new Vector3(4.6f, 0.03f, 4.6f), _theme.Tray);
-            Visuals.Prim(PrimitiveType.Cylinder, "Viền mâm", _envRoot, new Vector3(0, -0.08f, 0.1f), new Vector3(4.8f, 0.03f, 4.8f), _theme.TrayRim);
+            // Giữa chiếu để trống (lộ vòng hoa thị của chiếu): lá ra giữa nằm thẳng trên chiếu như chơi thật.
             for (int s = 0; s < 4; s++)
             {
                 var (center, side, yaw) = SeatFrame(s);
@@ -601,7 +601,8 @@ namespace DanGian.Game
             if (Event.current.type == EventType.Layout) _uiRects.Clear();
             if (Waiting)
             {
-                _ready!.OnGUI(); // ván lẻ: bài đã chia nằm dưới; Hành trình: chọn bộ bài trước khi ra bản đồ
+                // Ván lẻ: bài đã chia nằm dưới; Hành trình: chọn bộ bài trước khi ra bản đồ.
+                if (_ready!.OnGUI()) BackToMenu();
                 return;
             }
             switch (_screen)
@@ -624,37 +625,44 @@ namespace DanGian.Game
             float w = Gui.Width, h = Gui.Height;
             var view = _game.GetView(Me);
 
-            // Thanh trên: nút menu, trạng thái lượt, số lượt đã ăn.
-            var bar = Ui(new Rect(8, 6, w - 16, TopBarH));
-            GUI.Box(bar, GUIContent.none, FolkUi.PaperBox);
-            if (GUI.Button(new Rect(bar.x + 10, bar.y + 8, 96, bar.height - 16), _menuOpen ? "Đóng" : "Menu", FolkUi.ChamButton))
+            // Thanh trên: nút menu, trạng thái lượt, số lượt đã ăn. Vị trí tính ở UiLayout.TamCucHud (có test).
+            var p = UiLayout.TamCucHud(w, h);
+            var bar = Ui(Gui.R(p.Bar));
+            GUI.Box(bar, GUIContent.none, FolkUi.Plate);
+            if (GUI.Button(Gui.R(p.Menu), "Menu", _menuOpen ? FolkUi.Skin.button : FolkUi.Secondary))
             {
                 _menuOpen = !_menuOpen;
                 Audio.Play(SoundCue.UiClick);
             }
             string status;
             if (_game.Phase != GamePhase.Playing) status = "Hết ván";
-            else if (view.ToAct == Me) status = !CanAct ? "..." : view.CurrentTrick.Count == 0 ? "Lượt bạn DẪN: chọn một bộ" : "Lượt bạn: ra " + _game.RequiredCount + " lá (chặn hoặc úp)";
+            else if (view.ToAct == Me) status = !CanAct ? "..." : view.CurrentTrick.Count == 0 ? "Lượt bạn dẫn: chọn một bộ" : "Lượt bạn: ra " + _game.RequiredCount + " lá (chặn hoặc úp)";
             else status = SeatName[view.ToAct] + " đang nghĩ...";
             if (_run != null && _run.Current != null)
                 status = _run.Current.Title + " · " + _run.StageScore + "/" + _run.Current.Target + " điểm · ván " + (_run.DealsPlayed + 1) + "/" + _run.Current.MaxDeals + " · mạng " + _run.Hearts + "\n" + status;
-            GUI.Label(new Rect(bar.x + 120, bar.y + 4, bar.width - 420, bar.height - 8), status, new GUIStyle(FolkUi.Big) { fontSize = _run != null ? 17 : 21, alignment = TextAnchor.MiddleLeft });
-            GUI.Label(new Rect(bar.xMax - 300, bar.y + 4, 290, bar.height - 8),
-                "Lượt ăn  " + string.Join("  ", Enumerable.Range(0, 4).Select(s => ShortName(s) + " " + view.TricksWon[s])),
-                new GUIStyle(FolkUi.Small) { fontSize = 16, alignment = TextAnchor.MiddleRight });
+            GUI.Label(Gui.R(p.Status), status, FolkUi.WithFont(new GUIStyle(FolkUi.Big)
+                { fontSize = _run != null ? 16 : 19, alignment = TextAnchor.MiddleLeft, wordWrap = false, normal = { textColor = view.ToAct == Me ? FolkUi.Cham : FolkUi.Than } }, FolkUi.BoldFont));
+            GUI.Label(Gui.R(p.Score),
+                "Lượt ăn   " + string.Join("   ", Enumerable.Range(0, 4).Select(s => ShortName(s) + " " + view.TricksWon[s])),
+                new GUIStyle(FolkUi.Small) { fontSize = 16, alignment = TextAnchor.MiddleRight, wordWrap = false });
 
-            // Lời nhắn ngắn (ai ăn lượt, chưng, lệ làng) hiện vài giây dưới thanh trên.
+            // Lời nhắn ngắn (ai ăn lượt, chưng, lệ làng) hiện vài giây dưới thanh trên; dài thì xuống dòng (tối đa 2 dòng).
             if (_message.Length > 0 && Time.time - _messageAt < 4.5f)
             {
-                var size = FolkUi.Caption.CalcSize(new GUIContent(_message));
-                var r = new Rect(w / 2 - Mathf.Min(size.x + 60, w - 40) / 2, TopBarH + 14, Mathf.Min(size.x + 60, w - 40), 46);
-                GUI.Box(r, GUIContent.none, FolkUi.PaperBox);
-                GUI.Label(r, _message, FolkUi.Caption);
+                var box = Gui.R(p.Message);
+                float textW = MessageStyle.CalcSize(new GUIContent(_message)).x;
+                float mw = Mathf.Min(box.width, textW + 44);
+                var r = new Rect(box.center.x - mw / 2, box.y, mw, textW + 44 > box.width ? box.height : box.height - UiLayout.LineHeight(17));
+                GUI.Box(r, GUIContent.none, FolkUi.Plate);
+                GUI.Label(new Rect(r.x + 18, r.y + 6, r.width - 36, r.height - 12), _message, MessageStyle);
             }
 
             if (_menuOpen) DrawMenuSheet(h);
             else if (_game.Phase == GamePhase.Playing && view.ToAct == Me && CanAct) DrawActions(w);
         }
+
+        private static GUIStyle? _messageStyle;
+        private static GUIStyle MessageStyle => _messageStyle ??= new GUIStyle(FolkUi.Skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
 
         private static string ShortName(int seat) => seat == Me ? "Bạn" : SeatName[seat].Replace("Bot ", "");
 
@@ -676,12 +684,12 @@ namespace DanGian.Game
             var hide = FindOption(true, false);
             if (_selected.Count > 0)
             {
-                var r = Ui(new Rect(w / 2 - 270, y, 540, 62));
-                GUI.Box(r, GUIContent.none, FolkUi.PaperBox);
+                var r = Ui(new Rect(w / 2 - 270, y, 540, 86));
+                GUI.Box(r, GUIContent.none, FolkUi.Plate);
                 GUI.enabled = hide != null;
-                if (GUI.Button(new Rect(r.x + 10, r.y + 8, 170, 46), "← Úp", FolkUi.ChamButton)) PlaySelected(true, false);
+                if (GUI.Button(new Rect(r.x + 10, r.y + 8, 170, 46), "← Úp", FolkUi.Secondary)) PlaySelected(true, false);
                 GUI.enabled = true;
-                if (GUI.Button(new Rect(r.x + 190, r.y + 8, 160, 46), "Bỏ chọn", FolkUi.ChamButton))
+                if (GUI.Button(new Rect(r.x + 190, r.y + 8, 160, 46), "Bỏ chọn", FolkUi.Secondary))
                 {
                     _selected.Clear();
                     Layout();
@@ -689,7 +697,8 @@ namespace DanGian.Game
                 GUI.enabled = play != null;
                 if (GUI.Button(new Rect(r.x + 360, r.y + 8, 170, 46), "Đánh →")) PlaySelected(false, false);
                 GUI.enabled = true;
-                GUI.Label(new Rect(r.x, r.yMax, r.width, 24), "vuốt trái để úp · vuốt phải để đánh", new GUIStyle(FolkUi.Caption) { normal = { textColor = FolkUi.Paper } });
+                // Gợi ý vuốt nằm trong tấm giấy (trước đây chữ trắng ngay trên chiếu: chiếu màu cói thì không đọc được).
+                GUI.Label(new Rect(r.x, r.y + 56, r.width, 24), "vuốt trái để úp · vuốt phải để đánh", new GUIStyle(FolkUi.Caption) { normal = { textColor = FolkUi.Muted } });
             }
 
             // Nút Chưng riêng: chỉ hiện khi tay bài có bộ chưng được.
@@ -717,8 +726,17 @@ namespace DanGian.Game
         /// <summary>Menu ẩn: gợi ý, góc nhìn, lá bùa, âm lượng, về menu.</summary>
         private void DrawMenuSheet(float h)
         {
-            var r = Ui(new Rect(8, TopBarH + 12, 360, Mathf.Min(560, h - TopBarH - 24)));
+            var r = Ui(Gui.R(UiLayout.TamCucHud(Gui.Width, h).Sheet));
             GUILayout.BeginArea(r, GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Tuỳ chọn", FolkUi.Big, GUILayout.Height(48));
+            GUILayout.FlexibleSpace();
+            if (FolkUi.Close(GUILayoutUtility.GetRect(48, 48, GUILayout.Width(48), GUILayout.Height(48))))
+            {
+                _menuOpen = false;
+                Audio.Play(SoundCue.UiClick);
+            }
+            GUILayout.EndHorizontal();
             GUI.enabled = CanAct;
             if (GUILayout.Button(_hintTask == null ? "Gợi ý nước bài" : "Đang nghĩ...", GUILayout.Height(46)))
             {
@@ -728,7 +746,7 @@ namespace DanGian.Game
                 _menuOpen = false;
             }
             GUI.enabled = true;
-            if (GUILayout.Button(_flat ? "Xem 3D" : "Xem 2D (nhìn từ trên)", GUILayout.Height(46))) ToggleViewMode();
+            if (GUILayout.Button(_flat ? "Xem 3D" : "Xem 2D (nhìn từ trên)", FolkUi.Secondary, GUILayout.Height(46))) ToggleViewMode();
             var audio = AudioDirector.Instance;
             GUILayout.Label("Hiệu ứng", FolkUi.Small);
             audio.SfxVolume = GUILayout.HorizontalSlider(audio.SfxVolume, 0f, 1f);
@@ -744,9 +762,8 @@ namespace DanGian.Game
                     GUILayout.Label("• " + b.Name + ": " + b.Description, FolkUi.Small);
                 }
             }
-            GUILayout.Label("Skin đã khoá đến hết ván.", FolkUi.Small);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Về menu", GUILayout.Height(44))) BackToMenu();
+            if (FolkUi.Back(GUILayoutUtility.GetRect(160, 48, GUILayout.Width(160), GUILayout.Height(48)), "Về menu")) BackToMenu();
             GUILayout.EndArea();
         }
 

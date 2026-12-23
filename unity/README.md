@@ -24,10 +24,9 @@ như một **local package**, không chép code. Sửa luật ở `src/`, chạy
 
 | Màn | Tính năng |
 |---|---|
-| Menu | Chọn game, chọn mức bot (Dễ / Vừa / Khó / Cao thủ) |
-| Cờ tướng | Bạn cầm Đỏ. Chạm quân để chọn, chạm ô xanh để đi. Bot nghĩ trên luồng nền. Hồi nước, gợi ý, đổi góc nhìn 3D / từ trên xuống |
-| Cờ tướng · bản đồ | Bàn cờ trên sa bàn có sông thật; 3 bản đồ (Bàn cờ tiên, Sông Bạch Đằng, Đồng lúa). Qua sông có nước bắn, quân bị ăn bị đánh văng |
-| Tam cúc · ván lẻ | Lá bài dọc nằm trên khay sơn mài. Chạm lá để chọn rồi bấm Đánh / Úp / Chưng. Gợi ý, sổ điểm cuối ván, cộng dồn cả buổi |
+| Menu | Hai thẻ Cờ tướng, Tam cúc trên nền trống đồng; Bộ sưu tập, Cài đặt (mức bot Dễ / Vừa / Khó / Cao thủ), Giới thiệu (lịch sử, cách chơi) |
+| Cờ tướng | Bạn cầm Đỏ. Chạm quân để chọn, chạm ô xanh để đi. Bot nghĩ trên luồng nền. Gợi ý, đổi góc nhìn 3D / từ trên xuống. Chỉ có bàn cờ trên nền trơn; quân bị ăn bị đánh văng |
+| Tam cúc · ván lẻ | Lá bài dọc trên chiếu hoa cói, gian nhà ngày Tết. Chạm lá để chọn rồi bấm Đánh / Úp / Chưng. Gợi ý, sổ điểm cuối ván, cộng dồn cả buổi |
 | Tam cúc · Hành trình | Bản đồ 6 chặng, lá bùa đổi luật, lệ làng, quán nước, ải cuối Phủ quan |
 | Âm thanh | Hiệu ứng cho mọi hành động và nhạc nền, tổng hợp bằng code; chỉnh âm lượng ở menu |
 
@@ -68,8 +67,11 @@ runtime CoreCLR là .NET 10 nhưng mức ngôn ngữ cho script chưa đổi. V�
 Trước mỗi lần đẩy code, chạy `./tools/check.sh` ở gốc repo:
 - test toàn bộ, trong đó có test bố cục giao diện trên 10 cỡ màn;
 - biên dịch thử script Unity và Editor với thư viện UnityEngine 2021.3;
-- kiểm tên tài nguyên;
-- vẽ ảnh xem trước giao diện vào `artifacts/ui-preview/`.
+- kiểm tên tài nguyên và file `.meta`;
+- kiểm số đo phông và đủ ký tự tiếng Việt trong phông;
+- vẽ ảnh xem trước giao diện (cả giao diện trong ván) vào `artifacts/ui-preview/`.
+
+Cần Python 3 có Pillow và fontTools (`pip install pillow fonttools`).
 
 Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
 1. Mở Unity, chạy menu **Dân Gian > Kiểm tra tài nguyên**. Kết quả phải là "không thiếu gì".
@@ -78,11 +80,14 @@ Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
 
 ## Skin, giao diện và màn sẵn sàng
 
-- Mở game là vào màn **Giới thiệu**, rồi đến **Menu** chia theo bộ môn: thẻ **Cờ tướng** và thẻ **Tam cúc** trên nền trống đồng,
-  cùng Bộ sưu tập skin, Cài đặt, Giới thiệu. Bấm một thẻ là vào màn của trò để chọn chế độ
-  (Tam cúc: Ván lẻ hoặc Hành trình; Cờ tướng: Chơi với máy) hoặc đổi bộ quân / bộ bài.
-- Phông chữ ở `Assets/DanGian/Resources/DanGian/Fonts/` (Be Vietnam Pro, Bevan; giấy phép OFL đi kèm).
+- Lần chạy đầu mở màn **Giới thiệu** (lịch sử và cách chơi hai trò), sau đó mở thẳng **Menu** chia theo bộ môn:
+  thẻ **Cờ tướng** và thẻ **Tam cúc** trên nền trống đồng, cùng Bộ sưu tập, Cài đặt, Giới thiệu. Bấm một thẻ là vào màn
+  của trò để chọn chế độ (Tam cúc: Ván lẻ hoặc Hành trình; Cờ tướng: Chơi với máy) hoặc đổi bộ quân / bộ bài.
+  Mọi màn phụ có nút Trở lại ở góc trên trái. Muốn xem lại Giới thiệu như lần đầu: xoá PlayerPrefs.
+- Phông chữ ở `Assets/DanGian/Resources/DanGian/Fonts/` (Alegreya, Alegreya SC; giấy phép OFL đi kèm).
 - Giao diện dân gian lấy ảnh ở `Assets/DanGian/Resources/DanGian/UI/`. Chạy lại `python3 -I tools/build_folk_ui.py` để sinh lại ảnh.
+- Khung cảnh bàn Tam cúc (chiếu hoa, sàn, câu đối) ở `Assets/DanGian/Resources/DanGian/TamCuc/Scene/`,
+  sinh bằng `python3 -I tools/build_tamcuc_scene.py`.
 - **Skin:**
   - Mọi skin (21 bộ bài, 13 bộ cờ) miễn phí và mở sẵn.
   - Đầu mỗi ván có màn **Sẵn sàng**: tối đa 60 giây chọn skin. Cả bàn sẵn sàng là vào ván ngay; vào ván rồi thì skin khoá.
@@ -91,9 +96,8 @@ Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
   - Thanh hành động hiện trên tay bài khi đã chọn lá: Úp / Bỏ chọn / Đánh.
   - Vuốt phải để đánh, vuốt trái để úp.
   - Nút **CHƯNG!** riêng ở bên phải.
-  - Nút **Menu** trên cùng có: gợi ý, đổi 2D/3D, âm lượng, lá bùa, về menu.
+  - Nút **Menu** trên cùng mở bảng: gợi ý, đổi 2D/3D, âm lượng, lá bùa, về menu; nút × để đóng.
 - **Cờ tướng:**
-  - Nút **Nền: sa bàn / bàn cờ skin**.
   - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.bytes` (PNG, 7 x 2 ô 256 px), `board.bytes` (JPG, 1000 x 1100), `thumb.bytes` (PNG).
     Tên file chỉ được có một dấu chấm: `Resources.Load` không nạp được tên kiểu `pieces.png.bytes`.
   - Cả 13 bộ đã có ảnh. Để nhập lại hoặc thêm một bộ, chạy:

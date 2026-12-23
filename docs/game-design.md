@@ -6,11 +6,10 @@ Tài liệu sống: cập nhật sau mỗi bước. Mục "Nhật ký lỗi và 
 
 Game mobile 3D về trò chơi dân gian Việt Nam, gồm hai game trên một nền tảng chung:
 
-- **Tam cúc:** giữ nguyên nét vẽ phẳng truyền thống trên lá bài dọc dài. Lá nằm trên khay sơn mài, chiếu cói.
+- **Tam cúc:** giữ nguyên nét vẽ phẳng truyền thống trên lá bài dọc dài. Lá nằm trên chiếu hoa cói, trong gian nhà ngày Tết (mục 3c).
   Chiều sâu đến từ chế độ **Hành trình**: bản đồ nhiều chặng, **lá bùa** đổi luật và **lệ làng**.
-- **Cờ tướng:** bàn cờ là một **sa bàn** có sông thật chảy giữa, đặt trên nhiều bản đồ khác nhau.
-  Khung cảnh chủ đạo là "hai vị tiên đấu trí": người chơi như vị tiên điều quân trên mô hình chiến trường,
-  còn quân lính trên sa bàn chiến đấu thật với hoạt ảnh và hiệu ứng.
+- **Cờ tướng:** chỉ có bàn cờ (ảnh theo bộ quân đang dùng) trên nền trơn. Ý tưởng "sa bàn chiến trường" có sông, núi,
+  đồng lúa quanh bàn đã bỏ ngày 23/12 vì người chơi thấy rối mắt và xấu; muốn làm lại thì phải có concept đồ hoạ thật trước.
 
 Nguyên tắc bất biến: **đồ trang trí không bao giờ ảnh hưởng tới kết quả** (xem `fairness.md`).
 Lá bùa và lệ làng chỉ có trong chế độ chơi đơn (Solo); luật chặn ở tầng engine, có test.
@@ -86,7 +85,7 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 
 - **21 bộ skin** lấy từ trang thiết kế "Bộ bài Tam Cúc" (canvas): Gốc, 7 dòng tranh Việt Nam, 5 dòng tranh châu Á, 7 dòng phương Tây và Phẳng hiện đại.
   Mỗi bộ có 14 mặt (7 quân × đỏ / xanh) và một mặt lưng.
-- **Chế độ 2D:** nút "Xem 2D / Xem 3D" trên bàn. 2D là camera nhìn thẳng xuống một chiếu phẳng màu `#17352f` (giống bàn thử skin),
+- **Chế độ 2D:** nút "Xem 2D / Xem 3D" trên bàn. 2D là camera nhìn thẳng xuống một chiếu phẳng màu cói `#CEB888`,
   ẩn khung cảnh. Cùng các lá, cùng hoạt ảnh, cùng thao tác chạm, nên không có luồng luật riêng. Lựa chọn được nhớ.
   Skin áp dụng cho cả 2D và 3D.
 - **Mở khoá (đổi theo yêu cầu mới):** cả 21 bộ **miễn phí và mở sẵn** từ lần chơi đầu. Gốc là bộ mặc định.
@@ -99,16 +98,16 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 
 ## 3. Cờ tướng
 
-### 3.1 Bản đồ (đã có bản dựng tạm)
-- Bàn cờ là sa bàn hai bờ đất; giữa hàng 4 và 5 là **dòng sông thật** (mặt nước dao động, bọt và lá trôi, bờ đá, lau sậy).
-  Khoảng cách hai hàng sát sông được nới thêm để sông đủ rộng (`BattleMaps.RiverGap`).
-- **Bàn cờ tiên:** đỉnh núi mây, hai vị tiên khổng lồ ngồi hai đầu sa bàn.
-- **Sông Bạch Đằng:** cửa sông, cọc gỗ giữa dòng, nước chảy xiết.
-- **Đồng lúa làng quê:** ruộng lúa, kênh nhỏ, luỹ tre.
+### 3.1 Bàn cờ (bỏ bản đồ, 23/12)
+- Chỉ còn bàn cờ: ảnh bàn của bộ quân đang dùng, đặt trên tấm đế mỏng, nền trơn màu giấy dó ngả xám `#D6D0C0`.
+  Thiếu ảnh thì kẻ vạch mực trên tấm giấy.
+- Đã bỏ: ba bản đồ (Bàn cờ tiên, Sông Bạch Đằng, Đồng lúa), sông chảy, nước bắn khi qua sông, nút "Nền" và "Bản đồ",
+  tuỳ chọn nền trong Cài đặt. Hình học hàng cờ (khoảng sông giữa hàng 4 và 5) nằm ở `BoardGeometry`.
+- Đã bỏ nút **Hồi nước** theo yêu cầu người chơi. Bảng bên trái chỉ còn: Ván mới, Gợi ý, Nhìn từ trên / Góc nhìn 3D, Về menu.
 
 ### 3.2 Quân cờ và chiến đấu (lộ trình)
 - Model 3D thật đặt ở `Resources/DanGian/CoTuong/Pieces/<loại>_<bên>` (ví dụ `chariot_red`); có thì dùng, không thì dùng quân tạm.
-- Đã có: quân nhảy vòng cung, qua sông bay cao hơn kèm nước bắn, quân bị ăn bị đánh văng ra và biến mất.
+- Đã có: quân nhảy vòng cung (qua sông nảy cao hơn), quân bị ăn bị đánh văng ra và biến mất.
 - Sắp làm: hoạt ảnh đánh theo từng loại quân (Xe lao, Mã phi, Pháo bắn qua ngòi, Tốt đâm giáo), trúng đòn, ngã;
   camera cận cảnh khi ăn quân lớn; hiệu ứng khói bụi, tia lửa, nước.
 
@@ -142,9 +141,8 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 - Cả 13 bộ **miễn phí, mở sẵn**; Gỗ khắc là mặc định. Chọn ở màn sẵn sàng đầu ván (mục 2.6).
 - **Quân:** thân trụ tô màu viền lấy từ ảnh. Mặt quân là đĩa tròn sinh bằng code, UV trỏ vào ô trong tấm ghép 7 x 2.
   Không cần shader trong suốt, chạy được với shader mặc định.
-- **Nền:** nút "Nền: sa bàn chiến trường / bàn cờ skin".
-  - Bàn cờ skin là ảnh phẳng, cắt làm hai nửa khớp đúng giao điểm.
-  - Dải sông trong ảnh hẹp hơn khoảng sông của bàn 3D, nên dải giữa được kéo giãn.
+- **Bàn:** ảnh phẳng của bộ quân, cắt làm hai nửa khớp đúng giao điểm; dải sông trong ảnh hẹp hơn khoảng sông của bàn 3D,
+  nên dải giữa được kéo giãn.
 - **Hiện trạng ảnh:**
   - **Cả 13 bộ đã có ảnh** (khoảng 1 MB mỗi bộ, tổng khoảng 11 MB).
     - Gỗ khắc lấy từ WebP.
@@ -165,57 +163,74 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | Thắng / thua / hoà | `GameWin` / `GameLose` / `GameDraw` |
 | Nhạc nền | `CoTuongBattle` |
 
-## 3b. Phong cách giao diện: dân gian Việt Nam
-- Áp dụng cho giới thiệu, menu, cài đặt, bộ sưu tập skin, màn sẵn sàng, và mọi bảng trong ván (bản đồ Hành trình, kết quả, thưởng bùa).
-- **Bảng màu** theo màu khoáng tranh Đông Hồ:
-  - giấy điệp `#F3E6C6`;
-  - đỏ son `#C93F27`;
-  - chàm `#2C4761`;
-  - vàng hoè `#EBAE34`;
-  - lục `#4C8A62`;
-  - đen than `#211B18`.
-- **Hoạ tiết:**
-  - nền giấy điệp có thớ dó và hạt vỏ sò;
-  - **mặt trống đồng Đông Sơn** xoay chậm làm nền (sao 14 cánh, vòng tròn tiếp tuyến, răng lược, chim Lạc, sóng nước);
-  - băng đỏ đuôi xẻ cho tiêu đề;
-  - khung viền đen than và đỏ son, bốn góc có ô hoa thị;
-  - nút đỏ son (hành động chính) và nút chàm (phụ), cùng viền vàng hoè;
-  - đồng tiền cổ lỗ vuông làm núm kéo;
-  - cành sen ở hai góc dưới.
-- Tất cả vẽ bằng code (`tools/build_folk_ui.py`), tự tạo nên dùng tự do, nằm ở `Resources/DanGian/UI/`.
-  `FolkUi` dựng skin IMGUI một lần và `Gui.Begin` gắn vào mọi màn. Thiếu ảnh thì rơi về giao diện mặc định.
-- **Màn** (chia theo bộ môn, từ 23/12):
-  - Giới thiệu: hiện mỗi lần mở game, giới thiệu hai trò và chính sách skin.
-  - Menu:
-    - Tên game "DÂN GIAN" lớn ở trên.
-    - **Mặt trống đồng to ở giữa** (người chơi thích nền này): đĩa màu đồng nhạt, hoa văn đồng sẫm xoay chậm.
-    - Hai thẻ bộ môn hai bên trống: **Cờ tướng** và **Tam cúc**, chừa ngôi sao giữa mặt trống. Mỗi thẻ có ảnh minh hoạ
-      lấy từ skin đang dùng (hai quân Tướng; quạt ba lá bài), tên trò, một dòng mô tả, nút Vào chơi.
-    - Hàng nút phụ: Bộ sưu tập skin, Cài đặt, Giới thiệu.
-  - Màn của trò: ảnh minh hoạ, mô tả, các chế độ (mỗi chế độ một nút kèm một dòng giải thích), nút Bộ quân / Bộ bài
-    mở thẳng bộ sưu tập của trò đó, nút Về menu. Thoát ván thì quay về màn của trò.
-    - **Tam cúc là một trò** với hai chế độ: Ván lẻ và Hành trình (trước đây là hai mục riêng trên menu).
-    - Cờ tướng: Chơi với máy.
-  - Cài đặt: sức bot (được nhớ), âm lượng, góc nhìn mặc định của Tam cúc, nền cờ tướng.
-- **Phông chữ** (`Resources/DanGian/Fonts/`, giấy phép SIL OFL, đủ dấu tiếng Việt):
-  - Bevan: nét khắc gỗ to, cho tên game, tên trò, băng tiêu đề.
-  - Be Vietnam Pro SemiBold: nút, tiêu đề mục.
-  - Be Vietnam Pro Regular: chữ thường.
-  - Bảng bề rộng ký tự và chiều cao dòng của ba phông được nhúng vào `UiLayout`, nên test bố cục đo chữ theo phông thật.
-- **Hoa sen** (bản 2): hoa nở có cánh nhọn, đậm dần ở đầu cánh, gân cánh, nhị vàng, một nụ, hai lá sen có khía.
-  Bản đầu chỉ là bốn hình bầu dục, chưa giống sen.
+## 3b. Phong cách giao diện: dân gian Việt Nam (bản 3, 23/12)
+Bản 2 bị người chơi chê: "trông như AI làm", quá nhiều đỏ, nút đỏ và nút chàm cạnh nhau làm không biết nút nào đang chọn,
+di chuột không đổi gì, trống đồng nền vừa xoay vừa rung, băng đỏ tiêu đề đơn giản, chú thích skin ở khắp nơi.
+Bản 3 sửa theo từng ý:
+- **Bảng màu dịu:** nền giấy `#F4ECDA`, bảng `#FAF5E9`, chữ mực `#2E2824`, chàm dịu `#3F586E` cho nút chính,
+  chỉ vàng `#B89658`, chữ phụ xám nâu `#82786C`. Đỏ son dịu `#A8543E` chỉ còn là điểm nhấn (chiếu tướng, bên Đỏ).
+- **Nút có đủ trạng thái** (`FolkUi`):
+  - Nút chính: chàm, chữ giấy; di chuột thì nền sáng hơn và **chữ đổi sang vàng nhạt**; bấm thì sẫm.
+  - Nút phụ (`Secondary`): giấy viền mực, chữ mực; di chuột thì nền chàm nhạt, chữ chàm.
+  - Bật/tắt (`Toggle`: tab, mức bot): **đang chọn = nút chàm; không chọn = nút giấy mờ, chữ xám nhạt**. Không còn hai màu
+    đậm ngang nhau.
+  - Nút "Trở lại" có mũi tên, nút đóng có dấu ×. Mọi màn phụ có nút Trở lại ở góc trên trái; bảng menu trong ván có nút đóng.
+- **Khung** nét mực mảnh có chỉ vàng bên trong, góc móc vuông nhỏ (thay khung hoa thị to).
+- **Tiêu đề màn** đặt trên **cuốn thư**: tấm thư hai đầu trục gỗ cuộn, giữa giấy có chỉ vàng và hoa thị hai bên, chữ mực
+  (thay băng đỏ đuôi xẻ). Tên game trên menu là chữ mực lớn, dưới có đường chỉ vàng với hoa thị ở giữa.
+- **Trống đồng đứng yên.** Trước đây trống xoay bằng ma trận IMGUI; mỗi khung hình điểm ảnh bị làm tròn khác nhau nên
+  hoa văn rung. Ảnh minh hoạ quạt bài giờ xoay bằng ma trận tính trong toạ độ giao diện, không dùng `RotateAroundPivot`.
+- **Không nhắc skin ở đâu:** bỏ mọi dòng chú thích về skin miễn phí / khoá skin. Nút là "Bộ sưu tập", "Đổi bộ quân", "Đổi bộ bài".
+  Test `IntroHasNoSkinTalk` chặn chữ "skin" trong phần Giới thiệu.
+- **Phông** (`Resources/DanGian/Fonts/`, SIL OFL, đủ dấu tiếng Việt): họ **Alegreya**, chữ có chân nét bút, hợp sách văn học.
+  Alegreya SC Bold cho tên game, tên trò, tiêu đề; Alegreya Bold cho nút, tiêu đề mục; Alegreya Medium cho chữ thường.
+  Bề rộng ký tự và chiều cao dòng sinh từ file phông bằng `tools/font_metrics.py` vào `FontMetrics.cs`; `check.sh` kiểm khớp
+  và kiểm mọi ký tự trong chuỗi giao diện đều có trong phông (`tools/check_glyphs.py`).
+- **Màn:**
+  - Menu: tên game, đường chỉ hoa thị, dòng phụ; **mặt trống đồng to đứng yên** ở giữa; hai thẻ bộ môn (ảnh minh hoạ
+    lấy từ bộ quân / bộ bài đang dùng, tên trò, một dòng mô tả, nút Vào chơi); hàng nút Bộ sưu tập, Cài đặt, Giới thiệu.
+  - Màn của trò: ảnh minh hoạ, mô tả, các chế độ (Tam cúc là một trò, hai chế độ Ván lẻ và Hành trình), nút đổi bộ.
+  - **Giới thiệu** (tự mở ở lần chạy đầu, sau đó mở từ menu): hai tab Cờ tướng / Tam cúc, mỗi tab có mục **Lịch sử** và
+    **Cách chơi** cơ bản, chữ cuộn được. Nội dung ở `UiLayout.IntroSections`.
+  - Cài đặt: sức bot (bật/tắt), âm lượng, góc nhìn mặc định của Tam cúc.
+  - Bộ sưu tập: tab bộ bài / bộ quân, lưới chọn.
+  - Trong ván: bảng bên trái của Cờ tướng; thanh trên, lời nhắn, bảng menu của Tam cúc. Thanh trên và lời nhắn dùng
+    **tấm giấy bo góc không có góc móc**, nên góc khung không đè chữ nữa; lời nhắn dài thì xuống dòng.
+- **Hoa sen** (bản 2) giữ ở hai góc dưới.
 - **Bố cục có test** (sau lỗi giao diện vỡ ngày 23/12, xem nhật ký lỗi #19–#22):
-  - Vị trí mọi nút, chữ, lưới trên các màn này tính ở `UiLayout` (`src/DanGian.Presentation`, thuần C#). Unity chỉ vẽ đúng các ô đó, không dùng `GUILayout`.
-  - Giao diện thiết kế cho khung tối thiểu **1100 x 720 điểm**, rồi phóng hoặc thu theo màn thật. Cửa sổ Game nhỏ trong Editor cũng được thu lại, không tràn.
+  - Vị trí mọi nút, chữ, lưới tính ở `UiLayout` (`src/DanGian.Presentation`, thuần C#), kể cả giao diện trong ván.
+    Unity chỉ vẽ đúng các ô đó. Riêng bảng menu và các bảng kết quả của Tam cúc vẫn dùng `GUILayout`.
+  - Giao diện thiết kế cho khung tối thiểu **1100 x 720 điểm**, rồi phóng hoặc thu theo màn thật.
   - Test (`UiLayoutTests`) chạy trên 10 cỡ màn, từ cửa sổ Editor 1105 x 532 đến điện thoại 3200 x 1440 và máy tính bảng 4:3. Test kiểm:
     - không phần tử nào tràn màn hay ra ngoài khung;
-    - không phần tử nào đè lên ô hoa thị ở góc khung;
+    - không phần tử nào đè lên góc khung;
     - không có hai phần tử chồng nhau;
     - nút cao ít nhất 44 điểm;
-    - chữ ước lượng vừa khung;
-    - hàng skin đầu tiên, kể cả nút "Chọn", hiện trọn mà không phải cuộn.
+    - chữ ước lượng vừa khung (theo số đo phông thật);
+    - hàng skin đầu tiên, kể cả nút "Chọn", hiện trọn mà không phải cuộn;
+    - các khối chữ Giới thiệu không chồng nhau và không tràn sang thanh cuộn.
   - **Ảnh xem trước** dựng từ đúng các ô đó, bằng ảnh giao diện thật: `tools/UiPreview` cùng `tools/render_ui_preview.py`.
     Ảnh mẫu nằm ở `docs/ui-preview/`. Đây không phải ảnh chụp từ Unity, nhưng bố cục là bố cục thật.
+
+## 3c. Khung cảnh bàn Tam cúc 3D: gian nhà ngày Tết
+- **Chiếu hoa cói** (kiểu chiếu Nga Sơn): nền cói vàng rơm dệt sợi ngang, viền hai dải nhuộm nâu đỏ với dải răng cưa xanh rêu,
+  bốn góc có hoa nhỏ, giữa là vòng hoa thị. Giữa chiếu để trống: lá ra giữa nằm thẳng trên chiếu như chơi thật.
+- **Sàn ván** nâu trầm, ít tương phản. Khay của mỗi người là gỗ mộc (trước đây sơn mài đỏ thẫm viền vàng, mâm đỏ giữa chiếu).
+- **Đồ Tết, đặt ở góc chiếu và quanh chiếu, không chạm vùng bài:**
+  - ấm trà men trắng vẽ lam và bốn chén;
+  - khay trầu cau ("miếng trầu là đầu câu chuyện");
+  - bình gốm cắm cành đào;
+  - đèn dầu có ánh lửa vàng ấm;
+  - hai cặp bánh chưng gói lá dong, buộc lạt;
+  - **góc ông đồ**: đôi câu đối giấy đỏ trải trên sàn, nghiên mực, bút lông (Vũ Đình Liên, "Ông đồ": "Bày mực tàu giấy đỏ").
+    Câu đối là câu Tết dân gian **"Thịt mỡ dưa hành câu đối đỏ / Cây nêu tràng pháo bánh chưng xanh"**, viết dọc từng chữ,
+    vế trên bên phải.
+- Câu đối **trải dưới sàn chứ không treo tường**. Camera nhìn dốc xuống chiếu nên vật treo cao bị thanh trên che mất.
+  Phát hiện bằng ảnh chiếu phối cảnh dựng từ đúng vị trí camera, trước khi đưa vào Unity.
+- **Địa danh của Hành trình** chỉ đổi phông sau và ánh sáng: Sân đình (vách gỗ, cột gỗ), Chợ phiên (đèn lồng giấy dó màu ngà,
+  thúng), Bến đò (sông, đò, bến), Làng gốm (chum), Phủ quan (vách và cột sơn then, hoành phi). Cột không còn sơn đỏ.
+- Ảnh sinh bằng `tools/build_tamcuc_scene.py` vào `Resources/DanGian/TamCuc/Scene/`. Đồ vật dựng bằng khối cơ bản,
+  thay bằng mô hình thật khi có.
 
 ## 4. Âm thanh: kiến trúc
 
@@ -231,7 +246,7 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | Bước | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Âm thanh hai game, lá bài dọc trên khay, Hành trình Tam cúc (bản đồ, bùa, lệ làng) | Xong (chưa thử trong Editor) |
-| 2 | Cờ tướng: bản đồ, sông thật, nước bắn, quân bị đánh văng | Bản đầu xong |
+| 2 | Cờ tướng: bản đồ, sông thật, nước bắn, quân bị đánh văng | Đã bỏ bản đồ (23/12), giữ quân bị đánh văng |
 | 3 | Cờ tướng: hoạt ảnh chiến đấu theo loại quân, camera cận cảnh, VFX | Chưa làm |
 | 4 | Bản đồ "tiên đấu cờ" hoàn chỉnh: nhân vật tiên có hoạt ảnh tay điều quân | Chưa làm |
 | 5 | Thay đồ hoạ thật khi chốt concept: model quân, môi trường, UI | Chờ concept |
@@ -277,20 +292,26 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 21 | Chữ và nút đè lên ô hoa thị ở góc khung; tên skin đang chọn chữ tối trên nền chàm | Ảnh xem trước | Đệm khung 54 x 50; test riêng cho bốn góc. Chữ trên nền chàm dùng màu giấy |
 | 22 | Ô bài Tam cúc cao hơn khung lưới, nút "Chọn" ở hàng đầu bị khuất | Ảnh xem trước | Lưới tự thu ô cho vừa; test "hàng đầu hiện trọn" |
 | 23 | Đổi sang phông mới: dòng chữ cao hơn Arial (Be Vietnam Pro 1,27; Bevan 1,61 lần cỡ chữ). Công thức cũ 1,2 sẽ xén chữ hai dòng và chữ Bevan | Đọc bảng hhea của phông trước khi dùng | Chiều cao dòng và bề rộng ký tự lấy từ file phông thật, nhúng vào `UiLayout`. Ảnh xem trước vẽ bằng đúng phông đó |
+| 24 | Trống đồng nền vừa xoay vừa rung | Người dùng mở Unity | Không xoay ảnh lớn bằng ma trận IMGUI (điểm ảnh làm tròn khác nhau mỗi khung hình). Nền đứng yên; ảnh nhỏ cần xoay thì nhân ma trận trong toạ độ giao diện |
+| 25 | Nút chọn và nút không chọn là hai màu đậm ngang nhau (đỏ, chàm), không biết đang chọn gì; di chuột không đổi gì | Người dùng | Bật/tắt dùng một màu đậm cho "đang chọn" và nền mờ chữ nhạt cho "không chọn". Mọi kiểu nút khai báo đủ màu chữ cho hover / active |
+| 26 | Thanh trên Tam cúc dùng khung lớn có góc hoa thị: góc đè lên điểm số; lời nhắn tí hon | Người dùng | Thanh mỏng dùng tấm bo góc không có góc trang trí. Giao diện trong ván cũng tính ở `UiLayout` và có test |
+| 27 | Câu đối treo tường bị thanh trên che gần hết | Ảnh chiếu phối cảnh từ đúng camera, trước khi đưa vào Unity | Đặt đồ vật 3D thì dựng ảnh chiếu phối cảnh thô để kiểm vùng nhìn thấy, chừa vùng bị giao diện che |
+| 28 | Gợi ý vuốt chữ màu giấy nằm trên mặt bàn: đổi sang chiếu màu cói thì không đọc được | Đọc lại mã khi đổi màu bàn | Chữ không đặt thẳng lên cảnh 3D; luôn nằm trên tấm giấy của giao diện |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
 **Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → **`./tools/check.sh`** → xem ảnh
 `artifacts/ui-preview/` nếu có đổi giao diện → cập nhật tài liệu này → commit.
 
-`tools/check.sh` gồm bốn bước, dừng ở lỗi đầu tiên:
+`tools/check.sh` gồm năm bước, dừng ở lỗi đầu tiên:
 1. Chạy toàn bộ test.
 2. Biên dịch thử mã Unity và mã Editor; cảnh báo cũng tính là lỗi.
-3. Kiểm tên tài nguyên và file `.meta`.
-4. Vẽ ảnh xem trước giao diện và báo chữ tràn khung.
+3. Kiểm tên tài nguyên và file `.meta` (cả mã trong `src/`).
+4. Kiểm số đo phông khớp file phông, và mọi ký tự trong chuỗi giao diện đều có trong phông.
+5. Vẽ ảnh xem trước giao diện (kể cả giao diện trong ván) và báo chữ tràn khung.
 
-Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại) luôn ghi rõ. Giao diện trong ván (thanh trên Tam cúc, nút cờ tướng)
-chưa có trong bộ test bố cục.
+Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại, cảnh 3D) luôn ghi rõ. Cảnh 3D (bàn cờ tướng, khung cảnh Tam cúc)
+chỉ được kiểm bằng biên dịch và ảnh chiếu phối cảnh thô, chưa xem trong Unity.
 
 ## 8. Tài sản và bản quyền
 
@@ -300,6 +321,7 @@ chưa có trong bộ test bố cục.
 | 21 skin bài Tam cúc | Trang thiết kế "Bộ bài Tam Cúc" của người dùng (claude.ai artifact) | Người dùng cung cấp; bộ Gốc phục dựng từ bản in dân gian nên **cần xác nhận quyền như dòng dưới** |
 | Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
 | Đồ hoạ giao diện dân gian (giấy điệp, trống đồng, khung, nút, sen) | Vẽ bằng code (`tools/build_folk_ui.py`) | Tự tạo, dùng tự do; hoạ tiết trống đồng là di sản chung |
-| Phông Be Vietnam Pro, Bevan | Google Fonts (github.com/google/fonts) | SIL Open Font License 1.1: được nhúng và phân phối kèm game; giữ file `OFL-*.txt` cạnh phông |
+| Phông Alegreya, Alegreya SC | Google Fonts (github.com/google/fonts) | SIL Open Font License 1.1: được nhúng và phân phối kèm game; giữ file `OFL-*.txt` cạnh phông. Alegreya Medium / Bold là bản cố định độ đậm (500 / 700) cắt từ phông biến thiên, đổi tên theo đúng file gốc là được phép theo OFL vì không dùng tên dành riêng |
+| Ảnh khung cảnh Tam cúc (chiếu, sàn, câu đối) | Tự vẽ bằng code (`tools/build_tamcuc_scene.py`) | Dùng tự do; câu đối là câu dân gian |
 | Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |
 | Hình khối, bản đồ | Dựng bằng khối cơ bản | Tự tạo, dùng tự do |

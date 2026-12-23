@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: a994bf34b44b5977808dd09ce82cc3fd
+guid: 0b6f28e4609e5a6fb41abbc98a07aa52
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Be Vietnam Pro SemiBold
+  - Alegreya Medium
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

@@ -15,14 +15,19 @@ namespace DanGian.Game
     {
         public static readonly string[] UiNames =
         {
-            "paper", "drum", "disc", "frame", "banner", "corner", "shade", "button", "button_hover", "button_active",
-            "button_cham", "button_off", "coin", "track", "scroll_track", "scroll_thumb",
+            "paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade",
+            "button", "button_hover", "button_active", "button_ghost", "button_ghost_hover", "button_ghost_active",
+            "button_unsel", "button_off", "icon_back", "icon_close", "coin", "track", "scroll_track", "scroll_thumb",
         };
+
+        /// <summary>Ảnh khung cảnh bàn Tam cúc 3D (tools/build_tamcuc_scene.py).</summary>
+        public static readonly string[] SceneNames = { "mat", "floor", "couplet_left", "couplet_right" };
 
         /// <summary>Đường dẫn Resources (không đuôi) của mọi ảnh bắt buộc.</summary>
         public static IEnumerable<string> RequiredPaths()
         {
             foreach (var n in UiNames) yield return "DanGian/UI/" + n;
+            foreach (var n in SceneNames) yield return "DanGian/TamCuc/Scene/" + n;
             yield return "DanGian/TamCuc/Skins/covers";
             yield return "DanGian/TamCuc/Skins/mask";
             foreach (var s in TamCucCardSkins.All) yield return "DanGian/TamCuc/Skins/" + s.Key;

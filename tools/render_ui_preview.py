@@ -1,4 +1,4 @@
-"""Vẽ ảnh xem trước giao diện (menu, cài đặt, giới thiệu, bộ sưu tập, màn sẵn sàng) ở nhiều cỡ màn.
+"""Vẽ ảnh xem trước giao diện (menu, màn trò, cài đặt, giới thiệu, bộ sưu tập, sẵn sàng, bảng trong ván) ở nhiều cỡ màn.
 
 Bố cục lấy từ chính UiLayout (src/DanGian.Presentation) qua tools/UiPreview, ảnh lấy từ Resources của game,
 cách vẽ mô phỏng IMGUI: khung và nút 9 mảnh, chữ bằng đúng ba phông game dùng (Resources/DanGian/Fonts).
@@ -16,14 +16,18 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unity", "Assets", "DanGian", "Resources", "DanGian")
 FONTS = {k: os.path.join(ROOT, "Fonts", n + ".ttf") for k, n in
-         {"body": "BeVietnamPro-Regular", "bold": "BeVietnamPro-SemiBold", "display": "Bevan-Regular"}.items()}
+         {"body": "Alegreya-Medium", "bold": "Alegreya-Bold", "display": "AlegreyaSC-Bold"}.items()}
+LINE = 1.37  # hhea (ascender - descender + lineGap) / unitsPerEm của cả ba phông Alegreya, như Unity
 
-PAPER = (243, 230, 198)
-SON = (201, 63, 39)
-CHAM = (44, 71, 97)
-HOE = (235, 174, 52)
-LUC = (76, 138, 98)
-THAN = (33, 27, 24)
+# Bảng màu như FolkUi.cs
+PAPER = (244, 236, 218)
+PANEL = (250, 245, 233)
+THAN = (46, 40, 36)
+CHAM = (63, 88, 110)
+SON = (168, 84, 62)
+HOE_LIGHT = (244, 216, 154)
+LUC = (96, 124, 92)
+MUTED = (130, 120, 108)
 DONG = (150, 102, 52)
 DONG_DARK = (110, 70, 34)
 
@@ -35,7 +39,10 @@ def res(path):
     return Image.open(full).convert("RGBA")
 
 
-UI = {n: res("UI/" + n) for n in ["paper", "drum", "disc", "frame", "banner", "corner", "shade", "button", "button_cham", "button_off", "coin", "track", "scroll_track", "scroll_thumb"]}
+UI_NAMES = ["paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade", "button", "button_hover", "button_active",
+            "button_ghost", "button_ghost_hover", "button_ghost_active", "button_unsel", "button_off", "icon_back", "icon_close",
+            "coin", "track", "scroll_track", "scroll_thumb"]
+UI = {n: res("UI/" + n) for n in UI_NAMES}
 COVERS = res("TamCuc/Skins/covers")
 _fonts = {}
 
@@ -70,13 +77,13 @@ def draw_art(target, box, extra):
         return
     a = apply_mask(res("TamCuc/Skins/" + key))
     cw, chh = a.width / 8, a.height / 2
-    ch = h * 0.9
+    ch = h * 0.84
     cwid = ch * (cw / chh)
     pivot = (x + w / 2, y + h + ch * 0.12)
     for angle, col, row in ((-20, 3, 0), (20, 5, 1), (0, 0, 0)):
         cell = a.crop((round(col * cw), round(row * chh), round((col + 1) * cw), round((row + 1) * chh))).resize((round(cwid), round(ch)))
         layer = Image.new("RGBA", target.size, (0, 0, 0, 0))
-        layer.alpha_composite(cell, (round(x + w / 2 - cwid / 2), round(y + h - ch - h * 0.02)))
+        layer.alpha_composite(cell, (round(x + w / 2 - cwid / 2), round(y + h - ch - h * 0.1)))
         target.alpha_composite(layer.rotate(-angle, resample=Image.BICUBIC, center=pivot))
 
 
@@ -120,8 +127,8 @@ def text(dst, box, s, size, color=THAN, bold=False, align="left", valign="top", 
     x, y, w, h = box
     x, y, w, h = x + pad[0], y + pad[2], w - pad[0] - pad[1], h - pad[2] - pad[3]
     f = font(size, kind)
-    lines = wrap(s, f, w)
-    lh = round(size * (1.607 if kind == "display" else 1.265))  # hhea của phông, như Unity
+    lines = [l for part in s.split("\n") for l in wrap(part, f, w)]
+    lh = round(size * LINE)
     total = lh * len(lines)
     if total > h + 1 or any(f.getlength(l) > w + 1 for l in lines):
         PROBLEMS.append(f"chữ không vừa: \"{s[:40]}\" ({len(lines)} dòng, cần {total}px, có {h:.0f}px, rộng {w:.0f}px) {name}")
@@ -143,10 +150,37 @@ def paste_clip(img, layer, box):
     img.alpha_composite(layer.crop((sx, sy, layer.width, layer.height)), (x + sx, y + sy))
 
 
-def button(dst, op, tex):
-    nine(dst, UI[tex], (op["x"], op["y"], op["w"], op["h"]), (22, 22, 16, 20))
-    text(dst, (op["x"], op["y"], op["w"], op["h"]), op["text"], op["font"], PAPER, True, "center", "middle",
-         pad=(16, 16, 8, 14) if op["font"] >= 18 else (10, 10, 6, 10), name=op["op"])
+# Kiểu nút như FolkUi: (ảnh nền, màu chữ)
+BUTTONS = {
+    "button": ("button", PANEL), "button_hover": ("button_hover", HOE_LIGHT),
+    "ghost": ("button_ghost", THAN), "ghost_hover": ("button_ghost_hover", CHAM),
+    "toggle_off": ("button_unsel", MUTED), "toggle_hover": ("button_ghost_hover", CHAM),
+    "button_on": ("button", PANEL), "button_off": ("button_off", MUTED),
+}
+
+
+def button(dst, op, kind):
+    tex, color = BUTTONS[kind]
+    nine(dst, UI[tex], (op["x"], op["y"], op["w"], op["h"]), (14, 14, 14, 14))
+    text(dst, (op["x"], op["y"], op["w"], op["h"]), op["text"], op["font"], color, "bold", "center", "middle",
+         pad=(14, 14, 6, 8), name=kind)
+
+
+def icon_button(dst, op, icon, label):
+    x, y, w, h = op["x"], op["y"], op["w"], op["h"]
+    nine(dst, UI["button_ghost"], (x, y, w, h), (14, 14, 14, 14))
+    s = round(min(h - 16, 32))
+    ic = UI[icon].resize((s, s), Image.LANCZOS)
+    if not label:
+        dst.alpha_composite(ic, (round(x + (w - s) / 2), round(y + (h - s) / 2)))
+        return
+    f = font(op["font"], "bold")
+    tw = s + 6 + f.getlength(label)
+    if tw > w - 24:
+        PROBLEMS.append(f"chữ không vừa: \"{label}\" trong nút trở lại rộng {w:.0f}")
+    x0 = x + (w - tw) / 2
+    dst.alpha_composite(ic, (round(x0), round(y + (h - s) / 2)))
+    text(dst, (x0 + s + 6, y, w, h), label, op["font"], THAN, "bold", "left", "middle", pad=(0, 0, 6, 8), name="back")
 
 
 def render(page, out):
@@ -166,9 +200,9 @@ def render(page, out):
                 for tx in range(0, w, 512):
                     img.alpha_composite(UI["paper"], (tx, ty))
             size = round(max(w, h) * 1.05)
-            drum = UI["drum"].resize((size, size)).rotate(12)
+            drum = UI["drum"].resize((size, size))
             tint = Image.new("RGBA", drum.size, DONG + (0,))
-            tint.putalpha(drum.getchannel("A").point(lambda a: int(a * 0.2)))
+            tint.putalpha(drum.getchannel("A").point(lambda a: int(a * 0.18)))
             img.alpha_composite(tint, (w // 2 - size // 2, h // 2 - size // 2)) if size <= max(w, h) * 2 else None
             c = UI["corner"].resize((200, 200))
             img.alpha_composite(c, (0, h - 200))
@@ -180,61 +214,89 @@ def render(page, out):
             size = round(box[2])
             disc = UI["disc"].resize((size, size))
             dt = Image.new("RGBA", disc.size, DONG + (0,))
-            dt.putalpha(disc.getchannel("A").point(lambda v: int(v * 0.28)))
+            dt.putalpha(disc.getchannel("A").point(lambda v: int(v * 0.12)))
             paste_clip(img, dt, box)
-            drum = UI["drum"].resize((size, size)).rotate(12)
+            drum = UI["drum"].resize((size, size))
             tint = Image.new("RGBA", drum.size, DONG_DARK + (0,))
             a = float(op["extra"])
             tint.putalpha(drum.getchannel("A").point(lambda v: int(v * a)))
             img.alpha_composite(tint, (round(box[0]), round(box[1]))) if box[0] >= 0 and box[1] >= 0 else paste_clip(img, tint, box)
-            c = UI["corner"].resize((230, 230), Image.LANCZOS)
-            img.alpha_composite(c, (0, h - 230))
-            img.alpha_composite(c.transpose(Image.FLIP_LEFT_RIGHT), (w - 230, h - 230))
+            c = UI["corner"].resize((210, 210), Image.LANCZOS)
+            img.alpha_composite(c, (0, h - 210))
+            img.alpha_composite(c.transpose(Image.FLIP_LEFT_RIGHT), (w - 210, h - 210))
         elif kind == "display":
-            col = {"son": SON, "cham": CHAM}.get(op["extra"], SON)
-            text(target, box, op["text"], op["font"], col, "display", "center", "middle", shadow=THAN, name="display")
+            text(target, box, op["text"], op["font"], THAN, "display", "center", "middle", name="display")
+        elif kind == "display_left":
+            text(target, box, op["text"], op["font"], THAN, "display", "left", "middle", name="display")
+        elif kind == "divider":
+            d = UI["divider"]
+            sc = min(box[2] / d.width, box[3] / d.height)
+            d = d.resize((round(d.width * sc), round(d.height * sc)), Image.LANCZOS)
+            target.alpha_composite(d, (round(box[0] + (box[2] - d.width) / 2), round(box[1] + (box[3] - d.height) / 2)))
         elif kind == "subtitle":
-            text(target, box, op["text"], op["font"], CHAM, "bold", "center", "middle", name="subtitle")
+            text(target, box, op["text"], op["font"], CHAM, "body", "center", "middle", name="subtitle")
         elif kind == "tagline":
             text(target, box, op["text"], op["font"], THAN, "body", "center", "top", name="tagline")
         elif kind == "note":
-            text(target, box, op["text"], op["font"], SON if op["extra"] == "son" else CHAM, "body", "left", "middle", name="note")
+            text(target, box, op["text"], op["font"], MUTED, "body", "left", "middle", name="note")
+        elif kind == "muted_center":
+            text(target, box, op["text"], op["font"], MUTED, "body", "center", "middle", name="muted")
+        elif kind == "section":
+            text(target, box, op["text"], op["font"], CHAM, "display", "left", "top", name="section")
+        elif kind == "status":
+            col = SON if op["extra"] == "son" else CHAM
+            text(target, box, op["text"], op["font"], col, "bold", "left", "top" if op["extra"] == "son" else "middle", name="status")
+        elif kind == "score":
+            text(target, box, op["text"], op["font"], THAN, "body", "right", "middle", name="score")
+        elif kind == "plate":
+            nine(target, UI["button_ghost"], box, (14, 14, 14, 14))
+        elif kind == "message":
+            f = font(op["font"])
+            mw = min(box[2], f.getlength(op["text"]) + 44)
+            one = f.getlength(op["text"]) + 44 <= box[2]
+            mh = box[3] - (round(op["font"] * LINE) if one else 0)
+            mb = (box[0] + (box[2] - mw) / 2, box[1], mw, mh)
+            nine(target, UI["button_ghost"], mb, (14, 14, 14, 14))
+            text(target, (mb[0] + 18, mb[1] + 6, mb[2] - 36, mb[3] - 12), op["text"], op["font"], THAN, "body", "center", "middle", name="message")
         elif kind == "art":
             draw_art(target, box, op["extra"])
         elif kind == "table":
-            img.paste(Image.new("RGBA", (w, h), (52, 94, 66, 255)))
+            img.paste(Image.new("RGBA", (w, h), (110, 82, 60, 255)))
+            m = res("TamCuc/Scene/mat")
+            ms = round(min(w, h) * 1.1)
+            img.alpha_composite(m.resize((ms, round(ms * 0.62)), Image.LANCZOS), (round(w / 2 - ms / 2), round(h - ms * 0.62)))
+        elif kind == "board":
+            img.paste(Image.new("RGBA", (w, h), (214, 208, 192, 255)))
+            b = res("CoTuong/Skins/" + op["extra"] + "/board")
+            bh = round(h * 0.86)
+            bw = round(b.width * bh / b.height)
+            img.alpha_composite(b.resize((bw, bh), Image.LANCZOS), (round(w / 2 - bw / 2 + 80), round(h / 2 - bh / 2)))
         elif kind == "shade":
             img.alpha_composite(Image.new("RGBA", (w, h), THAN + (int(255 * 0.45),)))
         elif kind == "frame":
-            nine(target, UI["frame"], box, (48, 48, 48, 48))
+            nine(target, UI["frame"], box, (32, 32, 32, 32))
         elif kind == "banner":
-            target.alpha_composite(UI["banner"].resize((round(box[2]), round(box[3]))), (round(box[0]), round(box[1])))
-            inner = (box[0], box[1] + box[3] * 0.04, box[2], box[3] * 0.62)
-            text(target, inner, op["text"], op["font"], HOE, "display", "center", "middle", shadow=THAN, name="banner")
-        elif kind in ("button", "button_on", "cham", "button_off"):
-            button(target, op, {"button": "button", "button_on": "button_cham", "cham": "button_cham", "button_off": "button_off"}[kind])
+            target.alpha_composite(UI["banner"].resize((round(box[2]), round(box[3])), Image.LANCZOS), (round(box[0]), round(box[1])))
+            inner = (box[0], box[1] + box[3] * 0.12, box[2], box[3] * 0.72)
+            text(target, inner, op["text"], op["font"], THAN, "display", "center", "middle", name="banner")
+        elif kind in BUTTONS:
+            button(target, op, kind)
+        elif kind == "back":
+            icon_button(target, op, "icon_back", op["text"])
+        elif kind == "close":
+            icon_button(target, op, "icon_close", "")
         elif kind == "cham_box":
-            nine(target, UI["button_cham"], box, (22, 22, 16, 20))
+            nine(target, UI["button"], box, (14, 14, 14, 14))
         elif kind in ("caption", "caption_on"):
-            text(target, box, op["text"], op["font"], PAPER if kind == "caption_on" else THAN, False, "center", "top", name="caption")
+            text(target, box, op["text"], op["font"], PANEL if kind == "caption_on" else THAN, False, "center", "top", name="caption")
         elif kind == "label":
             text(target, box, op["text"], op["font"], THAN, False, "left", "top", name="label")
         elif kind == "label_mid":
             text(target, box, op["text"], op["font"], THAN, False, "left", "middle", name="label_mid")
         elif kind in ("big", "header"):
             text(target, box, op["text"], op["font"], THAN, True, "left", "middle", name=kind)
-        elif kind == "big_center":
-            text(target, box, op["text"], op["font"], THAN, True, "center", "middle", name=kind)
         elif kind == "big_right":
             text(target, box, op["text"], op["font"], THAN, True, "right", "middle", name=kind)
-        elif kind == "title":
-            text(target, box, op["text"], op["font"], SON if op["extra"] == "son" else CHAM, "display", "left", "middle", name="title")
-        elif kind == "drum":
-            d = UI["drum"].resize((round(box[2]), round(box[3])))
-            col = SON if op["extra"] == "son" else CHAM
-            tint = Image.new("RGBA", d.size, col + (0,))
-            tint.putalpha(d.getchannel("A"))
-            target.alpha_composite(tint, (round(box[0]), round(box[1])))
         elif kind == "cover":
             i = int(op["extra"])
             cw, ch = COVERS.width / 7, COVERS.height / 3
@@ -252,8 +314,10 @@ def render(page, out):
             cx = bar[0] + v * (bar[2] - 30)
             target.alpha_composite(UI["coin"].resize((30, 30)), (round(cx), round(bar[1] - 7)))
         elif kind == "bar":
+            ov = Image.new("RGBA", target.size, (0, 0, 0, 0))
+            ImageDraw.Draw(ov).rounded_rectangle([box[0], box[1], box[0] + box[2], box[1] + box[3]], 4, fill=(0, 0, 0, 46))
+            target.alpha_composite(ov)
             d = ImageDraw.Draw(target)
-            d.rounded_rectangle([box[0], box[1], box[0] + box[2], box[1] + box[3]], 4, fill=(0, 0, 0, 46))
             d.rounded_rectangle([box[0], box[1], box[0] + box[2] * float(op["extra"]), box[1] + box[3]], 4, fill=LUC)
         elif kind == "scroll_begin":
             content_h = float(op["extra"])

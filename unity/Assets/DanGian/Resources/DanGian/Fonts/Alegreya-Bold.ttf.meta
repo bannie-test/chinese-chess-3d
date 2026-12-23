@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: e4eb3a777c9c560d9796bcbcdbf0727e
+guid: d0bad004aee4501da34e821bc14c650e
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Bevan
+  - Alegreya Bold
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

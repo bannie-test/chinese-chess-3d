@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 52fe7428644b59a2b89799eb4483ffa6
+guid: 1840bdde56395f54b04a624c77a2b8a1
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Be Vietnam Pro
+  - Alegreya SC
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

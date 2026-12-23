@@ -13,13 +13,14 @@ namespace DanGian.Game
 {
     /// <summary>
     /// Bàn cờ tướng chơi thử: người cầm Đỏ, bot cầm Đen. Chạm quân để chọn, chạm ô sáng để đi.
-    /// Bot nghĩ trên luồng nền nên không làm đứng game.
+    /// Bot nghĩ trên luồng nền nên không làm đứng game. Chỉ có bàn cờ (ảnh theo bộ quân đang dùng) trên nền trơn;
+    /// không có Hồi nước (người chơi yêu cầu bỏ). Bảng bên trái tính ở <see cref="UiLayout.CoTuongHud"/>.
     /// </summary>
     public sealed class CoTuongController : MonoBehaviour
     {
         private const Side Human = Side.Red;
-        private static readonly Rect PanelRect = new Rect(10, 10, 280, 520);
-        public const string KeyBoardView = "dangian.cotuong_board";
+        /// <summary>Nền trơn quanh bàn cờ: màu giấy dó ngả xám, dịu mắt.</summary>
+        private static readonly Color Backdrop = new Color32(214, 208, 192, 255);
 
         private CoTuongGame _game = null!;
         private CoTuongBot _bot = null!;
@@ -35,8 +36,6 @@ namespace DanGian.Game
         private bool _topDown;
         private string _status = "";
         private MatchReady? _ready;
-        /// <summary>true: bàn cờ phẳng theo skin; false: sa bàn có sông (bản đồ chiến trường).</summary>
-        private bool _skinBoard;
 
         // Hiệu ứng trượt quân của nước vừa đi.
         private GameObject? _tweenObj;
@@ -47,7 +46,6 @@ namespace DanGian.Game
         private void Start()
         {
             _cam = Visuals.EnsureCameraAndLight();
-            _skinBoard = PlayerPrefs.GetInt(KeyBoardView, 0) == 1;
             PlayerProfile.Instance.PieceSkinChanged += OnPieceSkinChanged;
             var app = Visuals.FindAny<AppController>();
             _bot = CoTuongBots.Create(app != null ? app.Level : BotLevel.Medium, (ulong)System.DateTime.Now.Ticks);
@@ -74,11 +72,11 @@ namespace DanGian.Game
         }
 
         /// <summary>Toạ độ giao điểm; giữa hàng 4 và 5 có thêm khoảng cho dòng sông.</summary>
-        public static Vector3 SquareToWorld(int sq) => new Vector3(Square.File(sq) - 4f, 0f, BattleMaps.RankZ(Square.Rank(sq)));
+        public static Vector3 SquareToWorld(int sq) => new Vector3(Square.File(sq) - 4f, 0f, BoardGeometry.RankZ(Square.Rank(sq)));
 
         private static int WorldToSquare(Vector3 p)
         {
-            int f = Mathf.RoundToInt(p.x + 4f), r = BattleMaps.ZToRank(p.z);
+            int f = Mathf.RoundToInt(p.x + 4f), r = BoardGeometry.ZToRank(p.z);
             return Square.OnBoard(f, r) ? Square.Of(f, r) : -1;
         }
 
@@ -97,51 +95,54 @@ namespace DanGian.Game
 
         // ---------------- Dựng bàn ----------------
 
-        private int _mapIndex;
         private Transform? _boardRoot;
-        private BattleMaps.Map Map => BattleMaps.All[_mapIndex];
+        private static readonly Color Ink = new Color32(70, 52, 36, 255);
 
-        /// <summary>Dựng bản đồ + vạch kẻ bàn cờ trên hai bờ đất.</summary>
+        /// <summary>Dựng bàn cờ: ảnh bàn của bộ quân đang dùng; thiếu ảnh thì kẻ vạch trên tấm giấy.</summary>
         private void BuildBoard()
         {
             if (_boardRoot != null) Destroy(_boardRoot.gameObject);
-            _boardRoot = new GameObject("Bản đồ").transform;
+            _boardRoot = new GameObject("Bàn cờ").transform;
             _boardRoot.SetParent(transform, false);
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.backgroundColor = Backdrop;
             var board = _boardRoot;
-            if (_skinBoard && BuildSkinBoard(board)) return;
-            BattleMaps.Build(board, Map, _cam);
-            var ink = Map.Line;
+            if (BuildSkinBoard(board)) return;
+            float zEdge = BoardGeometry.RankZ(0) - 0.7f;
+            Visuals.Prim(PrimitiveType.Cube, "Tấm giấy", board, new Vector3(0, -0.05f, 0), new Vector3(9.4f, 0.1f, -zEdge * 2f), new Color32(236, 222, 190, 255));
             const float t = 0.035f, y = 0.005f;
             for (int r = 0; r < 10; r++)
-                Visuals.Prim(PrimitiveType.Cube, "Hàng", board, new Vector3(0, y, BattleMaps.RankZ(r)), new Vector3(8f + t, 0.01f, t), ink);
-            float z0 = BattleMaps.RankZ(0), z4 = BattleMaps.RankZ(4), z5 = BattleMaps.RankZ(5), z9 = BattleMaps.RankZ(9);
+                Visuals.Prim(PrimitiveType.Cube, "Hàng", board, new Vector3(0, y, BoardGeometry.RankZ(r)), new Vector3(8f + t, 0.01f, t), Ink);
+            float z0 = BoardGeometry.RankZ(0), z4 = BoardGeometry.RankZ(4), z5 = BoardGeometry.RankZ(5), z9 = BoardGeometry.RankZ(9);
             for (int f = 0; f < 9; f++)
             {
-                Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, (z0 + z4) / 2), new Vector3(t, 0.01f, z4 - z0), ink);
-                Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, (z5 + z9) / 2), new Vector3(t, 0.01f, z9 - z5), ink);
+                Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, (z0 + z4) / 2), new Vector3(t, 0.01f, z4 - z0), Ink);
+                Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, (z5 + z9) / 2), new Vector3(t, 0.01f, z9 - z5), Ink);
             }
-            foreach (float cz in new[] { BattleMaps.RankZ(1), BattleMaps.RankZ(8) })
+            Visuals.Prim(PrimitiveType.Cube, "Biên", board, new Vector3(-4f, y, 0), new Vector3(t, 0.01f, z5 - z4), Ink);
+            Visuals.Prim(PrimitiveType.Cube, "Biên", board, new Vector3(4f, y, 0), new Vector3(t, 0.01f, z5 - z4), Ink);
+            foreach (float cz in new[] { BoardGeometry.RankZ(1), BoardGeometry.RankZ(8) })
                 foreach (float angle in new[] { 45f, -45f })
                 {
-                    var d = Visuals.Prim(PrimitiveType.Cube, "Chéo cung", board, new Vector3(0, y, cz), new Vector3(t, 0.01f, 2.83f), ink);
+                    var d = Visuals.Prim(PrimitiveType.Cube, "Chéo cung", board, new Vector3(0, y, cz), new Vector3(t, 0.01f, 2.83f), Ink);
                     d.transform.localRotation = Quaternion.Euler(0, angle, 0);
                 }
         }
 
         /// <summary>
-        /// Bàn phẳng theo ảnh skin, đặt trên mặt bàn gỗ. Ảnh có dải sông hẹp hơn khoảng sông của bàn 3D
-        /// (<see cref="BattleMaps.RiverGap"/>), nên cắt làm hai nửa khớp đúng giao điểm, giữa kéo giãn dải sông.
+        /// Bàn phẳng theo ảnh của bộ quân, đặt trên một tấm đế mỏng (chỉ dày vài li, không có bàn hay cảnh quanh).
+        /// Ảnh có dải sông hẹp hơn khoảng sông của bàn 3D
+        /// (<see cref="BoardGeometry.RiverGap"/>), nên cắt làm hai nửa khớp đúng giao điểm, giữa kéo giãn dải sông.
         /// </summary>
         private bool BuildSkinBoard(Transform board)
         {
             var tex = PieceSkins.Board;
             if (tex == null) return false;
-            _cam.backgroundColor = new Color(0.16f, 0.11f, 0.08f);
             const float pxPerUnit = 100f;
             float halfW = PieceSkins.BoardW / pxPerUnit / 2f;                     // 5
             float outer = (PieceSkins.BoardH - 1000f) / pxPerUnit;                // lề ngoài hàng 0 / hàng 9
-            float zNear = BattleMaps.RankZ(0) - outer, zRiver = BattleMaps.RankZ(4) + 0.5f;
-            Visuals.Prim(PrimitiveType.Cube, "Mặt bàn", board, new Vector3(0, -0.2f, 0), new Vector3(halfW * 2f + 3f, 0.4f, -zNear * 2f + 3f), new Color(0.3f, 0.19f, 0.11f));
+            float zNear = BoardGeometry.RankZ(0) - outer, zRiver = BoardGeometry.RankZ(4) + 0.5f;
+            Visuals.Prim(PrimitiveType.Cube, "Đế", board, new Vector3(0, -0.04f, 0), new Vector3(halfW * 2f + 0.16f, 0.08f, -zNear * 2f + 0.16f), new Color32(120, 92, 66, 255));
             // Nửa dưới (hàng 0-4): ảnh từ đáy đến giữa dải sông; nửa trên đối xứng; giữa là dải sông giãn ra.
             float vMid = 0.5f, vBand = 5f / PieceSkins.BoardH;
             BoardQuad(board, tex, zNear, zRiver, 0f, vMid);
@@ -303,7 +304,7 @@ namespace DanGian.Game
                 return;
             }
 
-            if (_hintTask == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition)
+            if (_hintTask == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(Gui.R(UiLayout.CoTuongHud(Gui.Width, Gui.Height).Panel), Input.mousePosition)
                 && Visuals.PointerOnTable(_cam, Input.mousePosition, out var point))
                 OnBoardClick(WorldToSquare(point));
         }
@@ -338,18 +339,13 @@ namespace DanGian.Game
                 _pieces.Remove(move.To);
                 KnockOut.Apply(victim, SquareToWorld(move.From), 0.2f);
             }
-            bool crossing = CoTuongCues.CrossesRiver(before[move.From].Side, move);
+            bool crossing = CoTuongCues.CrossesRiver(before[move.From].Side, move); // qua sông: quân nảy cao hơn
             _game.MakeMove(move);
             AudioDirector.Instance.Play(CoTuongCues.ForMove(before, move, Human, _game.Status), 0.18f);
             _selected = -1;
             _hint = null;
             Sync(move);
             _tweenArc = crossing ? 1.4f : 0.4f;
-            if (crossing)
-            {
-                var mid = (SquareToWorld(move.From) + SquareToWorld(move.To)) / 2f;
-                SplashFx.Spawn(transform, new Vector3(mid.x, -0.3f, 0f), Map.Water);
-            }
             if (!captured.IsNone) Debug.Log("Ăn " + captured.DisplayName); // chỗ gắn animation ăn quân theo skin
         }
 
@@ -370,60 +366,45 @@ namespace DanGian.Game
             _cam.fieldOfView = 50f;
         }
 
+        private static GUIStyle? _title, _statusStyle;
+        private static GUIStyle TitleStyle => _title ??= FolkUi.WithFont(new GUIStyle(FolkUi.Skin.label)
+            { fontSize = 30, alignment = TextAnchor.MiddleLeft, wordWrap = false, normal = { textColor = FolkUi.Than } }, FolkUi.DisplayFont);
+        private static GUIStyle StatusStyle => _statusStyle ??= FolkUi.WithFont(new GUIStyle(FolkUi.Skin.label)
+            { fontSize = 18, alignment = TextAnchor.UpperLeft, wordWrap = true }, FolkUi.BoldFont);
+
         private void OnGUI()
         {
             Gui.Begin();
             if (_ready != null && !_ready.Started)
             {
-                _ready.OnGUI();
+                if (_ready.OnGUI()) LeaveToMenu();
                 return;
             }
-            GUILayout.BeginArea(PanelRect, GUI.skin.box);
-            GUILayout.Label("CỜ TƯỚNG");
-            GUILayout.Label(_status);
-            if (GUILayout.Button("Ván mới", GUILayout.Height(40))) NewGame();
-            GUI.enabled = _game.Status == GameStatus.Ongoing && _game.SideToMove == Human && _game.Ply >= 2 && _hintTask == null;
-            if (GUILayout.Button("Hồi nước", GUILayout.Height(40)))
-            {
-                _game.Undo();
-                _game.Undo();
-                _selected = -1;
-                _hint = null;
-                Sync(null);
-            }
+            var p = UiLayout.CoTuongHud(Gui.Width, Gui.Height);
+            GUI.Box(Gui.R(p.Panel), GUIContent.none);
+            GUI.Label(Gui.R(p.Title), "Cờ tướng", TitleStyle);
+            var st = new GUIStyle(StatusStyle) { normal = { textColor = _game.IsInCheck && _game.Status == GameStatus.Ongoing ? FolkUi.Son : FolkUi.Cham } };
+            GUI.Label(Gui.R(p.Status), _status, st);
+            if (GUI.Button(Gui.R(p.NewGame), "Ván mới")) NewGame();
             GUI.enabled = _game.Status == GameStatus.Ongoing && _game.SideToMove == Human && _hintTask == null;
-            if (GUILayout.Button(_hintTask == null ? "Gợi ý" : "Đang nghĩ...", GUILayout.Height(40)))
+            if (GUI.Button(Gui.R(p.Hint), _hintTask == null ? "Gợi ý" : "Đang nghĩ...", FolkUi.Secondary))
             {
                 var game = _game;
                 _hintTask = Task.Run(() => CoTuongBots.Hint(game));
             }
             GUI.enabled = true;
-            if (GUILayout.Button(_skinBoard ? "Nền: bàn cờ skin" : "Nền: sa bàn chiến trường", GUILayout.Height(40)))
-            {
-                _skinBoard = !_skinBoard;
-                PlayerPrefs.SetInt(KeyBoardView, _skinBoard ? 1 : 0);
-                BuildBoard();
-            }
-            if (!_skinBoard)
-            {
-                if (GUILayout.Button("Bản đồ: " + Map.Name, GUILayout.Height(40)))
-                {
-                    _mapIndex = (_mapIndex + 1) % BattleMaps.All.Count;
-                    BuildBoard();
-                }
-                GUILayout.Label(Map.Description, new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true });
-            }
-            if (GUILayout.Button(_topDown ? "Góc nhìn 3D" : "Nhìn từ trên", GUILayout.Height(40)))
+            if (GUI.Button(Gui.R(p.View), _topDown ? "Góc nhìn 3D" : "Nhìn từ trên", FolkUi.Secondary))
             {
                 _topDown = !_topDown;
                 UpdateCamera();
             }
-            if (GUILayout.Button("Về menu", GUILayout.Height(40)))
-            {
-                var app = Visuals.FindAny<AppController>();
-                if (app != null) app.BackToMenu();
-            }
-            GUILayout.EndArea();
+            if (FolkUi.Back(Gui.R(p.Back), "Về menu")) LeaveToMenu();
+        }
+
+        private static void LeaveToMenu()
+        {
+            var app = Visuals.FindAny<AppController>();
+            if (app != null) app.BackToMenu();
         }
     }
 }

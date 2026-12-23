@@ -48,7 +48,7 @@ namespace DanGian.Game
             padding = new RectOffset((int)UiLayout.TileButtonPadX, (int)UiLayout.TileButtonPadX, 6, 10),
         };
 
-        private static GUIStyle TileButtonOn => _tileButtonOn ??= new GUIStyle(FolkUi.ChamButton)
+        private static GUIStyle TileButtonOn => _tileButtonOn ??= new GUIStyle(FolkUi.Secondary)
         {
             fontSize = (int)UiLayout.TileButtonFont,
             padding = new RectOffset((int)UiLayout.TileButtonPadX, (int)UiLayout.TileButtonPadX, 6, 10),
@@ -85,7 +85,7 @@ namespace DanGian.Game
                 var (id, key, item, art) = items[t.Index];
                 bool on = current == id;
                 var img = Gui.R(t.Image);
-                if (on) GUI.Box(Gui.R(t.Bounds), GUIContent.none, FolkUi.ChamButton);
+                if (on) GUI.Box(Gui.R(t.Bounds), GUIContent.none, FolkUi.Secondary);
                 if (Game == SkinGame.TamCuc)
                 {
                     var covers = CardSkins.Covers;
@@ -114,19 +114,19 @@ namespace DanGian.Game
             GUI.EndScrollView();
         }
 
-        /// <summary>Bộ sưu tập toàn màn (menu). Trả true khi bấm Đóng.</summary>
+        /// <summary>Bộ sưu tập toàn màn (menu). Trả true khi bấm Trở lại.</summary>
         public bool DrawCollection()
         {
             float w = Gui.Width, h = Gui.Height;
             var p = UiLayout.Collection(w, h);
             FolkUi.Backdrop();
             GUI.Box(Gui.R(p.Panel), GUIContent.none);
-            FolkUi.Banner(Gui.R(p.Banner), "BỘ SƯU TẬP SKIN", 32);
-            GUI.Label(Gui.R(p.Note), UiLayout.CollectionNote, FolkUi.Small);
-            if (GUI.Toggle(Gui.R(p.TabCards), Game == SkinGame.TamCuc, "Bài Tam cúc", GUI.skin.button)) SetGame(SkinGame.TamCuc);
-            if (GUI.Toggle(Gui.R(p.TabPieces), Game == SkinGame.CoTuong, "Cờ tướng", GUI.skin.button)) SetGame(SkinGame.CoTuong);
+            FolkUi.Banner(Gui.R(p.Banner), "Bộ sưu tập", 36);
+            // Bật-tắt: tab đang chọn là nút chàm, tab kia là nút giấy mờ (trước đây đỏ / chàm, dễ nhầm).
+            if (GUI.Toggle(Gui.R(p.TabCards), Game == SkinGame.TamCuc, "Bài Tam cúc", FolkUi.Toggle)) SetGame(SkinGame.TamCuc);
+            if (GUI.Toggle(Gui.R(p.TabPieces), Game == SkinGame.CoTuong, "Cờ tướng", FolkUi.Toggle)) SetGame(SkinGame.CoTuong);
             DrawGrid(Gui.R(p.View));
-            return GUI.Button(Gui.R(p.Close), "Đóng");
+            return FolkUi.Back(Gui.R(p.Back));
         }
     }
 }

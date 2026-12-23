@@ -22,7 +22,7 @@ namespace DanGian.Game
         private static void DrawPieces(Rect r)
         {
             var atlas = PieceSkins.Pieces;
-            if (atlas == null) { Fallback(r, FolkUi.Son); return; }
+            if (atlas == null) { Fallback(r, FolkUi.Dong); return; }
             float d = Mathf.Min(r.width * 0.6f, r.height * 0.76f);
             var black = new Rect(r.xMax - d - r.width * 0.06f, r.y + r.height * 0.02f, d, d);
             var red = new Rect(r.x + r.width * 0.06f, r.yMax - d - r.height * 0.02f, d, d);
@@ -33,11 +33,11 @@ namespace DanGian.Game
         private static void DrawCards(Rect r)
         {
             var atlas = CardSkins.Current;
-            if (atlas == null) { Fallback(r, FolkUi.Cham); return; }
+            if (atlas == null) { Fallback(r, FolkUi.Dong); return; }
             float aspect = (atlas.width / 8f) / (atlas.height / 2f);
-            float ch = r.height * 0.9f, cw = ch * aspect;
+            float ch = r.height * 0.84f, cw = ch * aspect; // chừa chỗ cho góc lá xoay ở hai bên khỏi lấn xuống dưới ô
             var pivot = new Vector2(r.center.x, r.yMax + ch * 0.12f);
-            var card = new Rect(r.center.x - cw / 2, r.yMax - ch - r.height * 0.02f, cw, ch);
+            var card = new Rect(r.center.x - cw / 2, r.yMax - ch - r.height * 0.1f, cw, ch);
             var faces = new[]
             {
                 (-20f, CardSkins.FaceUv(CardRank.Chariot, CardColor.Red)),
@@ -46,8 +46,10 @@ namespace DanGian.Game
             };
             foreach (var (angle, uv) in faces)
             {
+                // Xoay quanh điểm trục tính trong toạ độ giao diện (nhân sau ma trận phóng của Gui.Begin),
+                // không dùng GUIUtility.RotateAroundPivot vì hàm đó lấy trục theo điểm ảnh màn hình (dễ lệch tâm).
                 var m = GUI.matrix;
-                GUIUtility.RotateAroundPivot(angle, pivot * Gui.Scale);
+                GUI.matrix = m * Matrix4x4.TRS(pivot, Quaternion.Euler(0, 0, angle), Vector3.one) * Matrix4x4.Translate(-(Vector3)pivot);
                 GUI.DrawTextureWithTexCoords(card, atlas, uv);
                 GUI.matrix = m;
             }
@@ -56,7 +58,7 @@ namespace DanGian.Game
         private static void Fallback(Rect r, Color c)
         {
             float s = Mathf.Min(r.width, r.height);
-            FolkUi.Drum(new Rect(r.center.x - s / 2, r.center.y - s / 2, s, s), c, 6f);
+            FolkUi.Drum(new Rect(r.center.x - s / 2, r.center.y - s / 2, s, s), c);
         }
     }
 }
