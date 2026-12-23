@@ -73,5 +73,10 @@ Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi �
 - Menu chính có nút **Skin bài Tam cúc**; trên bàn có **Skin bài** và **Xem 2D / Xem 3D**.
 - `DemoBuild.UnlockAllSkins` trong `Scripts/Common/PlayerProfile.cs` đang là `true` (bản demo mở khoá cả 21 bộ).
   Đặt `false` thì chỉ bộ Gốc và Thủy mặc miễn phí, các bộ khác mua bằng vàng.
+- Cờ tướng:
+  - Menu có **Skin cờ tướng (quân + bàn)**; trên bàn cờ có **Skin cờ** và **Nền: sa bàn / bàn cờ skin**.
+  - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.png.bytes` (7 x 2 ô 256 px), `board.jpg.bytes` (1000 x 1100), `thumb.png.bytes`.
+  - Hiện chỉ bộ Gỗ khắc có ảnh. Để nhập thêm một bộ, chạy:
+    `python3 -I tools/build_cotuong_skin.py <thư_mục_ảnh> <bộ>`
 - Xem quảng cáo và nạp vàng hiện **giả lập** (cộng vàng ngay). Chưa gắn SDK quảng cáo hay Unity IAP.
 - Xoá dữ liệu thử (vàng, đồ đã mua): menu Edit > Clear All PlayerPrefs.

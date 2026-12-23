@@ -127,7 +127,24 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 - Sắp làm: hoạt ảnh đánh theo từng loại quân (Xe lao, Mã phi, Pháo bắn qua ngòi, Tốt đâm giáo), trúng đòn, ngã;
   camera cận cảnh khi ăn quân lớn; hiệu ứng khói bụi, tia lửa, nước.
 
-### 3.3 Âm thanh
+### 3.3 Skin quân và bàn (13 bộ)
+- Nguồn: trang thiết kế "Cờ tướng Việt Nam" của người dùng: 13 phong cách, mỗi phong cách có 14 quân và một bàn.
+- Mỗi bộ là **một vật phẩm** `piece_set.<key>` (nhóm `PieceSet`, phạm vi `CoTuong`, chỉ người xem thấy), gồm cả quân lẫn bàn.
+- **Gỗ khắc** là mặc định, **Đông Hồ** miễn phí. Sơn mài giá 600 vàng; 10 bộ châu Á và thế giới giá 900 vàng.
+  Bản demo mở khoá hết (dùng chung cờ `DemoBuild.UnlockAllSkins`).
+- **Quân:** thân trụ tô màu viền lấy từ ảnh. Mặt quân là đĩa tròn sinh bằng code, UV trỏ vào ô trong tấm ghép 7 x 2.
+  Không cần shader trong suốt, chạy được với shader mặc định.
+- **Nền:** nút "Nền: sa bàn chiến trường / bàn cờ skin".
+  - Bàn cờ skin là ảnh phẳng, cắt làm hai nửa khớp đúng giao điểm.
+  - Dải sông trong ảnh hẹp hơn khoảng sông của bàn 3D, nên dải giữa được kéo giãn.
+- **Hiện trạng ảnh:**
+  - Bộ Gỗ khắc đã có ảnh.
+  - 12 bộ còn lại trong trang thiết kế là SVG, chưa nhập. Cửa hàng hiện "Sắp có"/"Sắp mở bán" và không cho dùng.
+  - Khi bộ đang dùng thiếu ảnh, game quay về bộ mặc định.
+- **Nhập một bộ:** lưu 14 file quân (`general_red`, ..., `soldier_black`) và `board` (png/webp/jpg/svg) vào một thư mục, rồi chạy:
+  `python3 -I tools/build_cotuong_skin.py <thư_mục> <key>`
+
+### 3.4 Âm thanh
 
 | Sự kiện | Tín hiệu |
 |---|---|
@@ -156,6 +173,7 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | 3 | Cờ tướng: hoạt ảnh chiến đấu theo loại quân, camera cận cảnh, VFX | Chưa làm |
 | 4 | Bản đồ "tiên đấu cờ" hoàn chỉnh: nhân vật tiên có hoạt ảnh tay điều quân | Chưa làm |
 | 5 | Thay đồ hoạ thật khi chốt concept: model quân, môi trường, UI | Chờ concept |
+| 2c | Cờ tướng: 13 skin quân + bàn trong cửa hàng; bộ Gỗ khắc có ảnh, nền "bàn cờ skin"; 12 bộ chờ nhập ảnh | Xong phần Gỗ khắc (chưa thử trong Editor) |
 | 2b | Tam cúc: 21 skin bài, chế độ 2D, cửa hàng vàng (quảng cáo / nạp tiền đang giả lập), cờ demo mở khoá tất cả | Xong (chưa thử trong Editor) |
 | 6 | Bot biết tận dụng lá bùa; thêm bùa, lệ làng, sự kiện ngẫu nhiên trên bản đồ | Chưa làm |
 
@@ -186,6 +204,8 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 9 | Ảnh skin để PNG thì 21 bộ nặng 73 MB | Đo kích thước trước khi commit | Ảnh vẽ không cần trong suốt từng điểm: lưu JPG + một mặt nạ chung (14 MB), ghép lúc nạp; chỉ giữ bộ đang dùng trong RAM |
 | 10 | Thêm trường giá / miễn phí vào `CosmeticItem` làm hỏng test "chỉ có trường hiển thị" | Test kiến trúc công bằng | Test này cố ý bắt mọi trường mới; duyệt có chủ đích rồi mới thêm vào danh sách cho phép, kèm lý do |
 | 11 | `const bool` cờ demo sinh cảnh báo "mã không bao giờ chạy" (CS0162) | Biên dịch kiểm tra (cảnh báo là lỗi) | Cờ cấu hình bản build dùng `static readonly`, không dùng `const` |
+| 13 | Ảnh SVG trong trang thiết kế quá lớn để kéo về hàng loạt (12 bộ, khoảng 7 MB chữ) | Liệt kê loại và kích thước tài sản trước khi tải | Ghi kích thước và định dạng ngay khi nhận tài sản; làm công cụ nhập chung để thả file vào là dựng được |
+| 14 | Shader mặc định không trong suốt nên góc ảnh quân tròn sẽ lộ | Xem lại pipeline (built-in) trước khi viết code | Cắt hình bằng lưới (đĩa tròn) thay vì alpha; không phụ thuộc shader nào phải "luôn đưa vào bản build" |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
 **Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → biên dịch kiểm tra script Unity
@@ -195,6 +215,7 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 
 | Tài sản | Nguồn | Trạng thái |
 |---|---|---|
+| 13 skin cờ tướng (quân + bàn) | Trang thiết kế "Cờ tướng Việt Nam" của người dùng (claude.ai artifact) | Người dùng cung cấp; chữ Hán và hoa văn là truyền thống, cần xác nhận quyền với ảnh cụ thể trước khi phát hành |
 | 21 skin bài Tam cúc | Trang thiết kế "Bộ bài Tam Cúc" của người dùng (claude.ai artifact) | Người dùng cung cấp; bộ Gốc phục dựng từ bản in dân gian nên **cần xác nhận quyền như dòng dưới** |
 | Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
 | Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |

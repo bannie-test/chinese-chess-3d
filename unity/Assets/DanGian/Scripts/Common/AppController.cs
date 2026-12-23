@@ -82,6 +82,11 @@ namespace DanGian.Game
                 AudioDirector.Instance.Play(SoundCue.UiClick);
                 _shop = new SkinShopPanel();
             }
+            if (GUILayout.Button("Skin cờ tướng (quân + bàn)", GUILayout.Height(50)))
+            {
+                AudioDirector.Instance.Play(SoundCue.UiClick);
+                _shop = new SkinShopPanel(ShopTab.CoTuong);
+            }
             GUILayout.Space(16);
             var audio = AudioDirector.Instance;
             GUILayout.BeginHorizontal();

@@ -10,7 +10,7 @@ namespace DanGian.Game
     {
         /// <summary>
         /// true: mọi skin đều dùng được, không cần vàng (bản demo).
-        /// false: chỉ bộ Gốc và Thủy mặc miễn phí, các bộ khác mua bằng vàng.
+        /// false: chỉ bộ mặc định + một bộ tặng mỗi game là miễn phí (Tam cúc: Gốc, Thủy mặc; cờ tướng: Gỗ khắc, Đông Hồ), các bộ khác mua bằng vàng.
         /// </summary>
         public static readonly bool UnlockAllSkins = true;
     }
@@ -27,6 +27,7 @@ namespace DanGian.Game
         private const string KeyAds = "dangian.ads";
         private const string KeyReceipts = "dangian.receipts";
         private const string KeySkin = "dangian.card_skin";
+        private const string KeyPieceSkin = "dangian.piece_skin";
 
         private static PlayerProfile? _instance;
         public static PlayerProfile Instance => _instance ??= new PlayerProfile();
@@ -42,9 +43,13 @@ namespace DanGian.Game
         /// <summary>Báo khi skin đang dùng đổi (để vẽ lại bài).</summary>
         public event Action? SkinChanged;
 
+        /// <summary>Báo khi bộ quân cờ tướng đang dùng đổi (để vẽ lại quân và bàn).</summary>
+        public event Action? PieceSkinChanged;
+
         private PlayerProfile()
         {
             TamCucCardSkins.Register(Catalog);
+            CoTuongSkins.Register(Catalog);
             Inventory = new PlayerInventory(Catalog, DemoBuild.UnlockAllSkins);
             Inventory.Import(PlayerPrefs.GetString(KeyOwned, ""));
             Wallet = new GoldWallet(Mathf.Max(0, PlayerPrefs.GetInt(KeyGold, 0)));
@@ -54,6 +59,21 @@ namespace DanGian.Game
             Loadout = new Loadout(Catalog, Inventory);
             var skin = PlayerPrefs.GetString(KeySkin, "");
             if (Catalog.TryGet(skin, out _) && Inventory.Owns(skin)) Loadout.Equip(GameScope.TamCuc, skin);
+            var pieces = PlayerPrefs.GetString(KeyPieceSkin, "");
+            if (Catalog.TryGet(pieces, out _) && Inventory.Owns(pieces)) Loadout.Equip(GameScope.CoTuong, pieces);
+        }
+
+        public string PieceSkinId =>
+            Loadout.GetEquipped(GameScope.CoTuong, CosmeticCategory.PieceSet)?.Id ?? CoTuongSkins.DefaultId;
+
+        public bool EquipPieceSkin(string id)
+        {
+            if (!Inventory.Owns(id)) return false;
+            Loadout.Equip(GameScope.CoTuong, id);
+            PlayerPrefs.SetString(KeyPieceSkin, id);
+            Save();
+            PieceSkinChanged?.Invoke();
+            return true;
         }
 
         public string CardSkinId =>
