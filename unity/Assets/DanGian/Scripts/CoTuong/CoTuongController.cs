@@ -19,7 +19,7 @@ namespace DanGian.Game
     {
         private const Side Human = Side.Red;
         private static readonly Rect PanelRect = new Rect(10, 10, 280, 520);
-        private const string KeyBoardView = "dangian.cotuong_board";
+        public const string KeyBoardView = "dangian.cotuong_board";
 
         private CoTuongGame _game = null!;
         private CoTuongBot _bot = null!;
@@ -34,7 +34,7 @@ namespace DanGian.Game
         private Task<Move>? _hintTask;
         private bool _topDown;
         private string _status = "";
-        private SkinShopPanel? _shop;
+        private MatchReady? _ready;
         /// <summary>true: bàn cờ phẳng theo skin; false: sa bàn có sông (bản đồ chiến trường).</summary>
         private bool _skinBoard;
 
@@ -91,6 +91,8 @@ namespace DanGian.Game
             _selected = -1;
             _hint = null;
             Sync(null);
+            // Đầu ván: tối đa 60 giây chọn bộ quân, cả hai bên sẵn sàng là đi luôn; sau đó khoá đến hết ván.
+            _ready = new MatchReady(SkinGame.CoTuong, "Sẵn sàng ván cờ · chọn bộ quân", "Bot Đen");
         }
 
         // ---------------- Dựng bàn ----------------
@@ -260,6 +262,11 @@ namespace DanGian.Game
 
         private void Update()
         {
+            if (_ready != null)
+            {
+                _ready.Tick();
+                if (!_ready.Started) return; // chưa vào ván: không cho đi quân, bot chưa nghĩ
+            }
             if (_tweenT < 1f && _tweenObj != null)
             {
                 _tweenT = Mathf.Min(1f, _tweenT + Time.deltaTime / (_tweenArc > 1f ? 0.45f : 0.25f));
@@ -296,7 +303,7 @@ namespace DanGian.Game
                 return;
             }
 
-            if (_hintTask == null && _shop == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition)
+            if (_hintTask == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition)
                 && Visuals.PointerOnTable(_cam, Input.mousePosition, out var point))
                 OnBoardClick(WorldToSquare(point));
         }
@@ -366,10 +373,9 @@ namespace DanGian.Game
         private void OnGUI()
         {
             Gui.Begin();
-            if (_shop != null)
+            if (_ready != null && !_ready.Started)
             {
-                float sw = Screen.width / Gui.Scale, sh = Screen.height / Gui.Scale;
-                if (_shop.Draw(new Rect(20, 20, sw - 40, sh - 40))) _shop = null;
+                _ready.OnGUI();
                 return;
             }
             GUILayout.BeginArea(PanelRect, GUI.skin.box);
@@ -407,7 +413,6 @@ namespace DanGian.Game
                 }
                 GUILayout.Label(Map.Description, new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true });
             }
-            if (GUILayout.Button("Skin cờ", GUILayout.Height(40))) _shop = new SkinShopPanel(ShopTab.CoTuong);
             if (GUILayout.Button(_topDown ? "Góc nhìn 3D" : "Nhìn từ trên", GUILayout.Height(40)))
             {
                 _topDown = !_topDown;

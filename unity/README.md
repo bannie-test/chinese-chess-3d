@@ -68,15 +68,23 @@ runtime CoreCLR là .NET 10 nhưng mức ngôn ngữ cho script chưa đổi. V�
 Project được dựng và các script được **biên dịch kiểm tra** với thư viện UnityEngine 2021.3, nhưng **chưa được mở trong Unity Editor**.
 Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi để sửa.
 
-## Skin, vàng và bản demo
+## Skin, giao diện và màn sẵn sàng
 
-- Menu chính có nút **Skin bài Tam cúc**; trên bàn có **Skin bài** và **Xem 2D / Xem 3D**.
-- `DemoBuild.UnlockAllSkins` trong `Scripts/Common/PlayerProfile.cs` đang là `true` (bản demo mở khoá cả 21 bộ).
-  Đặt `false` thì chỉ bộ Gốc và Thủy mặc miễn phí, các bộ khác mua bằng vàng.
-- Cờ tướng:
-  - Menu có **Skin cờ tướng (quân + bàn)**; trên bàn cờ có **Skin cờ** và **Nền: sa bàn / bàn cờ skin**.
+- Mở game là vào màn **Giới thiệu**, rồi đến **Menu**: ba chế độ chơi, Bộ sưu tập skin, Cài đặt, Giới thiệu.
+- Giao diện dân gian lấy ảnh ở `Assets/DanGian/Resources/DanGian/UI/`. Chạy lại `python3 -I tools/build_folk_ui.py` để sinh lại ảnh.
+- **Skin:**
+  - Mọi skin (21 bộ bài, 13 bộ cờ) miễn phí và mở sẵn.
+  - Đầu mỗi ván có màn **Sẵn sàng**: tối đa 60 giây chọn skin. Cả bàn sẵn sàng là vào ván ngay; vào ván rồi thì skin khoá.
+- **Tam cúc:**
+  - Chạm để chọn lá.
+  - Thanh hành động hiện trên tay bài khi đã chọn lá: Úp / Bỏ chọn / Đánh.
+  - Vuốt phải để đánh, vuốt trái để úp.
+  - Nút **CHƯNG!** riêng ở bên phải.
+  - Nút **Menu** trên cùng có: gợi ý, đổi 2D/3D, âm lượng, lá bùa, về menu.
+- **Cờ tướng:**
+  - Nút **Nền: sa bàn / bàn cờ skin**.
   - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.png.bytes` (7 x 2 ô 256 px), `board.jpg.bytes` (1000 x 1100), `thumb.png.bytes`.
   - Hiện chỉ bộ Gỗ khắc có ảnh. Để nhập thêm một bộ, chạy:
     `python3 -I tools/build_cotuong_skin.py <thư_mục_ảnh> <bộ>`
-- Xem quảng cáo và nạp vàng hiện **giả lập** (cộng vàng ngay). Chưa gắn SDK quảng cáo hay Unity IAP.
-- Xoá dữ liệu thử (vàng, đồ đã mua): menu Edit > Clear All PlayerPrefs.
+- Hệ thống vàng (quảng cáo, nạp tiền) vẫn có trong lõi nhưng đang ẩn, vì chưa có gì để bán.
+- Xoá dữ liệu thử: menu Edit > Clear All PlayerPrefs.

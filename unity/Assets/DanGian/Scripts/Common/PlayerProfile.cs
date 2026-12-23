@@ -5,12 +5,12 @@ using UnityEngine;
 
 namespace DanGian.Game
 {
-    /// <summary>Cờ của bản build. Bản demo mở khoá mọi skin; bản phát hành đặt false.</summary>
+    /// <summary>Cờ của bản build.</summary>
     public static class DemoBuild
     {
         /// <summary>
-        /// true: mọi skin đều dùng được, không cần vàng (bản demo).
-        /// false: chỉ bộ mặc định + một bộ tặng mỗi game là miễn phí (Tam cúc: Gốc, Thủy mặc; cờ tướng: Gỗ khắc, Đông Hồ), các bộ khác mua bằng vàng.
+        /// Hiện mọi skin đều miễn phí trong catalog nên cờ này không còn đổi gì.
+        /// Giữ lại cho vật phẩm trả phí sau này (true: mở hết, không cần vàng).
         /// </summary>
         public static readonly bool UnlockAllSkins = true;
     }

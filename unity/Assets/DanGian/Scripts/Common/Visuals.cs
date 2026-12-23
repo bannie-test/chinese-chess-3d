@@ -126,14 +126,17 @@ namespace DanGian.Game
         {
             float s = Scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
-            GUI.skin.button.fontSize = 18;
-            GUI.skin.label.fontSize = 18;
-            GUI.skin.box.fontSize = 18;
-            GUI.skin.window.fontSize = 18;
-            GUI.skin.toggle.fontSize = 18;
+            GUI.skin = FolkUi.Skin; // giao diện dân gian cho mọi màn
         }
 
         /// <summary>Vị trí con trỏ có nằm trong vùng giao diện không (để không bấm xuyên xuống bàn).</summary>
+        public static float Width => Screen.width / Scale;
+        public static float Height => Screen.height / Scale;
+
+        /// <summary>Đổi toạ độ màn hình (pixel, gốc dưới trái) sang toạ độ GUI (gốc trên trái, đã chia tỉ lệ).</summary>
+        public static Vector2 ToGui(Vector3 screenPosition) =>
+            new Vector2(screenPosition.x / Scale, (Screen.height - screenPosition.y) / Scale);
+
         public static bool PointerOver(Rect guiRect, Vector3 screenPosition)
         {
             float s = Scale;

@@ -15,15 +15,14 @@ namespace DanGian.Tests
         }
 
         [Fact]
-        public void OnlyGoKhacAndDongHoAreFree()
+        public void EveryPieceSkinIsFreeFromTheStart()
         {
             var catalog = Catalog();
             var inv = new PlayerInventory(catalog);
-            var owned = CoTuongSkins.All.Where(s => inv.Owns(s.Id)).Select(s => s.Key).ToArray();
-            Assert.Equal(new[] { "go_khac", "dong_ho" }, owned);
+            Assert.All(CoTuongSkins.All, s => Assert.True(inv.Owns(s.Id)));
+            Assert.All(CoTuongSkins.All, s => Assert.Equal(0, s.Price));
             Assert.Equal(13, CoTuongSkins.All.Count);
             Assert.Equal(13, CoTuongSkins.All.Select(s => s.Key).Distinct().Count());
-            Assert.All(CoTuongSkins.All.Where(s => !s.IsDefault && !s.IsFree), s => Assert.True(s.Price > 0));
             Assert.Equal(CoTuongSkins.DefaultId, catalog.DefaultFor(CosmeticCategory.PieceSet, GameScope.CoTuong)!.Id);
             Assert.All(CoTuongSkins.All, s => Assert.Equal(CosmeticVisibility.ViewerOnly, catalog.Get(s.Id).Visibility));
         }
@@ -40,17 +39,5 @@ namespace DanGian.Tests
             Assert.Equal("card_face.ukiyoe", loadout.GetEquipped(GameScope.TamCuc, CosmeticCategory.CardFace)!.Id);
         }
 
-        [Fact]
-        public void BuyingAPieceSetCostsItsPrice()
-        {
-            var catalog = Catalog();
-            var inv = new PlayerInventory(catalog);
-            var wallet = new GoldWallet(CoTuongSkins.PriceWorld);
-            var shop = new CosmeticShop(catalog, inv, wallet);
-            Assert.Equal(PurchaseResult.AlreadyOwned, shop.Buy("piece_set.dong_ho"));
-            Assert.Equal(PurchaseResult.Ok, shop.Buy("piece_set.nhat_ban"));
-            Assert.Equal(0, wallet.Balance);
-            Assert.True(inv.Owns("piece_set.nhat_ban"));
-        }
     }
 }

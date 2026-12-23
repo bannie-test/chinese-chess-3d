@@ -11,18 +11,22 @@ namespace DanGian.Tests
         {
             var c = new CosmeticCatalog();
             TamCucCardSkins.Register(c);
+            // Mọi skin hiện miễn phí; giữ một món trả phí để thử luồng mua bằng vàng (dùng cho vật phẩm sau này).
+            c.Register(new CosmeticItem { Id = "card_back.test_paid", Category = CosmeticCategory.CardBack, Scope = GameScope.TamCuc, DisplayName = "Thử", PriceGold = Price });
             return c;
         }
 
+        private const int Price = 600;
+
         [Fact]
-        public void OnlyDefaultAndThuyMacAreFree()
+        public void EveryCardSkinIsFreeFromTheStart()
         {
             var catalog = SkinCatalog();
             var inv = new PlayerInventory(catalog);
-            var owned = TamCucCardSkins.All.Where(s => inv.Owns(s.Id)).Select(s => s.Key).ToArray();
-            Assert.Equal(new[] { "goc", "thuy_mac" }, owned);
             Assert.Equal(21, TamCucCardSkins.All.Count);
-            Assert.All(TamCucCardSkins.All.Where(s => !s.IsDefault && !s.IsFree), s => Assert.True(s.Price > 0));
+            Assert.All(TamCucCardSkins.All, s => Assert.True(inv.Owns(s.Id)));
+            Assert.All(TamCucCardSkins.All, s => Assert.Equal(0, s.Price));
+            Assert.False(inv.Owns("card_back.test_paid"));
             Assert.Equal(TamCucCardSkins.DefaultId, catalog.DefaultFor(CosmeticCategory.CardFace, GameScope.TamCuc)!.Id);
             Assert.All(TamCucCardSkins.All, s => Assert.Equal(CosmeticVisibility.ViewerOnly, catalog.Get(s.Id).Visibility));
         }
@@ -36,7 +40,7 @@ namespace DanGian.Tests
             Assert.Empty(inv.Owned);
             var wallet = new GoldWallet(5000);
             var shop = new CosmeticShop(catalog, inv, wallet);
-            Assert.Equal(PurchaseResult.AlreadyOwned, shop.Buy("card_face.pop_art"));
+            Assert.Equal(PurchaseResult.AlreadyOwned, shop.Buy("card_back.test_paid"));
             Assert.Equal(5000, wallet.Balance);
             new Loadout(catalog, inv).Equip(GameScope.TamCuc, "card_face.ba_tu");
         }
@@ -50,19 +54,19 @@ namespace DanGian.Tests
             var shop = new CosmeticShop(catalog, inv, wallet);
             var loadout = new Loadout(catalog, inv);
 
-            Assert.Throws<InvalidOperationException>(() => loadout.Equip(GameScope.TamCuc, "card_face.dong_ho"));
-            Assert.Equal(PurchaseResult.NotEnoughGold, shop.Buy("card_face.dong_ho"));
+            Assert.Throws<InvalidOperationException>(() => loadout.Equip(GameScope.TamCuc, "card_back.test_paid"));
+            Assert.Equal(PurchaseResult.NotEnoughGold, shop.Buy("card_back.test_paid"));
             Assert.Equal(PurchaseResult.AlreadyOwned, shop.Buy("card_face.thuy_mac"));
 
-            wallet.Credit(GoldSource.Grant, TamCucCardSkins.PriceVietNam + 50);
-            Assert.Equal(PurchaseResult.Ok, shop.Buy("card_face.dong_ho"));
+            wallet.Credit(GoldSource.Grant, Price + 50);
+            Assert.Equal(PurchaseResult.Ok, shop.Buy("card_back.test_paid"));
             Assert.Equal(50, wallet.Balance);
-            Assert.Equal(PurchaseResult.AlreadyOwned, shop.Buy("card_face.dong_ho"));
+            Assert.Equal(PurchaseResult.AlreadyOwned, shop.Buy("card_back.test_paid"));
             Assert.Equal(50, wallet.Balance);
-            Assert.Equal(GrantSource.Purchase, inv.Owned["card_face.dong_ho"]);
-            loadout.Equip(GameScope.TamCuc, "card_face.dong_ho");
-            Assert.Equal("card_face.dong_ho", loadout.GetEquipped(GameScope.TamCuc, CosmeticCategory.CardFace)!.Id);
-            Assert.Equal(-TamCucCardSkins.PriceVietNam, wallet.Ledger.Last().Amount);
+            Assert.Equal(GrantSource.Purchase, inv.Owned["card_back.test_paid"]);
+            loadout.Equip(GameScope.TamCuc, "card_back.test_paid");
+            Assert.Equal("card_back.test_paid", loadout.GetEquipped(GameScope.TamCuc, CosmeticCategory.CardBack)!.Id);
+            Assert.Equal(-Price, wallet.Ledger.Last().Amount);
         }
 
         [Fact]

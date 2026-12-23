@@ -89,25 +89,10 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 - **Chế độ 2D:** nút "Xem 2D / Xem 3D" trên bàn. 2D là camera nhìn thẳng xuống một chiếu phẳng màu `#17352f` (giống bàn thử skin),
   ẩn khung cảnh. Cùng các lá, cùng hoạt ảnh, cùng thao tác chạm, nên không có luồng luật riêng. Lựa chọn được nhớ.
   Skin áp dụng cho cả 2D và 3D.
-- **Mở khoá:**
-
-  | Nhóm | Bộ | Giá (vàng) |
-  |---|---|---|
-  | Mặc định | Gốc | Miễn phí |
-  | Tặng | Thủy mặc | Miễn phí |
-  | Tranh Việt Nam | Sơn mài, Đông Hồ, Hàng Trống, Kim Hoàng, Làng Sình, Tranh lụa, Tranh kính | 600 |
-  | Châu Á | Phù thế hội, Minhwa, Madhubani, Tiểu họa Ba Tư | 900 |
-  | Phương Tây | Kính màu Gothic, Ấn tượng, Điểm họa, Art Nouveau, Lập thể, De Stijl, Pop Art | 900 |
-  | Hiện đại | Phẳng hiện đại | 300 |
-
-- **Vàng** chỉ có hai nguồn cho người chơi: **nạp tiền** (gói 500 / 1 200 + 200 / 2 600 + 700) và **xem quảng cáo có thưởng**
-  (30 vàng mỗi lần, tối đa 8 lần một ngày UTC, cách nhau 30 giây, tức 240 vàng/ngày). Một bộ 600 vàng là khoảng 3 ngày xem quảng cáo.
-  Vàng chỉ mua đồ trang trí. Skin là `ViewerOnly`: đối thủ không thấy, luật không đọc.
-- **Bản demo:** `DemoBuild.UnlockAllSkins = true` (`unity/Assets/DanGian/Scripts/Common/PlayerProfile.cs`) mở khoá cả 21 bộ
-  mà không ghi gì vào danh sách đã mua. Trước khi phát hành, đặt `false`.
-- **Còn giả lập:** quảng cáo (cộng vàng ngay) và nạp tiền (biên nhận giả). Khi phát hành:
-  gắn SDK quảng cáo và Unity IAP; server giữ số dư, xác minh biên nhận với Apple / Google và xác minh quảng cáo phía máy chủ (SSV).
-  `TopUpProcessor` đã chặn cộng trùng một biên nhận; `RewardedAdTracker` đã có trần ngày và khoảng nghỉ.
+- **Mở khoá (đổi theo yêu cầu mới):** cả 21 bộ **miễn phí và mở sẵn** từ lần chơi đầu. Gốc là bộ mặc định.
+  Bảng giá cũ (600 / 900 / 300 vàng) đã bỏ. Hệ thống vàng (nạp tiền, quảng cáo, `CosmeticShop`) vẫn giữ trong lõi và có test,
+  để dành cho vật phẩm trả phí sau này, nhưng giao diện không còn hiện ví hay nút mua.
+- **Chọn skin đầu ván (pha sẵn sàng):** xem mục 2.6.
 - **Ảnh:** `Resources/DanGian/TamCuc/Skins/<bộ>.jpg.bytes` (ghép 8 × 2 ô, 176 × 690 px mỗi ô; hàng trên 7 quân đỏ + lưng, hàng dưới 7 quân xanh;
   cột Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt), `mask.png.bytes` (góc bo chung), `covers.jpg.bytes` (ảnh bìa cửa hàng, 7 × 3).
   Chỉ bộ đang dùng nằm trong bộ nhớ (khoảng 10 MB kể cả mipmap).
@@ -127,11 +112,34 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 - Sắp làm: hoạt ảnh đánh theo từng loại quân (Xe lao, Mã phi, Pháo bắn qua ngòi, Tốt đâm giáo), trúng đòn, ngã;
   camera cận cảnh khi ăn quân lớn; hiệu ứng khói bụi, tia lửa, nước.
 
+### 2.6 Pha sẵn sàng: chọn skin đầu ván rồi khoá
+- Đầu mỗi trận có **tối đa 60 giây** để chọn skin; skin chọn là đổi ngay trên bàn để xem trước.
+- Ai bấm **Sẵn sàng** thì không đổi được nữa. **Cả bàn sẵn sàng là vào ván ngay**, không chờ hết giờ; hết giờ thì vào ván với skin đang chọn.
+- Từ lúc vào ván, skin **khoá đến hết ván**: trong ván không còn nút đổi skin, chỉ còn bộ sưu tập ở menu chính (chọn mặc định cho ván sau).
+- Một trận là: một ván cờ tướng; một ván lẻ Tam cúc (bài đã chia, nằm dưới màn sẵn sàng); cả một Hành trình (chọn một lần trước khi ra bản đồ).
+- Bot sẵn sàng sau 1,2 đến 3,5 giây. Khi có chơi mạng, server giữ đồng hồ và trạng thái sẵn sàng.
+- Lõi: `SkinPickPhase` (Cosmetics, không phụ thuộc engine, 4 test). Unity: `MatchReady` + `SkinPanel`.
+
+### 2.7 Giao diện bàn Tam cúc (tập trung vào sàn bài)
+- Bỏ bảng lớn bên trái. Chỉ còn **thanh trên mỏng**:
+  - nút Menu;
+  - trạng thái lượt (Hành trình thêm điểm chặng, ván, mạng);
+  - số lượt đã ăn của bốn nhà.
+- **Chạm** một lá để chọn hoặc bỏ chọn. Khi đã chọn lá và đến lượt mình, **thanh hành động** hiện ngay trên tay bài: "← Úp", "Bỏ chọn", "Đánh →".
+- **Vuốt ngang** trên bàn: **phải = đánh**, **trái = úp** những lá đang chọn.
+  - Vuốt bắt đầu từ một lá chưa chọn thì lá đó được chọn trước.
+  - Ngưỡng vuốt là 70 điểm giao diện, và chiều ngang phải trội hơn chiều dọc.
+- **Nút CHƯNG riêng** ở bên phải, chỉ hiện khi tay bài có bộ chưng được.
+  - Đã chọn đúng bộ thì bấm là chưng.
+  - Chưa chọn thì nút chọn sẵn bộ chưng, bấm lần nữa để xác nhận (tránh chưng nhầm).
+- **Menu ẩn** gồm: gợi ý, đổi 2D/3D, âm lượng, danh sách lá bùa, về menu.
+- **Lời nhắn** (ai ăn lượt, ai chưng, lệ làng) hiện khoảng 4,5 giây dưới thanh trên.
+- Chạm vào vùng giao diện không chọn xuyên xuống bài: vùng giao diện được ghi lại mỗi khung hình.
+
 ### 3.3 Skin quân và bàn (13 bộ)
 - Nguồn: trang thiết kế "Cờ tướng Việt Nam" của người dùng: 13 phong cách, mỗi phong cách có 14 quân và một bàn.
 - Mỗi bộ là **một vật phẩm** `piece_set.<key>` (nhóm `PieceSet`, phạm vi `CoTuong`, chỉ người xem thấy), gồm cả quân lẫn bàn.
-- **Gỗ khắc** là mặc định, **Đông Hồ** miễn phí. Sơn mài giá 600 vàng; 10 bộ châu Á và thế giới giá 900 vàng.
-  Bản demo mở khoá hết (dùng chung cờ `DemoBuild.UnlockAllSkins`).
+- Cả 13 bộ **miễn phí, mở sẵn**; Gỗ khắc là mặc định. Chọn ở màn sẵn sàng đầu ván (mục 2.6).
 - **Quân:** thân trụ tô màu viền lấy từ ảnh. Mặt quân là đĩa tròn sinh bằng code, UV trỏ vào ô trong tấm ghép 7 x 2.
   Không cần shader trong suốt, chạy được với shader mặc định.
 - **Nền:** nút "Nền: sa bàn chiến trường / bàn cờ skin".
@@ -139,7 +147,9 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   - Dải sông trong ảnh hẹp hơn khoảng sông của bàn 3D, nên dải giữa được kéo giãn.
 - **Hiện trạng ảnh:**
   - Bộ Gỗ khắc đã có ảnh.
-  - 12 bộ còn lại trong trang thiết kế là SVG, chưa nhập. Cửa hàng hiện "Sắp có"/"Sắp mở bán" và không cho dùng.
+  - 12 bộ còn lại trong trang thiết kế là SVG, chưa nhập. Lưới chọn hiện "Sắp có" và không cho chọn.
+  - Không kéo về được: mỗi SVG phải đọc qua ngữ cảnh (tổng khoảng 6 MB chữ), và công cụ render trang thiết kế từ chối artifact này.
+  - Cách gỡ: đổi quân và bàn sang WebP/PNG trong trang thiết kế, như bộ Gỗ khắc (ảnh nhị phân tải thẳng xuống đĩa được); hoặc tải file SVG/PNG vào repo rồi chạy công cụ nhập.
   - Khi bộ đang dùng thiếu ảnh, game quay về bộ mặc định.
 - **Nhập một bộ:** lưu 14 file quân (`general_red`, ..., `soldier_black`) và `board` (png/webp/jpg/svg) vào một thư mục, rồi chạy:
   `python3 -I tools/build_cotuong_skin.py <thư_mục> <key>`
@@ -154,6 +164,31 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | Sang sông | `CrossRiver` |
 | Thắng / thua / hoà | `GameWin` / `GameLose` / `GameDraw` |
 | Nhạc nền | `CoTuongBattle` |
+
+## 3b. Phong cách giao diện: dân gian Việt Nam
+- Áp dụng cho giới thiệu, menu, cài đặt, bộ sưu tập skin, màn sẵn sàng, và mọi bảng trong ván (bản đồ Hành trình, kết quả, thưởng bùa).
+- **Bảng màu** theo màu khoáng tranh Đông Hồ:
+  - giấy điệp `#F3E6C6`;
+  - đỏ son `#C93F27`;
+  - chàm `#2C4761`;
+  - vàng hoè `#EBAE34`;
+  - lục `#4C8A62`;
+  - đen than `#211B18`.
+- **Hoạ tiết:**
+  - nền giấy điệp có thớ dó và hạt vỏ sò;
+  - **mặt trống đồng Đông Sơn** xoay chậm làm nền (sao 14 cánh, vòng tròn tiếp tuyến, răng lược, chim Lạc, sóng nước);
+  - băng đỏ đuôi xẻ cho tiêu đề;
+  - khung viền đen than và đỏ son, bốn góc có ô hoa thị;
+  - nút đỏ son (hành động chính) và nút chàm (phụ), cùng viền vàng hoè;
+  - đồng tiền cổ lỗ vuông làm núm kéo;
+  - cành sen ở hai góc dưới.
+- Tất cả vẽ bằng code (`tools/build_folk_ui.py`), tự tạo nên dùng tự do, nằm ở `Resources/DanGian/UI/`.
+  `FolkUi` dựng skin IMGUI một lần và `Gui.Begin` gắn vào mọi màn. Thiếu ảnh thì rơi về giao diện mặc định.
+- **Màn:**
+  - Giới thiệu: hiện mỗi lần mở game, giới thiệu hai trò và chính sách skin.
+  - Menu: ba chế độ chơi, cùng Bộ sưu tập skin, Cài đặt, Giới thiệu.
+  - Cài đặt: sức bot (được nhớ), âm lượng, góc nhìn mặc định của Tam cúc, nền cờ tướng.
+- Ảnh mô phỏng menu ghép từ chính các ảnh này: `docs/ui-menu-mock.png`. Đây không phải ảnh chụp từ Unity.
 
 ## 4. Âm thanh: kiến trúc
 
@@ -173,6 +208,7 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | 3 | Cờ tướng: hoạt ảnh chiến đấu theo loại quân, camera cận cảnh, VFX | Chưa làm |
 | 4 | Bản đồ "tiên đấu cờ" hoàn chỉnh: nhân vật tiên có hoạt ảnh tay điều quân | Chưa làm |
 | 5 | Thay đồ hoạ thật khi chốt concept: model quân, môi trường, UI | Chờ concept |
+| 2d | Mọi skin miễn phí; pha sẵn sàng 60 giây chọn skin rồi khoá; giao diện Tam cúc mới (vuốt, nút Chưng); giao diện dân gian cho giới thiệu, menu, cài đặt | Xong (chưa thử trong Editor) |
 | 2c | Cờ tướng: 13 skin quân + bàn trong cửa hàng; bộ Gỗ khắc có ảnh, nền "bàn cờ skin"; 12 bộ chờ nhập ảnh | Xong phần Gỗ khắc (chưa thử trong Editor) |
 | 2b | Tam cúc: 21 skin bài, chế độ 2D, cửa hàng vàng (quảng cáo / nạp tiền đang giả lập), cờ demo mở khoá tất cả | Xong (chưa thử trong Editor) |
 | 6 | Bot biết tận dụng lá bùa; thêm bùa, lệ làng, sự kiện ngẫu nhiên trên bản đồ | Chưa làm |
@@ -206,6 +242,8 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 11 | `const bool` cờ demo sinh cảnh báo "mã không bao giờ chạy" (CS0162) | Biên dịch kiểm tra (cảnh báo là lỗi) | Cờ cấu hình bản build dùng `static readonly`, không dùng `const` |
 | 13 | Ảnh SVG trong trang thiết kế quá lớn để kéo về hàng loạt (12 bộ, khoảng 7 MB chữ) | Liệt kê loại và kích thước tài sản trước khi tải | Ghi kích thước và định dạng ngay khi nhận tài sản; làm công cụ nhập chung để thả file vào là dựng được |
 | 14 | Shader mặc định không trong suốt nên góc ảnh quân tròn sẽ lộ | Xem lại pipeline (built-in) trước khi viết code | Cắt hình bằng lưới (đĩa tròn) thay vì alpha; không phụ thuộc shader nào phải "luôn đưa vào bản build" |
+| 15 | Màn sẵn sàng chỉ dựa vào đồng hồ khung hình thì khó kiểm thử | Thiết kế trước khi code | Tách luật thời gian thành lớp thuần (`SkinPickPhase`, nhận giờ làm tham số), test riêng; Unity chỉ vẽ |
+| 16 | Chạm vào nút giao diện cũng chọn luôn lá bài phía dưới | Đọc lại luồng chạm khi bỏ bảng cố định | Mọi vùng giao diện ghi vào danh sách mỗi khung hình (`Ui(rect)`), chạm kiểm tra danh sách trước khi bắn tia xuống bàn |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
 **Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → biên dịch kiểm tra script Unity
@@ -218,5 +256,6 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 13 skin cờ tướng (quân + bàn) | Trang thiết kế "Cờ tướng Việt Nam" của người dùng (claude.ai artifact) | Người dùng cung cấp; chữ Hán và hoa văn là truyền thống, cần xác nhận quyền với ảnh cụ thể trước khi phát hành |
 | 21 skin bài Tam cúc | Trang thiết kế "Bộ bài Tam Cúc" của người dùng (claude.ai artifact) | Người dùng cung cấp; bộ Gốc phục dựng từ bản in dân gian nên **cần xác nhận quyền như dòng dưới** |
 | Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
+| Đồ hoạ giao diện dân gian (giấy điệp, trống đồng, khung, nút, sen) | Vẽ bằng code (`tools/build_folk_ui.py`) | Tự tạo, dùng tự do; hoạ tiết trống đồng là di sản chung |
 | Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |
 | Hình khối, bản đồ | Dựng bằng khối cơ bản | Tự tạo, dùng tự do |

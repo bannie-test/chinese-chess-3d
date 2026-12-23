@@ -31,7 +31,7 @@ namespace DanGian.Cosmetics
     }
 
     /// <summary>
-    /// 13 bộ skin cờ tướng (quân + bàn). Gỗ khắc là mặc định, Đông Hồ miễn phí; các bộ khác mua bằng vàng.
+    /// 13 bộ skin cờ tướng (quân + bàn), tất cả miễn phí và mở sẵn; Gỗ khắc là mặc định.
     /// Skin là ViewerOnly: chỉ đổi cách mình nhìn bàn cờ, đối thủ không thấy và luật không đọc.
     /// </summary>
     public static class CoTuongSkins
@@ -41,24 +41,22 @@ namespace DanGian.Cosmetics
         public const string GroupAsia = "Châu Á";
         public const string GroupWorld = "Thế giới";
 
-        public const int PriceVietNam = 600;
-        public const int PriceWorld = 900;
 
         public static IReadOnlyList<PieceSkinInfo> All { get; } = new[]
         {
             new PieceSkinInfo("go_khac", "Gỗ khắc", "Quân gỗ tiện dày, chữ Hán sơn đỏ và đen, bàn gỗ vân viền hoa văn.", GroupVietNam, Rarity.Common, 0, isDefault: true),
             new PieceSkinInfo("dong_ho", "Đông Hồ", "Khắc gỗ in màu khoáng trên giấy điệp, tướng sĩ vẽ theo lối tranh làng.", GroupVietNam, Rarity.Rare, 0, isFree: true),
-            new PieceSkinInfo("son_mai", "Sơn mài", "Nền son then bóng, khảm vỏ trứng và dát vàng.", GroupVietNam, Rarity.Rare, PriceVietNam),
-            new PieceSkinInfo("trung_quoc", "Trung Quốc", "Quân và bàn theo lối cung đình, đỏ son và vàng.", GroupAsia, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("nhat_ban", "Nhật Bản", "Nét mực tối giản, nền giấy washi.", GroupAsia, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("an_do", "Ấn Độ", "Hoa văn dày đặc, sắc nghệ và chàm.", GroupAsia, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("indonesia", "Indonesia", "Hoạ tiết batik và rối bóng wayang.", GroupAsia, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("ai_cap", "Ai Cập", "Phù điêu đá vôi, lam ngọc và vàng.", GroupWorld, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("hy_lap", "Hy Lạp", "Gốm hình đen trên nền đất nung, viền chữ chi.", GroupWorld, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("la_ma", "La Mã", "Tranh khảm đá, quân như đồng xu cổ.", GroupWorld, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("phap", "Pháp", "Cung đình kiểu Pháp: hoa huệ, xanh hoàng gia và vàng.", GroupWorld, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("thuy_dien", "Thụy Điển", "Hoạ tiết dân gian Bắc Âu trên gỗ sơn.", GroupWorld, Rarity.Epic, PriceWorld),
-            new PieceSkinInfo("mexico", "Mexico", "Màu rực của gốm Talavera và giấy cắt papel picado.", GroupWorld, Rarity.Epic, PriceWorld),
+            new PieceSkinInfo("son_mai", "Sơn mài", "Nền son then bóng, khảm vỏ trứng và dát vàng.", GroupVietNam, Rarity.Rare, 0, isFree: true),
+            new PieceSkinInfo("trung_quoc", "Trung Quốc", "Quân và bàn theo lối cung đình, đỏ son và vàng.", GroupAsia, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("nhat_ban", "Nhật Bản", "Nét mực tối giản, nền giấy washi.", GroupAsia, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("an_do", "Ấn Độ", "Hoa văn dày đặc, sắc nghệ và chàm.", GroupAsia, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("indonesia", "Indonesia", "Hoạ tiết batik và rối bóng wayang.", GroupAsia, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("ai_cap", "Ai Cập", "Phù điêu đá vôi, lam ngọc và vàng.", GroupWorld, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("hy_lap", "Hy Lạp", "Gốm hình đen trên nền đất nung, viền chữ chi.", GroupWorld, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("la_ma", "La Mã", "Tranh khảm đá, quân như đồng xu cổ.", GroupWorld, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("phap", "Pháp", "Cung đình kiểu Pháp: hoa huệ, xanh hoàng gia và vàng.", GroupWorld, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("thuy_dien", "Thụy Điển", "Hoạ tiết dân gian Bắc Âu trên gỗ sơn.", GroupWorld, Rarity.Epic, 0, isFree: true),
+            new PieceSkinInfo("mexico", "Mexico", "Màu rực của gốm Talavera và giấy cắt papel picado.", GroupWorld, Rarity.Epic, 0, isFree: true),
         };
 
         public static string DefaultId => All.First(s => s.IsDefault).Id;
