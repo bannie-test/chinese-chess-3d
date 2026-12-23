@@ -146,13 +146,10 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   - Bàn cờ skin là ảnh phẳng, cắt làm hai nửa khớp đúng giao điểm.
   - Dải sông trong ảnh hẹp hơn khoảng sông của bàn 3D, nên dải giữa được kéo giãn.
 - **Hiện trạng ảnh:**
-  - Đã có ảnh: **Gỗ khắc** (WebP) và **La Mã** (SVG, vẽ ra PNG bằng `tools/render_svg.js`).
-  - 11 bộ còn lại trong trang thiết kế là SVG nhỏ (5 đến 90 KB mỗi file), chưa nhập. Lưới chọn hiện "Sắp có" và không cho chọn.
-  - Vì sao chưa kéo được:
-    - Công cụ đọc tài sản tự lưu xuống đĩa những file trên khoảng 100 KB (bộ La Mã kéo được nhờ vậy).
-    - File nhỏ hơn thì phải đi qua ngữ cảnh rồi ghi lại, tổng khoảng 3,6 MB, không làm hết được.
-    - Công cụ render trang thiết kế từ chối artifact này.
-  - Cách gỡ: đổi quân và bàn sang WebP/PNG trong trang thiết kế, như bộ Gỗ khắc (ảnh nhị phân tải thẳng xuống đĩa được); hoặc tải file SVG/PNG vào repo rồi chạy công cụ nhập.
+  - **Cả 13 bộ đã có ảnh** (khoảng 1 MB mỗi bộ, tổng khoảng 11 MB).
+    - Gỗ khắc lấy từ WebP.
+    - 12 bộ còn lại lấy từ SVG (thư mục `project/svg/` của trang thiết kế), vẽ ra PNG bằng `tools/render_svg.js`.
+  - Mỗi file được đối chiếu sha256 với danh sách của trang thiết kế trước khi vẽ. Lúc vẽ, Chromium tắt script và chặn mạng.
   - Khi bộ đang dùng thiếu ảnh, game quay về bộ mặc định.
 - **Nhập một bộ:** lưu 14 file quân (`general_red`, ..., `soldier_black`) và `board` (png/webp/jpg/svg) vào một thư mục, rồi chạy:
   `python3 -I tools/build_cotuong_skin.py <thư_mục> <key>`
@@ -245,9 +242,10 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 11 | `const bool` cờ demo sinh cảnh báo "mã không bao giờ chạy" (CS0162) | Biên dịch kiểm tra (cảnh báo là lỗi) | Cờ cấu hình bản build dùng `static readonly`, không dùng `const` |
 | 13 | Ảnh SVG trong trang thiết kế quá lớn để kéo về hàng loạt (12 bộ, khoảng 7 MB chữ) | Liệt kê loại và kích thước tài sản trước khi tải | Ghi kích thước và định dạng ngay khi nhận tài sản; làm công cụ nhập chung để thả file vào là dựng được |
 | 14 | Shader mặc định không trong suốt nên góc ảnh quân tròn sẽ lộ | Xem lại pipeline (built-in) trước khi viết code | Cắt hình bằng lưới (đĩa tròn) thay vì alpha; không phụ thuộc shader nào phải "luôn đưa vào bản build" |
-| 17 | Python trong máy không có Playwright (chỉ bản Node có) | Lần đầu vẽ SVG | Vẽ SVG qua `tools/render_svg.js` (Node), tắt script và chặn mạng; đối chiếu sha256 mỗi file trước khi vẽ |
 | 15 | Màn sẵn sàng chỉ dựa vào đồng hồ khung hình thì khó kiểm thử | Thiết kế trước khi code | Tách luật thời gian thành lớp thuần (`SkinPickPhase`, nhận giờ làm tham số), test riêng; Unity chỉ vẽ |
 | 16 | Chạm vào nút giao diện cũng chọn luôn lá bài phía dưới | Đọc lại luồng chạm khi bỏ bảng cố định | Mọi vùng giao diện ghi vào danh sách mỗi khung hình (`Ui(rect)`), chạm kiểm tra danh sách trước khi bắn tia xuống bàn |
+| 17 | Python trong máy không có Playwright (chỉ bản Node có) | Lần đầu vẽ SVG | Vẽ SVG qua `tools/render_svg.js` (Node), tắt script và chặn mạng; đối chiếu sha256 mỗi file trước khi vẽ |
+| 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
 **Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → biên dịch kiểm tra script Unity
