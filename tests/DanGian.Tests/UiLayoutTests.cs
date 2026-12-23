@@ -21,18 +21,22 @@ namespace DanGian.Tests
             new object[] { 800, 450 },
         };
 
-        private static void CheckPage(string page, float w, float h, IEnumerable<Part> parts, Box panel, params string[] outsidePanel)
+        private static void CheckPage(string page, float w, float h, IEnumerable<Part> parts, Box? panel, params string[] outsidePanel)
         {
             var canvas = new Box(0, 0, w, h);
-            var inner = panel.Inset(UiLayout.FramePadX - 0.5f, UiLayout.FramePadY - 0.5f);
             var list = parts.ToList();
+            var containers = list.Where(p => p.Container).ToList();
             foreach (var p in list)
             {
                 Assert.True(p.Box.W > 0 && p.Box.H > 0, $"{page} {w}x{h}: {p.Name} rỗng {p.Box}");
                 Assert.True(p.Box.Inside(canvas), $"{page} {w}x{h}: {p.Name} tràn màn {p.Box}");
                 bool frame = p.Name == "panel" || p.Name == "banner";
-                if (!frame && !outsidePanel.Contains(p.Name))
-                    Assert.True(p.Box.Inside(inner), $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền khung {inner}");
+                if (panel is Box pb && !frame && !outsidePanel.Contains(p.Name))
+                    Assert.True(p.Box.Inside(pb.Inset(UiLayout.FramePadX - 0.5f, UiLayout.FramePadY - 0.5f)),
+                        $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền khung {pb}");
+                foreach (var c in containers.Where(c => p.Name.StartsWith(c.Name + ".")))
+                    Assert.True(p.Box.Inside(c.Box.Inset(UiLayout.FramePadX - 18.5f, UiLayout.FramePadY - 14.5f)),
+                        $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền thẻ {c.Box}");
                 if (p.Touch)
                 {
                     Assert.True(p.Box.H >= UiLayout.MinTouch, $"{page}: {p.Name} thấp quá ({p.Box.H})");
@@ -41,28 +45,38 @@ namespace DanGian.Tests
                 if (p.Text.Length > 0)
                 {
                     float padX = p.Touch ? 32 : 0, padY = p.Touch ? 22 : 0;
-                    bool bold = p.Touch || p.FontSize >= 22;
-                    int lines = UiLayout.EstimateLines(p.Text, p.FontSize, p.Box.W - padX, bold);
-                    float need = lines * UiLayout.LineHeight(p.FontSize);
+                    int lines = UiLayout.EstimateLines(p.Text, p.FontSize, p.Box.W - padX, p.Font);
+                    float need = lines * UiLayout.LineHeight(p.FontSize, p.Font);
                     Assert.True(need <= p.Box.H - padY + 0.5f,
                         $"{page} {w}x{h}: chữ \"{p.Text}\" cần {lines} dòng ({need}) nhưng {p.Name} chỉ cao {p.Box.H - padY}");
+                    if (p.Touch || p.Font == FontKind.Display)
+                        Assert.True(lines == 1, $"{page} {w}x{h}: chữ \"{p.Text}\" trên {p.Name} phải nằm một dòng");
                 }
             }
-            // Không phần tử nào (trừ băng tiêu đề) được đè lên bốn ô hoa thị ở góc khung.
-            float c = UiLayout.FrameCorner;
-            var corners = new[]
+            // Không phần tử nào được đè lên bốn ô hoa thị ở góc khung (khung chính và mỗi thẻ).
+            float k = UiLayout.FrameCorner;
+            var framed = new List<Box>();
+            if (panel is Box pp) framed.Add(pp);
+            framed.AddRange(containers.Select(c => c.Box));
+            foreach (var f in framed)
             {
-                new Box(panel.X, panel.Y, c, c), new Box(panel.Right - c, panel.Y, c, c),
-                new Box(panel.X, panel.Bottom - c, c, c), new Box(panel.Right - c, panel.Bottom - c, c, c),
-            };
-            foreach (var p in list.Where(p => p.Name != "panel" && p.Name != "banner"))
-                foreach (var k in corners)
-                    Assert.False(p.Box.Overlaps(k), $"{page} {w}x{h}: {p.Name} {p.Box} đè lên hoa thị góc khung {k}");
+                var corners = new[]
+                {
+                    new Box(f.X, f.Y, k, k), new Box(f.Right - k, f.Y, k, k),
+                    new Box(f.X, f.Bottom - k, k, k), new Box(f.Right - k, f.Bottom - k, k, k),
+                };
+                foreach (var p in list.Where(p => p.Name != "panel" && p.Name != "banner" && !p.Container))
+                    foreach (var corner in corners)
+                        Assert.False(p.Box.Overlaps(corner), $"{page} {w}x{h}: {p.Name} {p.Box} đè lên hoa thị góc khung {corner}");
+            }
             var content = list.Where(p => p.Name != "panel").ToList();
             for (int i = 0; i < content.Count; i++)
                 for (int j = i + 1; j < content.Count; j++)
-                    Assert.False(content[i].Box.Overlaps(content[j].Box),
-                        $"{page} {w}x{h}: {content[i].Name} {content[i].Box} chồng lên {content[j].Name} {content[j].Box}");
+                {
+                    var a = content[i]; var b = content[j];
+                    if (a.Container && b.Box.Inside(a.Box) || b.Container && a.Box.Inside(b.Box)) continue;
+                    Assert.False(a.Box.Overlaps(b.Box), $"{page} {w}x{h}: {a.Name} {a.Box} chồng lên {b.Name} {b.Box}");
+                }
         }
 
         [Theory, MemberData(nameof(Screens))]
@@ -99,7 +113,42 @@ namespace DanGian.Tests
         {
             var (w, h) = UiLayout.Canvas(sw, sh);
             var p = UiLayout.Menu(w, h);
-            CheckPage("Menu", w, h, p.Parts(), p.Panel);
+            CheckPage("Menu", w, h, p.Parts(), null);
+            foreach (var c in new[] { p.CoTuong, p.TamCuc })
+                Assert.True(c.Art.H >= 120, $"{sw}x{sh}: ảnh minh hoạ thẻ thấp quá {c.Art}");
+            // Hai thẻ chừa khoảng giữa cho ngôi sao trên mặt trống đồng.
+            Assert.True(p.TamCuc.Card.X - p.CoTuong.Card.Right >= 150, $"{sw}x{sh}: hai thẻ sát nhau quá");
+            Assert.True(p.Drum.W >= 560, $"{sw}x{sh}: trống đồng nhỏ quá {p.Drum}");
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void GamePagesFit(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
+            {
+                var p = UiLayout.GameScreen(w, h, g);
+                CheckPage("Màn " + g, w, h, p.Parts(), p.Panel);
+                Assert.Equal(UiLayout.Modes(g).Count, p.ModeButtons.Length);
+                Assert.True(p.Art.H >= 200, $"{sw}x{sh}: ảnh minh hoạ thấp quá {p.Art}");
+            }
+        }
+
+        [Fact]
+        public void TamCucIsOneGameWithTwoModes()
+        {
+            var modes = UiLayout.Modes(UiLayout.Game.TamCuc).Select(m => m.Key).ToArray();
+            Assert.Equal(new[] { "single", "run" }, modes);
+            Assert.Single(UiLayout.Modes(UiLayout.Game.CoTuong));
+        }
+
+        [Fact]
+        public void TextWidthTracksRealFontMetrics()
+        {
+            // Số đo thật (Pillow, cỡ 100) của các phông trong Resources/DanGian/Fonts; ước lượng phải không nhỏ hơn.
+            Assert.InRange(UiLayout.TextWidth("Bộ sưu tập skin", 100, FontKind.Body), 760, 900);
+            Assert.InRange(UiLayout.TextWidth("DÂN GIAN", 100, FontKind.Display), 560, 700);
+            Assert.True(UiLayout.TextWidth("Đường", 100, FontKind.Bold) > UiLayout.TextWidth("Duong", 100, FontKind.Bold));
         }
 
         [Theory, MemberData(nameof(Screens))]
@@ -167,7 +216,7 @@ namespace DanGian.Tests
                 Assert.True(t.Button.H >= UiLayout.MinTouch);
                 string name = items[t.Index].Name;
                 Assert.True(UiLayout.EstimateLines(name, UiLayout.CaptionFont, t.Caption.W) * UiLayout.LineHeight(UiLayout.CaptionFont) <= t.Caption.H, name);
-                Assert.Equal(1, UiLayout.EstimateLines("Đang dùng", UiLayout.TileButtonFont, t.Button.W - 2 * UiLayout.TileButtonPadX, true));
+                Assert.Equal(1, UiLayout.EstimateLines("Đang dùng", UiLayout.TileButtonFont, t.Button.W - 2 * UiLayout.TileButtonPadX, FontKind.Bold));
             }
             for (int i = 0; i < g.Tiles.Count; i++)
             {

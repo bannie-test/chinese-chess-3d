@@ -25,7 +25,13 @@ namespace DanGian.Game.Editor
                 else ok++;
                 Object.DestroyImmediate(t);
             }
-            string msg = "Đủ " + ok + " ảnh" + (bad.Count == 0 ? ", không thiếu gì." : ", lỗi " + bad.Count + ":\n" + string.Join("\n", bad));
+            int fonts = 0;
+            foreach (var path in ResourceCheck.FontPaths())
+            {
+                if (Resources.Load<Font>(path) == null) bad.Add(path + ": không nạp được phông");
+                else fonts++;
+            }
+            string msg = "Đủ " + ok + " ảnh, " + fonts + " phông" + (bad.Count == 0 ? ", không thiếu gì." : ", lỗi " + bad.Count + ":\n" + string.Join("\n", bad));
             if (bad.Count == 0) Debug.Log("[Dân Gian] Kiểm tra tài nguyên: " + msg);
             else Debug.LogError("[Dân Gian] Kiểm tra tài nguyên: " + msg);
             EditorUtility.DisplayDialog("Kiểm tra tài nguyên", msg.Length > 1500 ? msg.Substring(0, 1500) + "..." : msg, "OK");

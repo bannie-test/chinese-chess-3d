@@ -78,7 +78,10 @@ Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
 
 ## Skin, giao diện và màn sẵn sàng
 
-- Mở game là vào màn **Giới thiệu**, rồi đến **Menu**: ba chế độ chơi, Bộ sưu tập skin, Cài đặt, Giới thiệu.
+- Mở game là vào màn **Giới thiệu**, rồi đến **Menu** chia theo bộ môn: thẻ **Cờ tướng** và thẻ **Tam cúc** trên nền trống đồng,
+  cùng Bộ sưu tập skin, Cài đặt, Giới thiệu. Bấm một thẻ là vào màn của trò để chọn chế độ
+  (Tam cúc: Ván lẻ hoặc Hành trình; Cờ tướng: Chơi với máy) hoặc đổi bộ quân / bộ bài.
+- Phông chữ ở `Assets/DanGian/Resources/DanGian/Fonts/` (Be Vietnam Pro, Bevan; giấy phép OFL đi kèm).
 - Giao diện dân gian lấy ảnh ở `Assets/DanGian/Resources/DanGian/UI/`. Chạy lại `python3 -I tools/build_folk_ui.py` để sinh lại ảnh.
 - **Skin:**
   - Mọi skin (21 bộ bài, 13 bộ cờ) miễn phí và mở sẵn.

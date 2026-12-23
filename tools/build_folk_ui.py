@@ -217,25 +217,102 @@ def banner(w=720, h=150):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def corner(size=220):
-    """Góc trang trí: cành sen (lá lục, hoa hồng phấn) nét đen kiểu Đông Hồ, đặt ở góc dưới trái."""
-    S = size * 2
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    w = 6
-    d.line([(30, S - 10), (120, S - 160), (210, S - 260)], fill=THAN, width=w + 4)
-    d.ellipse((150, S - 330, 330, S - 220), fill=LUC, outline=THAN, width=w)                  # lá sen
-    d.line([(240, S - 275), (320, S - 300)], fill=THAN, width=3)
-    d.line([(240, S - 275), (300, S - 240)], fill=THAN, width=3)
-    cx, cy = 110, S - 250
-    for k, a in enumerate((-60, -25, 10, 45)):                                                # cánh sen
-        r = math.radians(a - 90)
-        x, y = cx + math.cos(r) * 46, cy + math.sin(r) * 46
-        d.ellipse((x - 32, y - 52, x + 32, y + 52), fill=(227, 154, 138), outline=THAN, width=w)
-    d.ellipse((cx - 30, cy - 12, cx + 30, cy + 30), fill=HOE, outline=THAN, width=w)
-    d.line([(10, S - 60), (60, S - 120), (40, S - 200)], fill=THAN, width=w)
-    d.ellipse((5, S - 260, 85, S - 190), fill=LUC, outline=THAN, width=w)                     # lá nhỏ
-    return im.resize((size, size), Image.LANCZOS)
+def disc(size=512):
+    """Mặt đĩa tròn (trắng, đậm dần ra mép) đặt dưới hoa văn trống đồng trên menu, tô màu đồng lúc dùng."""
+    m = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(m)
+    c = size / 2
+    for i in range(int(c), 0, -1):
+        t = i / c
+        d.ellipse((c - i, c - i, c + i, c + i), fill=int(255 * (0.55 + 0.45 * t ** 3)))
+    m = m.filter(ImageFilter.GaussianBlur(1.2))
+    im = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    im.putalpha(m)
+    return im
+
+
+# ---- Hoa sen (bản 2, 23/12: bản đầu chỉ là bốn hình bầu dục, người chơi thấy "chưa giống sen") ----
+LUC_L = (122, 176, 118)
+LUC_D = (48, 98, 70)
+PINK_L = (250, 214, 206)
+PINK = (236, 150, 160)
+PINK_D = (206, 84, 112)
+
+
+def petal_pts(L, W, bend=0.0, n=40, t0=0.0):
+    left, right = [], []
+    for i in range(n+1):
+        t=t0+(1-t0)*i/n
+        if t<=0.42: hw=W/2*math.sin(math.pi/2*t/0.42)**0.75
+        else: hw=W/2*((1-t)/0.58)**0.85
+        x=bend*t*t*L
+        left.append((x-hw, -t*L)); right.append((x+hw, -t*L))
+    return left+right[::-1]
+
+def place(pts, ox, oy, ang):
+    a=math.radians(ang); c,s=math.cos(a),math.sin(a)
+    return [(ox+x*c-y*s, oy+x*s+y*c) for x,y in pts]
+
+def petal(d, ox, oy, L, W, ang, bend=0, light=PINK_L, tip=PINK, line=6):
+    d.polygon(place(petal_pts(L,W,bend),ox,oy,ang), fill=light)
+    # đầu cánh đậm: cánh nhỏ hơn bắt đầu từ 45% chiều dài
+    d.polygon(place(petal_pts(L,W,bend,t0=0.58),ox,oy,ang), fill=tip)   # đầu cánh đậm dần
+    d.polygon(place(petal_pts(L,W,bend,t0=0.8),ox,oy,ang), fill=PINK_D)
+    for k in (-0.18,0,0.18):  # gân cánh
+        pts=[(k*W*(1-t)+bend*t*t*L, -t*L*0.85) for t in [i/12 for i in range(1,12)]]
+        d.line(place(pts,ox,oy,ang), fill=PINK_D, width=max(2,line//3))
+    d.line(place(petal_pts(L,W,bend),ox,oy,ang)+[place(petal_pts(L,W,bend),ox,oy,ang)[0]], fill=THAN, width=line, joint="curve")
+
+def leaf(d, cx, cy, rx, ry, ang, line=6):
+    pts=[]
+    for i in range(120):
+        a=2*math.pi*i/120
+        r=1+0.035*math.sin(a*9)
+        if abs(((a-math.pi/2+math.pi)%(2*math.pi))-math.pi)<0.12: r=0.15   # khía lá
+        x,y=rx*r*math.cos(a), ry*r*math.sin(a)
+        pts.append((x,y))
+    P=place(pts,cx,cy,ang)
+    d.polygon(P, fill=LUC)
+    inner=place([(x*0.62,y*0.62) for x,y in pts],cx,cy,ang)
+    d.polygon(inner, fill=LUC_L)
+    for i in range(0,120,10):
+        x,y=pts[i]
+        d.line(place([(0,0),(x*0.95,y*0.95)],cx,cy,ang), fill=LUC_D, width=max(2,line//2))
+    d.line(P+[P[0]], fill=THAN, width=line, joint="curve")
+    d.ellipse((cx-8,cy-6,cx+8,cy+6), fill=HOE, outline=THAN, width=3)
+
+def stem(d, pts, w=14, line=6):
+    d.line(pts, fill=THAN, width=w+2*line, joint="curve")
+    d.line(pts, fill=LUC_D, width=w, joint="curve")
+
+def corner(size=320):
+    """Góc trang trí: hoa sen nở (cánh nhọn đậm dần ở đầu, có gân, nhị vàng), một nụ, hai lá sen có khía,
+    nét đen kiểu Đông Hồ. Đặt ở góc dưới trái (góc phải lật gương)."""
+    S=size*4; im=Image.new("RGBA",(S,S),(0,0,0,0)); d=ImageDraw.Draw(im)
+    u=S/1000
+    # cuống hoa, cuống nụ
+    stem(d,[(170*u,S),(200*u,820*u),(260*u,640*u),(330*u,520*u)], w=int(18*u), line=int(7*u))
+    stem(d,[(40*u,S),(60*u,860*u),(90*u,700*u),(120*u,560*u)], w=int(14*u), line=int(7*u))
+    # lá sen to, lá nhỏ
+    leaf(d, 330*u, 870*u, 300*u, 120*u, -8, line=int(8*u))
+    leaf(d, 720*u, 960*u, 160*u, 60*u, 6, line=int(7*u))
+    # nụ sen
+    ox,oy=120*u,580*u
+    petal(d,ox,oy,170*u,70*u,-34,0.08,PINK,PINK_D,int(7*u))
+    petal(d,ox+20*u,oy,170*u,70*u,6,-0.08,PINK,PINK_D,int(7*u))
+    petal(d,ox+8*u,oy+4*u,210*u,110*u,-12,0,PINK_L,PINK,int(7*u))
+    # hoa sen nở
+    cx,cy=340*u,540*u
+    L=300*u; W=150*u; lw=int(8*u)
+    for a,b in ((-70,0.12),(70,-0.12)): petal(d,cx,cy,L*0.85,W*0.9,a,b,PINK,PINK_D,lw)      # cánh sau xoè ngang
+    for a,b in ((-40,0.08),(40,-0.08)): petal(d,cx,cy,L*0.98,W,a,b,PINK_L,PINK,lw)
+    # nhị vàng
+    for k in range(-5,6):
+        x=cx+k*14*u; d.line([(x,cy-10*u),(x+k*3*u,cy-70*u)],fill=THAN,width=int(3*u))
+        d.ellipse((x+k*3*u-8*u,cy-82*u,x+k*3*u+8*u,cy-66*u),fill=HOE,outline=THAN,width=int(2*u))
+    for a,b in ((-16,0.06),(16,-0.06)): petal(d,cx,cy,L*0.92,W*0.95,a,b,PINK_L,PINK,lw)
+    petal(d,cx,cy+5*u,L,W*1.05,0,0,PINK_L,PINK,lw)                                            # cánh giữa
+    return im.resize((size,size),Image.LANCZOS)
 
 
 def coin(size=48):
@@ -290,6 +367,7 @@ def main():
     save(scroll_track(), "scroll_track.png")
     save(scroll_thumb(), "scroll_thumb.png")
     save(corner(), "corner.png")
+    save(disc(), "disc.png")
     save(coin(), "coin.png")
     save(track(), "track.png")
     save(solid(THAN, 215), "shade.png")

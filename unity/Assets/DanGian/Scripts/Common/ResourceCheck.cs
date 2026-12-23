@@ -15,7 +15,7 @@ namespace DanGian.Game
     {
         public static readonly string[] UiNames =
         {
-            "paper", "drum", "frame", "banner", "corner", "shade", "button", "button_hover", "button_active",
+            "paper", "drum", "disc", "frame", "banner", "corner", "shade", "button", "button_hover", "button_active",
             "button_cham", "button_off", "coin", "track", "scroll_track", "scroll_thumb",
         };
 
@@ -29,6 +29,12 @@ namespace DanGian.Game
             foreach (var s in CoTuongSkins.All)
                 foreach (var f in new[] { "pieces", "board", "thumb" })
                     yield return "DanGian/CoTuong/Skins/" + s.Key + "/" + f;
+        }
+
+        /// <summary>Phông nạp bằng Resources.Load&lt;Font&gt; (file .ttf, không phải .bytes).</summary>
+        public static IEnumerable<string> FontPaths()
+        {
+            foreach (var n in FolkUi.FontNames) yield return "DanGian/Fonts/" + n;
         }
 
         private static List<string>? _missing;
@@ -46,8 +52,10 @@ namespace DanGian.Game
                     if (a == null || a.bytes == null || a.bytes.Length < 8) _missing.Add(path);
                     if (a != null) Resources.UnloadAsset(a);
                 }
+                foreach (var path in FontPaths())
+                    if (Resources.Load<Font>(path) == null) _missing.Add(path);
                 if (_missing.Count > 0)
-                    Debug.LogError("[Dân Gian] Thiếu " + _missing.Count + " tài nguyên ảnh: " + string.Join(", ", _missing));
+                    Debug.LogError("[Dân Gian] Thiếu " + _missing.Count + " tài nguyên: " + string.Join(", ", _missing));
                 return _missing;
             }
         }

@@ -43,15 +43,44 @@ foreach (var (sw, sh, sname) in screens)
         ops.Clear();
     }
 
+    string pieceKey = CoTuongSkins.Find(CoTuongSkins.DefaultId)!.Key, cardKey = TamCucCardSkins.Find(TamCucCardSkins.DefaultId)!.Key;
+    string ArtKey(UiLayout.Game g) => g == UiLayout.Game.CoTuong ? "cotuong:" + pieceKey : "tamcuc:" + cardKey;
+
     var m = UiLayout.Menu(w, h);
-    ops.Add(Op("backdrop", new Box(0, 0, w, h)));
-    ops.Add(Op("frame", m.Panel)); ops.Add(Op("banner", m.Banner, "DÂN GIAN", 52));
-    ops.Add(Op("button", m.CoTuong, "Cờ tướng")); ops.Add(Op("button", m.TamCuc, "Tam cúc · ván lẻ"));
-    ops.Add(Op("button", m.Run, "Tam cúc · Hành trình"));
+    ops.Add(Op("backdrop_drum", m.Drum, "", 0, "0.8"));
+    ops.Add(Op("display", m.Title, "DÂN GIAN", UiLayout.MenuTitleFont, "son"));
+    ops.Add(Op("subtitle", m.Subtitle, UiLayout.MenuSubtitle, 17));
+    foreach (var (card, g) in new[] { (m.CoTuong, UiLayout.Game.CoTuong), (m.TamCuc, UiLayout.Game.TamCuc) })
+    {
+        ops.Add(Op("frame", card.Card));
+        ops.Add(Op("art", card.Art, "", 0, ArtKey(g)));
+        ops.Add(Op("display", card.Name, UiLayout.GameName(g), UiLayout.GameNameFont, g == UiLayout.Game.CoTuong ? "son" : "cham"));
+        ops.Add(Op("tagline", card.Tagline, UiLayout.GameTagline(g), 16));
+        ops.Add(Op(g == UiLayout.Game.CoTuong ? "button" : "cham", card.Play, "VÀO CHƠI", 20));
+    }
     ops.Add(Op("cham", m.Collection, "Bộ sưu tập skin")); ops.Add(Op("cham", m.Settings, "Cài đặt"));
     ops.Add(Op("cham", m.Intro, "Giới thiệu"));
-    ops.Add(Op("caption", m.Footer, "Bot: Vừa  ·  đổi trong Cài đặt", 15));
+    ops.Add(Op("caption", m.Footer, "Sức bot: Vừa  ·  đổi trong Cài đặt", 15));
     Page("menu");
+
+    foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
+    {
+        var gp = UiLayout.GameScreen(w, h, g);
+        ops.Add(Op("backdrop", new Box(0, 0, w, h)));
+        ops.Add(Op("frame", gp.Panel)); ops.Add(Op("banner", gp.Banner, UiLayout.GameName(g), 40));
+        ops.Add(Op("art", gp.Art, "", 0, ArtKey(g)));
+        ops.Add(Op("caption", gp.Footer, "Sức bot: Vừa · đổi trong Cài đặt", 14));
+        ops.Add(Op("label", gp.Text, UiLayout.GameText(g), 17));
+        var modes = UiLayout.Modes(g);
+        for (int i = 0; i < modes.Count; i++)
+        {
+            ops.Add(Op(g == UiLayout.Game.CoTuong ? "button" : "cham", gp.ModeButtons[i], modes[i].Name, 22));
+            ops.Add(Op("note", gp.ModeNotes[i], modes[i].Note, 15, g == UiLayout.Game.CoTuong ? "son" : "cham"));
+        }
+        ops.Add(Op("cham", gp.Skins, g == UiLayout.Game.CoTuong ? "Bộ quân" : "Bộ bài"));
+        ops.Add(Op("cham", gp.Back, "Về menu"));
+        Page(g == UiLayout.Game.CoTuong ? "game-cotuong" : "game-tamcuc");
+    }
 
     var s = UiLayout.Settings(w, h, 4);
     ops.Add(Op("backdrop", new Box(0, 0, w, h)));
@@ -69,11 +98,11 @@ foreach (var (sw, sh, sname) in screens)
 
     var it = UiLayout.Intro(w, h);
     ops.Add(Op("backdrop", new Box(0, 0, w, h)));
-    ops.Add(Op("frame", it.Panel)); ops.Add(Op("banner", it.Banner, "DÂN GIAN", 52));
+    ops.Add(Op("frame", it.Panel)); ops.Add(Op("banner", it.Banner, "DÂN GIAN", 48));
     ops.Add(Op("big_center", it.Subtitle, UiLayout.IntroSubtitle, 22));
-    ops.Add(Op("drum", it.LeftDrum, "", 0, "son")); ops.Add(Op("title", it.LeftTitle, "Cờ tướng", 30, "son"));
+    ops.Add(Op("drum", it.LeftDrum, "", 0, "son")); ops.Add(Op("title", it.LeftTitle, "Cờ tướng", 28, "son"));
     ops.Add(Op("label", it.LeftText, UiLayout.IntroCoTuong, 17));
-    ops.Add(Op("drum", it.RightDrum, "", 0, "cham")); ops.Add(Op("title", it.RightTitle, "Tam cúc", 30, "cham"));
+    ops.Add(Op("drum", it.RightDrum, "", 0, "cham")); ops.Add(Op("title", it.RightTitle, "Tam cúc", 28, "cham"));
     ops.Add(Op("label", it.RightText, UiLayout.IntroTamCuc, 17));
     ops.Add(Op("label", it.Note, UiLayout.IntroNote, 14));
     ops.Add(Op("button", it.Play, "VÀO CHƠI", 22));

@@ -184,10 +184,26 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   - cành sen ở hai góc dưới.
 - Tất cả vẽ bằng code (`tools/build_folk_ui.py`), tự tạo nên dùng tự do, nằm ở `Resources/DanGian/UI/`.
   `FolkUi` dựng skin IMGUI một lần và `Gui.Begin` gắn vào mọi màn. Thiếu ảnh thì rơi về giao diện mặc định.
-- **Màn:**
+- **Màn** (chia theo bộ môn, từ 23/12):
   - Giới thiệu: hiện mỗi lần mở game, giới thiệu hai trò và chính sách skin.
-  - Menu: ba chế độ chơi, cùng Bộ sưu tập skin, Cài đặt, Giới thiệu.
+  - Menu:
+    - Tên game "DÂN GIAN" lớn ở trên.
+    - **Mặt trống đồng to ở giữa** (người chơi thích nền này): đĩa màu đồng nhạt, hoa văn đồng sẫm xoay chậm.
+    - Hai thẻ bộ môn hai bên trống: **Cờ tướng** và **Tam cúc**, chừa ngôi sao giữa mặt trống. Mỗi thẻ có ảnh minh hoạ
+      lấy từ skin đang dùng (hai quân Tướng; quạt ba lá bài), tên trò, một dòng mô tả, nút Vào chơi.
+    - Hàng nút phụ: Bộ sưu tập skin, Cài đặt, Giới thiệu.
+  - Màn của trò: ảnh minh hoạ, mô tả, các chế độ (mỗi chế độ một nút kèm một dòng giải thích), nút Bộ quân / Bộ bài
+    mở thẳng bộ sưu tập của trò đó, nút Về menu. Thoát ván thì quay về màn của trò.
+    - **Tam cúc là một trò** với hai chế độ: Ván lẻ và Hành trình (trước đây là hai mục riêng trên menu).
+    - Cờ tướng: Chơi với máy.
   - Cài đặt: sức bot (được nhớ), âm lượng, góc nhìn mặc định của Tam cúc, nền cờ tướng.
+- **Phông chữ** (`Resources/DanGian/Fonts/`, giấy phép SIL OFL, đủ dấu tiếng Việt):
+  - Bevan: nét khắc gỗ to, cho tên game, tên trò, băng tiêu đề.
+  - Be Vietnam Pro SemiBold: nút, tiêu đề mục.
+  - Be Vietnam Pro Regular: chữ thường.
+  - Bảng bề rộng ký tự và chiều cao dòng của ba phông được nhúng vào `UiLayout`, nên test bố cục đo chữ theo phông thật.
+- **Hoa sen** (bản 2): hoa nở có cánh nhọn, đậm dần ở đầu cánh, gân cánh, nhị vàng, một nụ, hai lá sen có khía.
+  Bản đầu chỉ là bốn hình bầu dục, chưa giống sen.
 - **Bố cục có test** (sau lỗi giao diện vỡ ngày 23/12, xem nhật ký lỗi #19–#22):
   - Vị trí mọi nút, chữ, lưới trên các màn này tính ở `UiLayout` (`src/DanGian.Presentation`, thuần C#). Unity chỉ vẽ đúng các ô đó, không dùng `GUILayout`.
   - Giao diện thiết kế cho khung tối thiểu **1100 x 720 điểm**, rồi phóng hoặc thu theo màn thật. Cửa sổ Game nhỏ trong Editor cũng được thu lại, không tràn.
@@ -260,6 +276,7 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 20 | Giao diện tràn khỏi cửa sổ nhỏ: tỉ lệ cũ `max(1, cao/720)` không bao giờ thu nhỏ; bố cục `GUILayout` không có test nào | Người dùng mở Unity | Tỉ lệ = min(cao/720, rộng/1100). Bố cục tính bằng hàm thuần, có test trên 10 cỡ màn |
 | 21 | Chữ và nút đè lên ô hoa thị ở góc khung; tên skin đang chọn chữ tối trên nền chàm | Ảnh xem trước | Đệm khung 54 x 50; test riêng cho bốn góc. Chữ trên nền chàm dùng màu giấy |
 | 22 | Ô bài Tam cúc cao hơn khung lưới, nút "Chọn" ở hàng đầu bị khuất | Ảnh xem trước | Lưới tự thu ô cho vừa; test "hàng đầu hiện trọn" |
+| 23 | Đổi sang phông mới: dòng chữ cao hơn Arial (Be Vietnam Pro 1,27; Bevan 1,61 lần cỡ chữ). Công thức cũ 1,2 sẽ xén chữ hai dòng và chữ Bevan | Đọc bảng hhea của phông trước khi dùng | Chiều cao dòng và bề rộng ký tự lấy từ file phông thật, nhúng vào `UiLayout`. Ảnh xem trước vẽ bằng đúng phông đó |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
@@ -283,5 +300,6 @@ chưa có trong bộ test bố cục.
 | 21 skin bài Tam cúc | Trang thiết kế "Bộ bài Tam Cúc" của người dùng (claude.ai artifact) | Người dùng cung cấp; bộ Gốc phục dựng từ bản in dân gian nên **cần xác nhận quyền như dòng dưới** |
 | Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
 | Đồ hoạ giao diện dân gian (giấy điệp, trống đồng, khung, nút, sen) | Vẽ bằng code (`tools/build_folk_ui.py`) | Tự tạo, dùng tự do; hoạ tiết trống đồng là di sản chung |
+| Phông Be Vietnam Pro, Bevan | Google Fonts (github.com/google/fonts) | SIL Open Font License 1.1: được nhúng và phân phối kèm game; giữ file `OFL-*.txt` cạnh phông |
 | Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |
 | Hình khối, bản đồ | Dựng bằng khối cơ bản | Tự tạo, dùng tự do |
