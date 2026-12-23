@@ -37,7 +37,7 @@ Giao diện tạm dùng IMGUI (`OnGUI`), co giãn theo chiều cao màn hình. K
 
 | Tài sản | Đặt ở |
 |---|---|
-| Skin bài Tam cúc (21 bộ) | `Assets/DanGian/Resources/DanGian/TamCuc/Skins/<bộ>.jpg.bytes`: ghép 8 × 2 ô 176 × 690 px; hàng trên Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt đỏ + lưng, hàng dưới quân xanh. Góc bo chung ở `mask.png.bytes` |
+| Skin bài Tam cúc (21 bộ) | `Assets/DanGian/Resources/DanGian/TamCuc/Skins/<bộ>.bytes`: ghép 8 × 2 ô 176 × 690 px; hàng trên Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt đỏ + lưng, hàng dưới quân xanh. Góc bo chung ở `mask.bytes` |
 | Mặt bài dự phòng (khi thiếu skin) | `Assets/DanGian/Resources/DanGian/TamCuc/Faces/<hạng>_<màu>.png` (ví dụ `horse_red.png`) |
 | Lưng bài | `Assets/DanGian/Resources/DanGian/TamCuc/back.png` |
 | Model quân cờ | `Assets/DanGian/Resources/DanGian/CoTuong/Pieces/<loại>_<bên>` prefab (ví dụ `chariot_red`) |
@@ -65,8 +65,16 @@ runtime CoreCLR là .NET 10 nhưng mức ngôn ngữ cho script chưa đổi. V�
 
 ## Chưa kiểm chứng
 
-Project được dựng và các script được **biên dịch kiểm tra** với thư viện UnityEngine 2021.3, nhưng **chưa được mở trong Unity Editor**.
-Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi để sửa.
+Trước mỗi lần đẩy code, chạy `./tools/check.sh` ở gốc repo:
+- test toàn bộ, trong đó có test bố cục giao diện trên 10 cỡ màn;
+- biên dịch thử script Unity và Editor với thư viện UnityEngine 2021.3;
+- kiểm tên tài nguyên;
+- vẽ ảnh xem trước giao diện vào `artifacts/ui-preview/`.
+
+Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
+1. Mở Unity, chạy menu **Dân Gian > Kiểm tra tài nguyên**. Kết quả phải là "không thiếu gì".
+2. Bấm Play. Nếu thiếu ảnh, menu hiện một dải đỏ và Console ghi tên các ảnh thiếu.
+3. Nếu Console báo lỗi, gửi lại nội dung lỗi (và ảnh chụp màn) để sửa.
 
 ## Skin, giao diện và màn sẵn sàng
 
@@ -83,7 +91,8 @@ Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi �
   - Nút **Menu** trên cùng có: gợi ý, đổi 2D/3D, âm lượng, lá bùa, về menu.
 - **Cờ tướng:**
   - Nút **Nền: sa bàn / bàn cờ skin**.
-  - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.png.bytes` (7 x 2 ô 256 px), `board.jpg.bytes` (1000 x 1100), `thumb.png.bytes`.
+  - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.bytes` (PNG, 7 x 2 ô 256 px), `board.bytes` (JPG, 1000 x 1100), `thumb.bytes` (PNG).
+    Tên file chỉ được có một dấu chấm: `Resources.Load` không nạp được tên kiểu `pieces.png.bytes`.
   - Cả 13 bộ đã có ảnh. Để nhập lại hoặc thêm một bộ, chạy:
     `python3 -I tools/build_cotuong_skin.py <thư_mục_ảnh> <bộ>`
 - Hệ thống vàng (quảng cáo, nạp tiền) vẫn có trong lõi nhưng đang ẩn, vì chưa có gì để bán.

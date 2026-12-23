@@ -23,26 +23,28 @@ namespace DanGian.Game
         private static GUISkin? _skin;
         private static bool _loaded;
         private static Texture2D? _paper, _drum, _frame, _banner, _corner, _shade;
-        private static Texture2D? _btn, _btnHover, _btnActive, _btnCham, _btnOff, _coin, _track;
+        private static Texture2D? _btn, _btnHover, _btnActive, _btnCham, _btnOff, _coin, _track, _scrollTrack, _scrollThumb;
         private static GUIStyle? _title, _chamButton, _big, _small, _caption, _paperBox;
 
         private static void Load()
         {
             if (_loaded) return;
             _loaded = true;
-            _paper = Tex("paper.jpg", true);
-            _drum = Tex("drum.png");
-            _frame = Tex("frame.png");
-            _banner = Tex("banner.png");
-            _corner = Tex("corner.png");
-            _shade = Tex("shade.png");
-            _btn = Tex("button.png");
-            _btnHover = Tex("button_hover.png");
-            _btnActive = Tex("button_active.png");
-            _btnCham = Tex("button_cham.png");
-            _btnOff = Tex("button_off.png");
-            _coin = Tex("coin.png");
-            _track = Tex("track.png");
+            _paper = Tex("paper", true);
+            _drum = Tex("drum");
+            _frame = Tex("frame");
+            _banner = Tex("banner");
+            _corner = Tex("corner");
+            _shade = Tex("shade");
+            _btn = Tex("button");
+            _btnHover = Tex("button_hover");
+            _btnActive = Tex("button_active");
+            _btnCham = Tex("button_cham");
+            _btnOff = Tex("button_off");
+            _coin = Tex("coin");
+            _track = Tex("track");
+            _scrollTrack = Tex("scroll_track");
+            _scrollThumb = Tex("scroll_thumb");
         }
 
         private static Texture2D? Tex(string name, bool repeat = false)
@@ -100,6 +102,17 @@ namespace DanGian.Game
                     s.horizontalSliderThumb.fixedWidth = 30;
                     s.horizontalSliderThumb.fixedHeight = 30;
                     s.horizontalSliderThumb.margin = new RectOffset(0, 0, -7, 0);
+                }
+                if (_scrollTrack != null && _scrollThumb != null)
+                {
+                    // Thanh cuộn dọc rộng 16 (UiLayout.ScrollBarW chừa 22) cho dễ kéo bằng ngón tay.
+                    s.verticalScrollbar.normal.background = _scrollTrack;
+                    s.verticalScrollbar.border = new RectOffset(6, 6, 8, 8);
+                    s.verticalScrollbar.fixedWidth = 16;
+                    s.verticalScrollbar.margin = new RectOffset(6, 0, 0, 0);
+                    s.verticalScrollbarThumb.normal.background = _scrollThumb;
+                    s.verticalScrollbarThumb.border = new RectOffset(6, 6, 8, 8);
+                    s.verticalScrollbarThumb.fixedWidth = 16;
                 }
                 foreach (var st in new[] { s.button, s.label, s.box, s.toggle, s.window }) st.fontSize = 18;
                 _skin = s;

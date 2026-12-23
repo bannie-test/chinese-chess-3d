@@ -1,4 +1,5 @@
 #nullable enable
+using DanGian.Presentation;
 using UnityEngine;
 
 namespace DanGian.Game
@@ -120,7 +121,14 @@ namespace DanGian.Game
     /// <summary>IMGUI co giãn theo màn hình (thiết kế cho chiều cao 720).</summary>
     public static class Gui
     {
-        public static float Scale => Mathf.Max(1f, Screen.height / 720f);
+        /// <summary>
+        /// Điểm giao diện sang pixel. Giao diện thiết kế cho khung tối thiểu 1100 x 720 điểm; màn nhỏ hơn
+        /// (kể cả cửa sổ Game nhỏ trong Editor) thì thu lại, màn lớn thì phóng to. Công thức ở UiLayout (có test).
+        /// </summary>
+        public static float Scale => UiLayout.Scale(Screen.width, Screen.height);
+
+        /// <summary>Đổi ô của bố cục thuần (UiLayout) sang Rect của Unity.</summary>
+        public static Rect R(Box b) => new Rect(b.X, b.Y, b.W, b.H);
 
         public static void Begin()
         {

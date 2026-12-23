@@ -14,7 +14,7 @@ Thư mục ảnh cần 14 file quân + 1 file bàn (png, webp, jpg hoặc svg):
 - Bàn: khung 1000 x 1100 như trang thiết kế, giao điểm cột f hàng r ở (100 + 100f, 1000 - 100r).
 - SVG được vẽ ra PNG bằng Chromium (Playwright cho Node, tools/render_svg.js), tắt script và mạng.
 
-Kết quả: <Resources>/DanGian/CoTuong/Skins/<key>/pieces.png.bytes, board.jpg.bytes, thumb.png.bytes
+Kết quả: <Resources>/DanGian/CoTuong/Skins/<key>/pieces.bytes, board.bytes, thumb.bytes
 """
 import os
 import sys
@@ -87,12 +87,12 @@ def main():
     for row, side in enumerate(SIDES):
         for col, t in enumerate(TYPES):
             atlas.alpha_composite(face(load(find(src, t + "_" + side), (800, 800))), (col * CELL, row * CELL))
-    atlas.save(os.path.join(out, "pieces.png.bytes"), "PNG", optimize=True)
+    atlas.save(os.path.join(out, "pieces.bytes"), "PNG", optimize=True)
 
     board = load(find(src, "board"), (BOARD_W, BOARD_H)).resize((BOARD_W, BOARD_H), Image.LANCZOS)
     flat = Image.new("RGB", board.size, (40, 30, 20))
     flat.paste(board, mask=board.split()[3])
-    flat.save(os.path.join(out, "board.jpg.bytes"), "JPEG", quality=86, optimize=True)
+    flat.save(os.path.join(out, "board.bytes"), "JPEG", quality=86, optimize=True)
 
     # Ảnh nhỏ cho cửa hàng: góc bàn + Tướng đỏ + Tướng đen.
     thumb = flat.resize((200, 220), Image.LANCZOS).convert("RGBA")
@@ -100,9 +100,9 @@ def main():
     g_black = atlas.crop((0, CELL, CELL, CELL * 2)).resize((110, 110), Image.LANCZOS)
     thumb.alpha_composite(g_black, (10, 10))
     thumb.alpha_composite(g_red, (80, 100))
-    thumb.save(os.path.join(out, "thumb.png.bytes"), "PNG", optimize=True)
+    thumb.save(os.path.join(out, "thumb.bytes"), "PNG", optimize=True)
 
-    for n in ("pieces.png.bytes", "board.jpg.bytes", "thumb.png.bytes"):
+    for n in ("pieces.bytes", "board.bytes", "thumb.bytes"):
         print(n, os.path.getsize(os.path.join(out, n)) // 1024, "KB")
 
 

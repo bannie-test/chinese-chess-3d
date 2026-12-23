@@ -93,8 +93,8 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   Bảng giá cũ (600 / 900 / 300 vàng) đã bỏ. Hệ thống vàng (nạp tiền, quảng cáo, `CosmeticShop`) vẫn giữ trong lõi và có test,
   để dành cho vật phẩm trả phí sau này, nhưng giao diện không còn hiện ví hay nút mua.
 - **Chọn skin đầu ván (pha sẵn sàng):** xem mục 2.6.
-- **Ảnh:** `Resources/DanGian/TamCuc/Skins/<bộ>.jpg.bytes` (ghép 8 × 2 ô, 176 × 690 px mỗi ô; hàng trên 7 quân đỏ + lưng, hàng dưới 7 quân xanh;
-  cột Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt), `mask.png.bytes` (góc bo chung), `covers.jpg.bytes` (ảnh bìa cửa hàng, 7 × 3).
+- **Ảnh:** `Resources/DanGian/TamCuc/Skins/<bộ>.bytes` (ghép 8 × 2 ô, 176 × 690 px mỗi ô; hàng trên 7 quân đỏ + lưng, hàng dưới 7 quân xanh;
+  cột Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt), `mask.bytes` (góc bo chung), `covers.bytes` (ảnh bìa cửa hàng, 7 × 3).
   Chỉ bộ đang dùng nằm trong bộ nhớ (khoảng 10 MB kể cả mipmap).
 
 ## 3. Cờ tướng
@@ -188,7 +188,18 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   - Giới thiệu: hiện mỗi lần mở game, giới thiệu hai trò và chính sách skin.
   - Menu: ba chế độ chơi, cùng Bộ sưu tập skin, Cài đặt, Giới thiệu.
   - Cài đặt: sức bot (được nhớ), âm lượng, góc nhìn mặc định của Tam cúc, nền cờ tướng.
-- Ảnh mô phỏng menu ghép từ chính các ảnh này: `docs/ui-menu-mock.png`. Đây không phải ảnh chụp từ Unity.
+- **Bố cục có test** (sau lỗi giao diện vỡ ngày 23/12, xem nhật ký lỗi #19–#22):
+  - Vị trí mọi nút, chữ, lưới trên các màn này tính ở `UiLayout` (`src/DanGian.Presentation`, thuần C#). Unity chỉ vẽ đúng các ô đó, không dùng `GUILayout`.
+  - Giao diện thiết kế cho khung tối thiểu **1100 x 720 điểm**, rồi phóng hoặc thu theo màn thật. Cửa sổ Game nhỏ trong Editor cũng được thu lại, không tràn.
+  - Test (`UiLayoutTests`) chạy trên 10 cỡ màn, từ cửa sổ Editor 1105 x 532 đến điện thoại 3200 x 1440 và máy tính bảng 4:3. Test kiểm:
+    - không phần tử nào tràn màn hay ra ngoài khung;
+    - không phần tử nào đè lên ô hoa thị ở góc khung;
+    - không có hai phần tử chồng nhau;
+    - nút cao ít nhất 44 điểm;
+    - chữ ước lượng vừa khung;
+    - hàng skin đầu tiên, kể cả nút "Chọn", hiện trọn mà không phải cuộn.
+  - **Ảnh xem trước** dựng từ đúng các ô đó, bằng ảnh giao diện thật: `tools/UiPreview` cùng `tools/render_ui_preview.py`.
+    Ảnh mẫu nằm ở `docs/ui-preview/`. Đây không phải ảnh chụp từ Unity, nhưng bố cục là bố cục thật.
 
 ## 4. Âm thanh: kiến trúc
 
@@ -245,11 +256,24 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 15 | Màn sẵn sàng chỉ dựa vào đồng hồ khung hình thì khó kiểm thử | Thiết kế trước khi code | Tách luật thời gian thành lớp thuần (`SkinPickPhase`, nhận giờ làm tham số), test riêng; Unity chỉ vẽ |
 | 16 | Chạm vào nút giao diện cũng chọn luôn lá bài phía dưới | Đọc lại luồng chạm khi bỏ bảng cố định | Mọi vùng giao diện ghi vào danh sách mỗi khung hình (`Ui(rect)`), chạm kiểm tra danh sách trước khi bắn tia xuống bàn |
 | 17 | Python trong máy không có Playwright (chỉ bản Node có) | Lần đầu vẽ SVG | Vẽ SVG qua `tools/render_svg.js` (Node), tắt script và chặn mạng; đối chiếu sha256 mỗi file trước khi vẽ |
+| 19 | Cả giao diện rơi về khung xám mặc định, bộ cờ báo "chưa có ảnh": `Resources.Load` không nạp được file tên kiểu `frame.png.bytes` (hai dấu chấm) | Người dùng mở Unity | Tên tài nguyên chỉ một dấu chấm: `<tên>.bytes`. `tools/check.sh` chặn tên sai. Game kiểm đủ ảnh lúc chạy (`ResourceCheck`): thiếu là báo đỏ trên menu và vào Console. Editor có menu Dân Gian > Kiểm tra tài nguyên |
+| 20 | Giao diện tràn khỏi cửa sổ nhỏ: tỉ lệ cũ `max(1, cao/720)` không bao giờ thu nhỏ; bố cục `GUILayout` không có test nào | Người dùng mở Unity | Tỉ lệ = min(cao/720, rộng/1100). Bố cục tính bằng hàm thuần, có test trên 10 cỡ màn |
+| 21 | Chữ và nút đè lên ô hoa thị ở góc khung; tên skin đang chọn chữ tối trên nền chàm | Ảnh xem trước | Đệm khung 54 x 50; test riêng cho bốn góc. Chữ trên nền chàm dùng màu giấy |
+| 22 | Ô bài Tam cúc cao hơn khung lưới, nút "Chọn" ở hàng đầu bị khuất | Ảnh xem trước | Lưới tự thu ô cho vừa; test "hàng đầu hiện trọn" |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
-**Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → biên dịch kiểm tra script Unity
-→ cập nhật tài liệu này → commit. Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại) luôn ghi rõ.
+**Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → **`./tools/check.sh`** → xem ảnh
+`artifacts/ui-preview/` nếu có đổi giao diện → cập nhật tài liệu này → commit.
+
+`tools/check.sh` gồm bốn bước, dừng ở lỗi đầu tiên:
+1. Chạy toàn bộ test.
+2. Biên dịch thử mã Unity và mã Editor; cảnh báo cũng tính là lỗi.
+3. Kiểm tên tài nguyên và file `.meta`.
+4. Vẽ ảnh xem trước giao diện và báo chữ tràn khung.
+
+Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại) luôn ghi rõ. Giao diện trong ván (thanh trên Tam cúc, nút cờ tướng)
+chưa có trong bộ test bố cục.
 
 ## 8. Tài sản và bản quyền
 

@@ -1,8 +1,12 @@
 {
     "name": "DanGian.Game.Editor",
     "rootNamespace": "DanGian.Game.Editor",
-    "references": [],
-    "includePlatforms": ["Editor"],
+    "references": [
+        "DanGian.Game"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,

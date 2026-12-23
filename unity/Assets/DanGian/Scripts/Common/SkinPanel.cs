@@ -14,15 +14,12 @@ namespace DanGian.Game
     /// - Bộ sưu tập ở menu: chọn skin mặc định cho các ván sau.
     /// - Màn sẵn sàng đầu ván (<see cref="MatchReady"/>): có đếm ngược, bấm "Sẵn sàng" là khoá.
     /// Chọn skin nào là đổi ngay (bài / quân trên bàn đổi theo để xem trước).
+    /// Vị trí mọi ô tính ở <see cref="UiLayout.SkinGrid"/> (có test trên nhiều cỡ màn); ở đây chỉ vẽ.
     /// </summary>
     public sealed class SkinPanel
     {
-        private const float CardTileW = 112f, PieceTileW = 140f, Gap = 10f;
-
         private Vector2 _scroll;
         public SkinGame Game { get; private set; }
-        /// <summary>Cho đổi thẻ Tam cúc / cờ tướng (chỉ ở bộ sưu tập).</summary>
-        public bool AllowTabs { get; set; } = true;
         /// <summary>false khi đã khoá (đã sẵn sàng hoặc ván đã bắt đầu).</summary>
         public bool Editable { get; set; } = true;
 
@@ -35,100 +32,101 @@ namespace DanGian.Game
         /// <summary>Báo skin vừa được chọn (để màn sẵn sàng ghi vào pha chọn).</summary>
         public event System.Action<string>? Chosen;
 
-        /// <summary>Vẽ thẻ chọn trò (nếu cho phép) và lưới skin trong khung hiện tại của GUILayout.</summary>
-        public void DrawGrid(float width)
+        private static GUIStyle? _caption, _captionOn, _tileButton, _tileButtonOn, _header, _missing;
+
+        private static GUIStyle CaptionStyle => _caption ??= new GUIStyle(FolkUi.Caption)
         {
-            if (AllowTabs)
-            {
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Toggle(Game == SkinGame.TamCuc, "Bài Tam cúc", GUI.skin.button, GUILayout.Height(44))) Game = SkinGame.TamCuc;
-                if (GUILayout.Toggle(Game == SkinGame.CoTuong, "Cờ tướng", GUI.skin.button, GUILayout.Height(44))) Game = SkinGame.CoTuong;
-                GUILayout.EndHorizontal();
-            }
-            _scroll = GUILayout.BeginScrollView(_scroll);
-            if (Game == SkinGame.TamCuc)
-                Grid(width, CardTileW, TamCucCardSkins.All.Select((s, i) => (s.Id, s.Name, s.Group, i, true)).ToList());
-            else
-                Grid(width, PieceTileW, CoTuongSkins.All.Select((s, i) => (s.Id, s.Name, s.Group, i, PieceSkins.HasArt(s.Key))).ToList());
-            GUILayout.EndScrollView();
+            fontSize = (int)UiLayout.CaptionFont, wordWrap = true, alignment = TextAnchor.UpperCenter,
+        };
+
+        /// <summary>Tên skin đang dùng nằm trên nền chàm: chữ màu giấy cho dễ đọc.</summary>
+        private static GUIStyle CaptionOn => _captionOn ??= new GUIStyle(CaptionStyle) { normal = { textColor = FolkUi.Paper } };
+
+        private static GUIStyle TileButton => _tileButton ??= new GUIStyle(FolkUi.Skin.button)
+        {
+            fontSize = (int)UiLayout.TileButtonFont,
+            padding = new RectOffset((int)UiLayout.TileButtonPadX, (int)UiLayout.TileButtonPadX, 6, 10),
+        };
+
+        private static GUIStyle TileButtonOn => _tileButtonOn ??= new GUIStyle(FolkUi.ChamButton)
+        {
+            fontSize = (int)UiLayout.TileButtonFont,
+            padding = new RectOffset((int)UiLayout.TileButtonPadX, (int)UiLayout.TileButtonPadX, 6, 10),
+        };
+
+        private static GUIStyle Header => _header ??= new GUIStyle(FolkUi.Big) { fontSize = 22, alignment = TextAnchor.MiddleLeft };
+
+        private static GUIStyle Missing => _missing ??= new GUIStyle(FolkUi.Caption) { fontSize = 13, wordWrap = true };
+
+        public void SetGame(SkinGame game)
+        {
+            if (game == Game) return;
+            Game = game;
+            _scroll = Vector2.zero;
         }
 
-        private void Grid(float width, float tileW, List<(string id, string name, string group, int index, bool art)> items)
-        {
-            int perRow = Mathf.Max(1, (int)((width - 50f) / (tileW + Gap)));
-            string? group = null;
-            int col = 0;
-            foreach (var it in items)
-            {
-                if (it.group != group)
-                {
-                    if (col > 0) GUILayout.EndHorizontal();
-                    col = 0;
-                    group = it.group;
-                    GUILayout.Space(4);
-                    GUILayout.Label(group, FolkUi.Big);
-                }
-                if (col == 0) GUILayout.BeginHorizontal();
-                Tile(it.id, it.name, it.index, it.art, tileW);
-                if (++col == perRow)
-                {
-                    GUILayout.EndHorizontal();
-                    col = 0;
-                }
-            }
-            if (col > 0) GUILayout.EndHorizontal();
-        }
+        private List<(string id, string key, UiLayout.GridItem item, bool art)> Items() => Game == SkinGame.TamCuc
+            ? TamCucCardSkins.All.Select(s => (s.Id, s.Key, new UiLayout.GridItem(s.Group, s.Name), true)).ToList()
+            : CoTuongSkins.All.Select(s => (s.Id, s.Key, new UiLayout.GridItem(s.Group, s.Name), PieceSkins.HasArt(s.Key))).ToList();
 
-        private void Tile(string id, string name, int index, bool art, float tileW)
+        /// <summary>Vẽ lưới skin cuộn được trong khung <paramref name="view"/> (toạ độ giao diện).</summary>
+        public void DrawGrid(Rect view)
         {
-            bool current = CurrentId == id;
-            GUILayout.BeginVertical(GUILayout.Width(tileW));
-            float imgH = Game == SkinGame.TamCuc ? tileW * 393f / 200f * 0.9f : tileW * 1.1f;
-            var rect = GUILayoutUtility.GetRect(tileW, imgH);
-            if (current) GUI.Box(new Rect(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12), GUIContent.none, FolkUi.ChamButton);
-            if (Game == SkinGame.TamCuc)
+            var items = Items();
+            var kind = Game == SkinGame.TamCuc ? UiLayout.GridKind.Cards : UiLayout.GridKind.Pieces;
+            var grid = UiLayout.SkinGrid(view.width, kind, items.Select(i => i.item).ToList(), view.height);
+            var content = new Rect(0, 0, grid.ContentWidth, Mathf.Max(grid.ContentHeight, view.height));
+            _scroll = GUI.BeginScrollView(view, _scroll, content, false, true);
+
+            foreach (var (text, box) in grid.Headers) GUI.Label(Gui.R(box), text, Header);
+            string current = CurrentId;
+            foreach (var t in grid.Tiles)
             {
-                var covers = CardSkins.Covers;
-                if (covers != null) GUI.DrawTextureWithTexCoords(rect, covers, CardSkins.CoverUv(index));
-                else GUI.Box(rect, name);
-            }
-            else
-            {
-                var key = id.Substring(CoTuongSkins.IdPrefix.Length);
-                var thumb = art ? PieceSkins.Thumb(key) : null;
-                if (thumb != null) GUI.DrawTexture(rect, thumb, ScaleMode.ScaleToFit);
-                else GUI.Box(rect, name + (art ? "" : "\n\nchưa có ảnh"), FolkUi.Caption);
-            }
-            GUILayout.Label(name, FolkUi.Caption);
-            GUI.enabled = Editable && art && !current;
-            if (GUILayout.Button(current ? "Đang dùng" : art ? "Chọn" : "Sắp có", current ? FolkUi.ChamButton : GUI.skin.button, GUILayout.Height(38)))
-            {
-                bool ok = Game == SkinGame.TamCuc ? Profile.EquipCardSkin(id) : Profile.EquipPieceSkin(id);
-                if (ok)
+                var (id, key, item, art) = items[t.Index];
+                bool on = current == id;
+                var img = Gui.R(t.Image);
+                if (on) GUI.Box(Gui.R(t.Bounds), GUIContent.none, FolkUi.ChamButton);
+                if (Game == SkinGame.TamCuc)
                 {
-                    AudioDirector.Instance.Play(Game == SkinGame.TamCuc ? SoundCue.CardPlace : SoundCue.PieceMove);
-                    Chosen?.Invoke(id);
+                    var covers = CardSkins.Covers;
+                    if (covers != null) GUI.DrawTextureWithTexCoords(img, covers, CardSkins.CoverUv(t.Index));
+                    else GUI.Box(img, "thiếu ảnh", Missing);
                 }
+                else
+                {
+                    var thumb = art ? PieceSkins.Thumb(key) : null;
+                    if (thumb != null) GUI.DrawTexture(img, thumb, ScaleMode.ScaleToFit);
+                    else GUI.Box(img, "thiếu ảnh", Missing);
+                }
+                GUI.Label(Gui.R(t.Caption), item.Name, on ? CaptionOn : CaptionStyle);
+                GUI.enabled = Editable && art && !on;
+                if (GUI.Button(Gui.R(t.Button), on ? "Đang dùng" : art ? "Chọn" : "Thiếu ảnh", on ? TileButtonOn : TileButton))
+                {
+                    bool ok = Game == SkinGame.TamCuc ? Profile.EquipCardSkin(id) : Profile.EquipPieceSkin(id);
+                    if (ok)
+                    {
+                        AudioDirector.Instance.Play(Game == SkinGame.TamCuc ? SoundCue.CardPlace : SoundCue.PieceMove);
+                        Chosen?.Invoke(id);
+                    }
+                }
+                GUI.enabled = true;
             }
-            GUI.enabled = true;
-            GUILayout.EndVertical();
-            GUILayout.Space(Gap);
+            GUI.EndScrollView();
         }
 
         /// <summary>Bộ sưu tập toàn màn (menu). Trả true khi bấm Đóng.</summary>
         public bool DrawCollection()
         {
             float w = Gui.Width, h = Gui.Height;
+            var p = UiLayout.Collection(w, h);
             FolkUi.Backdrop();
-            FolkUi.Banner(new Rect(w / 2 - 300, 8, 600, 125), "BỘ SƯU TẬP SKIN", 34);
-            var area = new Rect(24, 128, w - 48, h - 146);
-            GUILayout.BeginArea(area, GUI.skin.box);
-            GUILayout.Label("Mọi skin đều miễn phí. Skin chọn ở đây là mặc định cho ván sau; đầu mỗi ván bạn còn được đổi trong lúc chờ sẵn sàng. Skin chỉ đổi cách bạn nhìn, không đổi luật.", FolkUi.Small);
-            bool close = false;
-            DrawGrid(area.width);
-            if (GUILayout.Button("Đóng", GUILayout.Height(46))) close = true;
-            GUILayout.EndArea();
-            return close;
+            GUI.Box(Gui.R(p.Panel), GUIContent.none);
+            FolkUi.Banner(Gui.R(p.Banner), "BỘ SƯU TẬP SKIN", 32);
+            GUI.Label(Gui.R(p.Note), UiLayout.CollectionNote, FolkUi.Small);
+            if (GUI.Toggle(Gui.R(p.TabCards), Game == SkinGame.TamCuc, "Bài Tam cúc", GUI.skin.button)) SetGame(SkinGame.TamCuc);
+            if (GUI.Toggle(Gui.R(p.TabPieces), Game == SkinGame.CoTuong, "Cờ tướng", GUI.skin.button)) SetGame(SkinGame.CoTuong);
+            DrawGrid(Gui.R(p.View));
+            return GUI.Button(Gui.R(p.Close), "Đóng");
         }
     }
 }

@@ -27,7 +27,7 @@ namespace DanGian.Game
         {
             _title = title;
             _bots = botNames;
-            _panel = new SkinPanel(game) { AllowTabs = false };
+            _panel = new SkinPanel(game);
             var skins = new Dictionary<string, string> { [Me] = _panel.CurrentId };
             foreach (var b in botNames)
             {
@@ -55,42 +55,40 @@ namespace DanGian.Game
             return true;
         }
 
+        private static GUIStyle? _timer, _bot;
+        private static GUIStyle TimerStyle => _timer ??= new GUIStyle(FolkUi.Big) { alignment = TextAnchor.MiddleRight };
+        private static GUIStyle BotStyle => _bot ??= new GUIStyle(FolkUi.Small) { fontSize = 15, alignment = TextAnchor.MiddleLeft, wordWrap = false };
+
+        /// <summary>Vẽ lớp sẵn sàng. Vị trí tính ở <see cref="UiLayout.Ready"/> (có test trên nhiều cỡ màn).</summary>
         public void OnGUI()
         {
             if (Started) return;
-            float w = Gui.Width, h = Gui.Height;
+            var p = UiLayout.Ready(Gui.Width, Gui.Height, _bots.Length);
             FolkUi.Shade(0.45f);
-            var area = new Rect(24, 20, w - 48, h - 40);
-            GUILayout.BeginArea(area, GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(_title, FolkUi.Big);
-            GUILayout.FlexibleSpace();
-            int left = Mathf.CeilToInt((float)_phase.Remaining(Now));
-            GUILayout.Label("Còn " + left + " giây", FolkUi.Big, GUILayout.Width(150));
-            GUILayout.EndHorizontal();
-            // Thanh thời gian
-            var bar = GUILayoutUtility.GetRect(area.width - 60, 10);
-            GUI.DrawTexture(bar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0, new Color(0, 0, 0, 0.15f), 0, 4);
-            var fill = new Rect(bar.x, bar.y, bar.width * (float)(_phase.Remaining(Now) / _phase.Seconds), bar.height);
+            GUI.Box(Gui.R(p.Panel), GUIContent.none);
+            GUI.Label(Gui.R(p.Title), _title, FolkUi.Big);
+            double remaining = _phase.Remaining(Now);
+            int left = Mathf.CeilToInt((float)remaining);
+            GUI.Label(Gui.R(p.Timer), "Còn " + left + " giây", TimerStyle);
+
+            var bar = Gui.R(p.Bar);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0, new Color(0, 0, 0, 0.18f), 0, 4);
+            var fill = new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01((float)(remaining / _phase.Seconds)), bar.height);
             GUI.DrawTexture(fill, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0, left <= 10 ? FolkUi.Son : FolkUi.Luc, 0, 4);
-            GUILayout.Label("Chọn skin cho ván này. Bấm Sẵn sàng (hoặc hết giờ) là khoá skin đến hết ván. Mọi skin đều miễn phí.", FolkUi.Small);
+            GUI.Label(Gui.R(p.Note), UiLayout.ReadyNote, FolkUi.Small);
 
             _panel.Editable = !_phase.IsReady(Me);
-            _panel.DrawGrid(area.width);
+            _panel.DrawGrid(Gui.R(p.View));
 
-            GUILayout.BeginHorizontal();
-            foreach (var b in _bots)
-                GUILayout.Label(b + (_phase.IsReady(b) ? ": sẵn sàng ✓" : ": đang chọn..."), FolkUi.Small, GUILayout.Width(170));
-            GUILayout.FlexibleSpace();
+            for (int i = 0; i < _bots.Length; i++)
+                GUI.Label(Gui.R(p.Bots[i]), _bots[i] + (_phase.IsReady(_bots[i]) ? ": đã sẵn sàng" : ": đang chọn...") /* không dùng ký tự ✓: phông mặc định không có */, BotStyle);
             GUI.enabled = !_phase.IsReady(Me);
-            if (GUILayout.Button(_phase.IsReady(Me) ? "Chờ bàn..." : "SẴN SÀNG", GUILayout.Height(54), GUILayout.Width(220)))
+            if (GUI.Button(Gui.R(p.Ready), _phase.IsReady(Me) ? "Chờ bàn..." : "SẴN SÀNG"))
             {
                 _phase.SetReady(Me, Now);
                 AudioDirector.Instance.Play(SoundCue.UiClick);
             }
             GUI.enabled = true;
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
         }
     }
 }

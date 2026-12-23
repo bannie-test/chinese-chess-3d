@@ -8,10 +8,10 @@ namespace DanGian.Game
 {
     /// <summary>
     /// Ảnh skin cờ tướng. Mỗi bộ nằm ở Resources/DanGian/CoTuong/Skins/&lt;key&gt;/:
-    /// - pieces.png.bytes: tấm ghép 7 x 2 ô vuông, mặt quân đã cắt tròn. Hàng trên Đỏ, hàng dưới Đen;
+    /// - pieces.bytes (PNG): tấm ghép 7 x 2 ô vuông, mặt quân đã cắt tròn. Hàng trên Đỏ, hàng dưới Đen;
     ///   cột theo <see cref="PieceType"/>: Tướng, Sĩ, Tượng, Mã, Xe, Pháo, Tốt.
-    /// - board.jpg.bytes: bàn 1000 x 1100, giao điểm cột f hàng r ở (100 + 100f, 1000 - 100r) tính từ góc trên trái.
-    /// - thumb.png.bytes: ảnh nhỏ cho cửa hàng.
+    /// - board.bytes (JPG): bàn 1000 x 1100, giao điểm cột f hàng r ở (100 + 100f, 1000 - 100r) tính từ góc trên trái.
+    /// - thumb.bytes (PNG): ảnh nhỏ cho cửa hàng.
     /// Dựng bằng tools/build_cotuong_skin.py. Chỉ giữ bộ đang dùng trong bộ nhớ.
     /// </summary>
     public static class PieceSkins
@@ -31,7 +31,7 @@ namespace DanGian.Game
         public static bool HasArt(string key)
         {
             if (Present.TryGetValue(key, out var ok)) return ok;
-            var a = Resources.Load<TextAsset>(Folder + key + "/pieces.png");
+            var a = Resources.Load<TextAsset>(Folder + key + "/pieces");
             ok = a != null;
             if (a != null) Resources.UnloadAsset(a);
             return Present[key] = ok;
@@ -56,7 +56,7 @@ namespace DanGian.Game
                 var key = ActiveKey;
                 if (key == null) return null;
                 if (_pieces != null && _piecesKey == key) return _pieces;
-                var asset = Resources.Load<TextAsset>(Folder + key + "/pieces.png");
+                var asset = Resources.Load<TextAsset>(Folder + key + "/pieces");
                 if (asset == null) return null;
                 var tex = NewTexture(true);
                 tex.LoadImage(asset.bytes, false);
@@ -80,7 +80,7 @@ namespace DanGian.Game
                 var key = ActiveKey;
                 if (key == null) return null;
                 if (_board != null && _boardKey == key) return _board;
-                var asset = Resources.Load<TextAsset>(Folder + key + "/board.jpg");
+                var asset = Resources.Load<TextAsset>(Folder + key + "/board");
                 if (asset == null) return null;
                 var tex = NewTexture(true);
                 tex.LoadImage(asset.bytes, true);
@@ -95,7 +95,7 @@ namespace DanGian.Game
         public static Texture2D? Thumb(string key)
         {
             if (Thumbs.TryGetValue(key, out var t)) return t;
-            var asset = Resources.Load<TextAsset>(Folder + key + "/thumb.png");
+            var asset = Resources.Load<TextAsset>(Folder + key + "/thumb");
             Texture2D? tex = null;
             if (asset != null)
             {

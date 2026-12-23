@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Biên dịch thử mã Unity (unity/Assets/DanGian/Scripts) ngoài Unity, cảnh báo coi là lỗi.
+    Dùng bộ tham chiếu UnityEngine 2021.3 từ NuGet: bắt được lỗi cú pháp, kiểu, null; KHÔNG thay được việc mở Unity
+    (không chạy được IMGUI, không nạp được Resources). Chạy qua tools/check.sh.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0618;NU1701</NoWarn>
+    <AssemblyName>DanGian.Game</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+    <Compile Include="../../unity/Assets/DanGian/Scripts/**/*.cs" />
+    <ProjectReference Include="../../src/DanGian.Core/DanGian.Core.csproj" />
+    <ProjectReference Include="../../src/DanGian.TamCuc/DanGian.TamCuc.csproj" />
+    <ProjectReference Include="../../src/DanGian.CoTuong/DanGian.CoTuong.csproj" />
+    <ProjectReference Include="../../src/DanGian.Cosmetics/DanGian.Cosmetics.csproj" />
+    <ProjectReference Include="../../src/DanGian.Presentation/DanGian.Presentation.csproj" />
+  </ItemGroup>
+</Project>

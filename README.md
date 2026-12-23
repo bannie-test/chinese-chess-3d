@@ -38,7 +38,8 @@ docs/
 ## Chạy test
 
 ```bash
-dotnet test
+dotnet test          # chỉ test
+./tools/check.sh     # test + biên dịch thử mã Unity + kiểm tài nguyên + ảnh xem trước giao diện (chạy trước khi đẩy code)
 ```
 
 ## Dùng trong Unity

@@ -30,7 +30,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 
 def save(im, name):
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, name + ".bytes")
+    path = os.path.join(OUT, name.rsplit(".", 1)[0] + ".bytes")  # không để dấu chấm thừa: Resources.Load không nạp được tên kiểu x.png.bytes
     if name.endswith(".jpg"):
         im.convert("RGB").save(path, "JPEG", quality=88, optimize=True)
     else:
@@ -257,6 +257,22 @@ def track(w=64, h=16):
     return im
 
 
+def scroll_track(w=16, h=64):
+    """Rãnh thanh cuộn dọc: giấy sẫm viền than."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((2, 0, w - 3, h - 1), 6, fill=PAPER_DARK, outline=THAN, width=2)
+    return im
+
+
+def scroll_thumb(w=16, h=64):
+    """Con trượt thanh cuộn: chàm viền vàng hoè."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((1, 0, w - 2, h - 1), 6, fill=CHAM, outline=HOE, width=2)
+    return im
+
+
 def solid(color, a=255, size=8):
     return Image.new("RGBA", (size, size), color + (a,))
 
@@ -271,6 +287,8 @@ def main():
     save(button(fill=CHAM, line=HOE), "button_cham.png")
     save(button(fill=(150, 136, 110), line=(200, 186, 160)), "button_off.png")
     save(banner(), "banner.png")
+    save(scroll_track(), "scroll_track.png")
+    save(scroll_thumb(), "scroll_thumb.png")
     save(corner(), "corner.png")
     save(coin(), "coin.png")
     save(track(), "track.png")

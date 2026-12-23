@@ -9,8 +9,8 @@ namespace DanGian.Game
     /// Ảnh skin bài Tam cúc. Mỗi bộ là một tấm ghép 8 x 2 ô (176 x 690 px mỗi ô):
     /// hàng trên 7 quân đỏ + mặt lưng, hàng dưới 7 quân xanh (đen trong luật).
     /// Thứ tự cột: Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt.
-    /// Ảnh lưu dạng JPG (Resources/DanGian/TamCuc/Skins/&lt;key&gt;.jpg.bytes) cho nhẹ,
-    /// góc bo lấy từ một mặt nạ chung (mask.png.bytes) rồi ghép lúc nạp.
+    /// Ảnh lưu dạng JPG (Resources/DanGian/TamCuc/Skins/&lt;key&gt;.bytes) cho nhẹ,
+    /// góc bo lấy từ một mặt nạ chung (mask.bytes) rồi ghép lúc nạp.
     /// Chỉ giữ một bộ trong bộ nhớ (bộ đang dùng); ảnh bìa cửa hàng là một tấm nhỏ riêng.
     /// </summary>
     public static class CardSkins
@@ -55,7 +55,7 @@ namespace DanGian.Game
             {
                 if (_coversTried) return _covers;
                 _coversTried = true;
-                var asset = Resources.Load<TextAsset>(Folder + "covers.jpg");
+                var asset = Resources.Load<TextAsset>(Folder + "covers");
                 if (asset == null) return null;
                 _covers = NewTexture(2, 2, false);
                 _covers.LoadImage(asset.bytes);
@@ -69,7 +69,7 @@ namespace DanGian.Game
         private static Texture2D? Load(string key)
         {
             if (_atlas != null && _atlasKey == key) return _atlas;
-            var asset = Resources.Load<TextAsset>(Folder + key + ".jpg");
+            var asset = Resources.Load<TextAsset>(Folder + key);
             if (asset == null) return null;
 
             var jpg = NewTexture(2, 2, false);
@@ -94,7 +94,7 @@ namespace DanGian.Game
         private static Color32[]? Mask()
         {
             if (_mask != null) return _mask;
-            var asset = Resources.Load<TextAsset>(Folder + "mask.png");
+            var asset = Resources.Load<TextAsset>(Folder + "mask");
             if (asset == null) return null;
             var tex = NewTexture(2, 2, false);
             tex.LoadImage(asset.bytes);
