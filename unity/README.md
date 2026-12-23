@@ -84,7 +84,7 @@ Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi �
 - **Cờ tướng:**
   - Nút **Nền: sa bàn / bàn cờ skin**.
   - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.png.bytes` (7 x 2 ô 256 px), `board.jpg.bytes` (1000 x 1100), `thumb.png.bytes`.
-  - Hiện chỉ bộ Gỗ khắc có ảnh. Để nhập thêm một bộ, chạy:
+  - Hiện có ảnh: Gỗ khắc, La Mã. Để nhập thêm một bộ, chạy:
     `python3 -I tools/build_cotuong_skin.py <thư_mục_ảnh> <bộ>`
 - Hệ thống vàng (quảng cáo, nạp tiền) vẫn có trong lõi nhưng đang ẩn, vì chưa có gì để bán.
 - Xoá dữ liệu thử: menu Edit > Clear All PlayerPrefs.

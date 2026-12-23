@@ -12,7 +12,7 @@ Thư mục ảnh cần 14 file quân + 1 file bàn (png, webp, jpg hoặc svg):
   khi đó lấy phần vuông phía trên làm mặt quân. Mặt được cắt tròn, lưu vào tấm ghép 7 x 2 ô
   (hàng trên đỏ, hàng dưới đen; cột theo PieceType: Tướng, Sĩ, Tượng, Mã, Xe, Pháo, Tốt).
 - Bàn: khung 1000 x 1100 như trang thiết kế, giao điểm cột f hàng r ở (100 + 100f, 1000 - 100r).
-- SVG được vẽ ra PNG bằng Chromium (Playwright) có sẵn trong máy.
+- SVG được vẽ ra PNG bằng Chromium (Playwright cho Node, tools/render_svg.js), tắt script và mạng.
 
 Kết quả: <Resources>/DanGian/CoTuong/Skins/<key>/pieces.png.bytes, board.jpg.bytes, thumb.png.bytes
 """
@@ -38,21 +38,13 @@ def find(folder, name):
 
 
 def render_svg(path, size):
-    from playwright.sync_api import sync_playwright
+    """Vẽ SVG ra ảnh bằng Chromium qua Playwright cho Node (tools/render_svg.js), tắt script và mạng."""
+    import subprocess
     out = tempfile.mktemp(suffix=".png")
-    with open(path, encoding="utf-8") as f:
-        svg = f.read()
-    w, h = size
-    html = ("<html><body style='margin:0;background:transparent'>"
-            f"<div style='width:{w}px;height:{h}px'>{svg}</div>"
-            "<style>svg{width:100%;height:100%;display:block}</style></body></html>")
-    with sync_playwright() as pw:
-        b = pw.chromium.launch()
-        page = b.new_page(viewport={"width": w, "height": h})
-        page.set_content(html)
-        page.screenshot(path=out, omit_background=True)
-        b.close()
+    js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "render_svg.js")
+    subprocess.run(["node", js, out, str(size[0]), str(size[1]), path], check=True)
     im = Image.open(out).convert("RGBA")
+    im.load()
     os.remove(out)
     return im
 
