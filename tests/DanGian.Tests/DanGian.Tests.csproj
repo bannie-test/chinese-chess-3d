@@ -14,5 +14,6 @@
     <ProjectReference Include="../../src/DanGian.TamCuc/DanGian.TamCuc.csproj" />
     <ProjectReference Include="../../src/DanGian.CoTuong/DanGian.CoTuong.csproj" />
     <ProjectReference Include="../../src/DanGian.Cosmetics/DanGian.Cosmetics.csproj" />
+    <ProjectReference Include="../../src/DanGian.Presentation/DanGian.Presentation.csproj" />
   </ItemGroup>
 </Project>

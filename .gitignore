@@ -16,3 +16,4 @@ unity/[Bb]uilds/
 unity/[Uu]ser[Ss]ettings/
 unity/*.csproj
 unity/*.sln
+audio-preview/

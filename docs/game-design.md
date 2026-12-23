@@ -1,0 +1,165 @@
+# Tài liệu thiết kế game (GDD) — Dân Gian 3D
+
+Tài liệu sống: cập nhật sau mỗi bước. Mục "Nhật ký lỗi và bài học" ghi lại lỗi gặp phải và cách phát hiện sớm hơn lần sau.
+
+## 1. Tầm nhìn
+
+Game mobile 3D về trò chơi dân gian Việt Nam, gồm hai game trên một nền tảng chung:
+
+- **Tam cúc:** giữ nguyên nét vẽ phẳng truyền thống trên lá bài dọc dài. Lá nằm trên khay sơn mài, chiếu cói.
+  Chiều sâu đến từ chế độ **Hành trình**: bản đồ nhiều chặng, **lá bùa** đổi luật và **lệ làng**.
+- **Cờ tướng:** bàn cờ là một **sa bàn** có sông thật chảy giữa, đặt trên nhiều bản đồ khác nhau.
+  Khung cảnh chủ đạo là "hai vị tiên đấu trí": người chơi như vị tiên điều quân trên mô hình chiến trường,
+  còn quân lính trên sa bàn chiến đấu thật với hoạt ảnh và hiệu ứng.
+
+Nguyên tắc bất biến: **đồ trang trí không bao giờ ảnh hưởng tới kết quả** (xem `fairness.md`).
+Lá bùa và lệ làng chỉ có trong chế độ chơi đơn (Solo); luật chặn ở tầng engine, có test.
+
+## 2. Tam cúc
+
+### 2.1 Vấn đề
+Một ván Tam cúc chỉ 8 lá mỗi người, nhiều khi chỉ 4–6 lượt (dẫn đôi, bộ ba thì một lượt ăn nhiều lá),
+nên ván **quá nhanh và quá đơn giản** để giữ chân người chơi.
+
+### 2.2 Hành trình (roguelike)
+- **Bản đồ** 6 hàng, mỗi hàng 2–3 lựa chọn, chọn 1. Sinh từ seed: cùng seed là cùng bản đồ (chia sẻ thử thách được).
+- **Loại chặng:**
+
+  | Loại | Mô tả |
+  |---|---|
+  | Chiếu thường | Đạt mục tiêu điểm trong tối đa 3 ván |
+  | Chiếu lệ làng | Có luật lạ áp cho cả chiếu, mục tiêu +3, thưởng bùa hiếm |
+  | Quán nước | Không đánh: chọn bùa, hoặc hồi 1 mạng |
+  | Ải cuối (Phủ quan) | Bot mạnh nhất, mục tiêu +4, tối đa 4 ván |
+
+- **Mục tiêu** = 3 + 2 × hàng (lệ làng +3, ải cuối +4). Điểm chặng là điểm ván (zero-sum với 3 bot) cộng điểm từ bùa / lệ.
+- **Mạng:** 3. Trượt chặng mất 1 mạng; trượt ải cuối hoặc hết mạng là thua.
+- **Túi bùa:** tối đa 5 lá; đầy thì phải bỏ một lá để lấy lá mới.
+
+### 2.3 Lá bùa (12 lá)
+
+| Lá | Độ hiếm | Hiệu ứng |
+|---|---|---|
+| Nỏ Thần | Thường | Tốt lẻ của bạn ăn được Tướng lẻ |
+| Ngựa Ô | Thường | Mã lẻ ăn được Xe lẻ |
+| Tiền Lộc | Thường | +1 điểm mỗi lượt thắng |
+| Bùa Hộ Mệnh | Thường | Móm không bị phạt |
+| Gánh Hàng Rong | Thường | +3 mỗi lượt thắng bằng đôi Tốt, +8 bằng Tứ tử / Ngũ tử |
+| Trống Đồng | Thường | +3 mỗi lượt thắng bằng bộ ba |
+| Gậy Thánh Gióng | Hiếm | Đôi Tốt chặn được mọi đôi |
+| Gươm Hồ Gươm | Hiếm | Bằng sức vẫn chặn được |
+| Ấn Chưng | Hiếm | Chưng thành công thưởng gấp đôi |
+| Ông Địa | Hiếm | Thắng lượt chót +5 |
+| Sơn Tinh | Huyền thoại | Sĩ, Tượng lẻ ăn Tướng; Tượng ăn Sĩ |
+| Chử Đồng Tử | Huyền thoại | Thắng ≥ 4 lượt: điểm ván ×2 |
+
+**Lệ làng:** Chợ Phiên (cả chiếu: Tốt ăn Tướng), Hội Vật (+2 mỗi lượt, móm −6), Bến Đò (cả chiếu: bằng sức vẫn chặn), Đình Làng (thắng bằng bộ ba +5).
+
+Kiến trúc: mỗi lá bùa là một `RunEffect` (kế thừa `TamCucModifier`), tạo mới mỗi ván, đổi luật qua `Classify`/`Compare`
+và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng trong `BuaCatalog` và một test.
+
+### 2.4 Hình ảnh và âm thanh
+- **Lá bài:** dọc, tỉ lệ khoảng 1 : 4, ảnh mặt bài nằm ở `unity/Assets/DanGian/Resources/DanGian/TamCuc/Faces/` (14 file, cắt từ ảnh mẫu).
+  Thiếu ảnh thì game tự vẽ mặt tạm. Lưng bài: đỏ son, mắt cáo vàng (thay bằng `Resources/DanGian/TamCuc/back.png`).
+- **Khay sơn mài** cho từng người, **mâm** giữa chiếu, **khay bùa** riêng. Bài đã ăn chồng úp cạnh khay.
+- **Hoạt ảnh:** chia bài bay từ mâm, ra bài bay vòng cung, lá của nhà khác lật mặt khi bay; lượt xong giữ 1,1 giây rồi gom về người thắng. Lá bùa nháy khi kích hoạt.
+- **Địa danh** đổi khung cảnh theo chặng: Sân đình, Chợ phiên, Bến đò, Làng gốm, Phủ quan.
+- **Âm thanh:**
+
+  | Sự kiện | Tín hiệu |
+  |---|---|
+  | Chia bài | `CardDeal` |
+  | Chọn lá | `CardPick` |
+  | Dẫn bài | `CardPlace` |
+  | Chặn được | `CardSlam` |
+  | Úp bài | `CardFaceDown` |
+  | Ăn lượt / mất lượt | `TrickWon` / `TrickLost` |
+  | Gọi chưng | `ChungCall` |
+  | Chưng thành công ("ù") / thắng ván | `ChungSuccess` / `DealWin` |
+  | Bắt được chưng nhà khác | `ChungCaught` |
+  | Bị bắt chưng | `ChungBeaten` |
+  | Móm | `Mom` |
+  | Bùa kích hoạt | `BuaTrigger` |
+  | Qua chặng / trượt chặng | `StageClear` / `StageFail` |
+
+## 3. Cờ tướng
+
+### 3.1 Bản đồ (đã có bản dựng tạm)
+- Bàn cờ là sa bàn hai bờ đất; giữa hàng 4 và 5 là **dòng sông thật** (mặt nước dao động, bọt và lá trôi, bờ đá, lau sậy).
+  Khoảng cách hai hàng sát sông được nới thêm để sông đủ rộng (`BattleMaps.RiverGap`).
+- **Bàn cờ tiên:** đỉnh núi mây, hai vị tiên khổng lồ ngồi hai đầu sa bàn.
+- **Sông Bạch Đằng:** cửa sông, cọc gỗ giữa dòng, nước chảy xiết.
+- **Đồng lúa làng quê:** ruộng lúa, kênh nhỏ, luỹ tre.
+
+### 3.2 Quân cờ và chiến đấu (lộ trình)
+- Model 3D thật đặt ở `Resources/DanGian/CoTuong/Pieces/<loại>_<bên>` (ví dụ `chariot_red`); có thì dùng, không thì dùng quân tạm.
+- Đã có: quân nhảy vòng cung, qua sông bay cao hơn kèm nước bắn, quân bị ăn bị đánh văng ra và biến mất.
+- Sắp làm: hoạt ảnh đánh theo từng loại quân (Xe lao, Mã phi, Pháo bắn qua ngòi, Tốt đâm giáo), trúng đòn, ngã;
+  camera cận cảnh khi ăn quân lớn; hiệu ứng khói bụi, tia lửa, nước.
+
+### 3.3 Âm thanh
+
+| Sự kiện | Tín hiệu |
+|---|---|
+| Đi quân | `PieceMove` |
+| Ăn quân / bị ăn quân | `PieceCapture` / `PieceCaptured` |
+| Chiếu / bị chiếu | `CheckGiven` / `CheckReceived` |
+| Sang sông | `CrossRiver` |
+| Thắng / thua / hoà | `GameWin` / `GameLose` / `GameDraw` |
+| Nhạc nền | `CoTuongBattle` |
+
+## 4. Âm thanh: kiến trúc
+
+- `DanGian.Presentation` (thuần C#, có test) quyết định **phát gì**: `TamCucCueTracker`, `CoTuongCues`.
+  Chỉ đọc sự kiện đã che theo người xem, nên âm thanh không thể lộ bài.
+- `ProceduralAudio` sinh âm tạm theo chất liệu Việt: gõ gỗ, trống, chiêng, chuông ngũ cung, tiếng gảy kiểu đàn tranh, luyến kiểu đàn bầu.
+  Nhạc nền theo thang ngũ cung, lặp liền mạch.
+- **Thay bằng file thật:** đặt AudioClip tên trùng tín hiệu vào `Resources/DanGian/Audio/` (ví dụ `CardSlam.wav`)
+  và nhạc vào `Resources/DanGian/Music/` (ví dụ `CoTuongBattle.ogg`). Không cần sửa code.
+
+## 5. Lộ trình các bước
+
+| Bước | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Âm thanh hai game, lá bài dọc trên khay, Hành trình Tam cúc (bản đồ, bùa, lệ làng) | Xong (chưa thử trong Editor) |
+| 2 | Cờ tướng: bản đồ, sông thật, nước bắn, quân bị đánh văng | Bản đầu xong |
+| 3 | Cờ tướng: hoạt ảnh chiến đấu theo loại quân, camera cận cảnh, VFX | Chưa làm |
+| 4 | Bản đồ "tiên đấu cờ" hoàn chỉnh: nhân vật tiên có hoạt ảnh tay điều quân | Chưa làm |
+| 5 | Thay đồ hoạ thật khi chốt concept: model quân, môi trường, UI | Chờ concept |
+| 6 | Bot biết tận dụng lá bùa; thêm bùa, lệ làng, sự kiện ngẫu nhiên trên bản đồ | Chưa làm |
+
+## 6. Nhật ký cân bằng
+
+Mô phỏng 200 hành trình, người chơi là bot (chọn đường và bùa máy móc; người thật sẽ tốt hơn):
+
+| Lần | Thay đổi | Bot Vừa thắng | Bot Dễ thắng | Ván / hành trình |
+|---|---|---|---|---|
+| 1 | Mục tiêu 4 + 3 × hàng, ải cuối +8 / 3 ván | 19/200 (10%) | — | 11,7 |
+| 2 | Mục tiêu 3 + 2 × hàng, ải cuối +4 / 4 ván; buff Gánh Hàng Rong | 57/200 (28%) | 40/200 (20%) | 11,8 |
+
+Quan sát: Tiền Lộc và Ông Địa mạnh nhất; Chử Đồng Tử gần như không kích hoạt (cần ≥ 4 lượt), nên xem xét hạ ngưỡng.
+Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
+
+## 7. Nhật ký lỗi và bài học (shift-left)
+
+| # | Lỗi | Phát hiện ở đâu | Bài học, áp dụng từ giờ |
+|---|---|---|---|
+| 1 | Test giả định ván Tam cúc luôn có 8 lượt; thực tế ít hơn khi dẫn đôi / bộ ba | Test | Không giả định số lượt; đếm từ sự kiện `TrickWonEvent` |
+| 2 | Test bùa ra bài sai thứ tự ghế (sau ghế 1 là ghế 2, không phải ghế 0) | Test | Dựng tình huống bằng cách cho ghế ngay trước người kiểm tra dẫn bài |
+| 3 | Đếm lá bùa kích hoạt trong `Compare` sẽ đếm sai, vì `Compare` bị gọi rất nhiều lần khi liệt kê nước | Review trước khi chạy | Hook "có hiệu lực" chỉ đếm ở `OnTrickWon` / cuối ván |
+| 4 | `UnityEngine.Mathf` không chạy được ngoài Unity, nên không kiểm thử được bộ tổng hợp âm | Chạy thử ngoài Unity | Logic không cần engine phải đặt ở thư viện thuần C# để `dotnet test` được; Unity chỉ bọc mỏng |
+| 5 | Mục tiêu điểm Hành trình quá cao (bot thắng 10%) | Mô phỏng | Mọi con số cân bằng phải qua mô phỏng và ghi vào Nhật ký cân bằng |
+| 6 | Nút Gợi ý cờ tướng chạy luồng nền đọc ván trong khi người chơi vẫn đi quân được | Review | Khi có tác vụ nền đọc trạng thái, khoá mọi thao tác ghi trạng thái |
+| 7 | Gọi `Piece.Kind` thay vì `Piece.Type`; thay chữ tự động tạo `Object.Visuals.FindAny` | Biên dịch kiểm tra | Luôn biên dịch kiểm tra script Unity sau mỗi đợt sửa; tránh thay chữ hàng loạt không có neo |
+| 8 | Nhạc lặp bị "bụp" ở điểm nối (đuôi nốt bị cắt, hoạ âm không tròn chu kỳ) | Kiểm tra tín hiệu | Cộng vòng phần tràn về đầu; tần số giữ âm làm tròn theo chu kỳ vòng lặp; có test |
+
+**Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → biên dịch kiểm tra script Unity
+→ cập nhật tài liệu này → commit. Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại) luôn ghi rõ.
+
+## 8. Tài sản và bản quyền
+
+| Tài sản | Nguồn | Trạng thái |
+|---|---|---|
+| Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
+| Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |
+| Hình khối, bản đồ | Dựng bằng khối cơ bản | Tự tạo, dùng tự do |

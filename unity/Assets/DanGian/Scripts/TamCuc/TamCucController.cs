@@ -3,74 +3,103 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DanGian.Core;
+using DanGian.Presentation;
 using DanGian.TamCuc;
 using DanGian.TamCuc.Bots;
+using DanGian.TamCuc.Run;
 using DanGian.TamCuc.Scoring;
 using UnityEngine;
 
 namespace DanGian.Game
 {
     /// <summary>
-    /// Chiếu Tam cúc chơi thử: bạn ngồi ghế 0 (phía dưới), 3 bot ngồi phải / trên / trái.
-    /// Chạm lá để chọn, rồi bấm Đánh / Úp / Chưng. Cuối ván hiện sổ điểm "ai trả ai".
+    /// Chiếu Tam cúc: bạn ngồi ghế 0 (phía dưới), 3 bot ở phải / trên / trái.
+    /// Hai chế độ: ván lẻ, và Hành trình (bản đồ nhiều chặng, lá bùa, lệ làng).
+    /// Lá bài dọc dài nằm trên khay sơn mài; mọi chuyển động là hoạt ảnh trượt tới vị trí đích.
+    /// Hình chỉ dựng từ sự kiện đã che theo ghế 0, nên không lộ bài nhà khác.
     /// </summary>
     public sealed class TamCucController : MonoBehaviour
     {
+        private enum Screen { Table, Map, DealReport, Reward, RunEnd }
+
         private const int Me = 0;
-        private const float TrickPause = 1.3f;
-        private const float BotDelay = 0.55f;
-        private static readonly Rect PanelRect = new Rect(10, 10, 300, 360);
+        private const float CardGap = 0.56f;
+        private const float BotDelay = 0.5f;
+        private static readonly Rect PanelRect = new Rect(10, 10, 320, 420);
         private static readonly Vector3[] SeatDir = { new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0) };
+        private static readonly float[] TrayDist = { 3.75f, 4.4f, 4.4f, 4.4f };
         private static readonly string[] SeatName = { "Bạn", "Bot phải", "Bot trên", "Bot trái" };
 
+        /// <summary>Đặt trước khi Start: true = chế độ Hành trình.</summary>
+        public bool RunMode { get; set; }
 
-        private sealed class TablePlay
-        {
-            public int Seat;
-            public bool FaceDown;
-            public int Count;
-            public IReadOnlyList<Card>? Cards;
-            public bool Chung;
-        }
-
+        private Screen _screen = Screen.Table;
+        private TamCucRun? _run;
+        private readonly List<int> _path = new List<int>();
+        private DealReport? _report;
+        private int _replaceSlot = -1;
 
         private TamCucGame _game = null!;
         private readonly ITamCucBot[] _bots = new ITamCucBot[4];
         private BotLevel _level;
         private Camera _cam = null!;
-        private Transform _handRoot = null!, _tableRoot = null!, _seatRoot = null!;
-        private readonly Dictionary<GameObject, int> _cardByObject = new Dictionary<GameObject, int>();
-        private readonly HashSet<int> _selected = new HashSet<int>();
-        private readonly List<TablePlay> _table = new List<TablePlay>();
+        private Transform _envRoot = null!, _cardsRoot = null!;
+        private Venue? _builtVenue;
+        private Venues.Theme _theme = null!;
+
+        // Hình lá bài theo vị trí
+        private readonly List<CardView>[] _hand = { new List<CardView>(), new List<CardView>(), new List<CardView>(), new List<CardView>() };
+        private readonly List<CardView>[] _pile = { new List<CardView>(), new List<CardView>(), new List<CardView>(), new List<CardView>() };
+        private readonly List<(CardView view, int seat, int play, int index, bool faceUp)> _table = new List<(CardView, int, int, int, bool)>();
+        private readonly List<CardView> _buaViews = new List<CardView>();
+        private readonly Dictionary<string, int> _buaTriggerSeen = new Dictionary<string, int>();
+        private int _playsThisTrick;
+
+        // Hàng đợi sự kiện: xử lý lần lượt cho hoạt ảnh và âm thanh không chồng nhau.
+        private readonly Queue<TamCucEvent> _queue = new Queue<TamCucEvent>();
         private int _nextEvent;
-        private float _clearAt = -1f;
-        private float _lastActionAt;
-        private int _trickWinner = -1;
+        private float _busyUntil;
+        private float _gatherAt = -1f;
+        private int _gatherTo = -1;
+        private TamCucCueTracker _cues = new TamCucCueTracker(Me);
+        private bool _dealFinished;
+
+        private readonly HashSet<int> _selected = new HashSet<int>();
+        private IReadOnlyList<PlayOption>? _legal;
         private Task<PlayOption>? _botTask;
         private int _botSeat;
+        private Task<PlayOption>? _hintTask;
         private TamCucScoreSheet? _sheet;
         private readonly int[] _session = new int[4];
         private int _gamesPlayed;
         private string _message = "";
-        private IReadOnlyList<PlayOption>? _legal;
-        private IReadOnlyList<PlayOption> Legal => _legal ??= _game.GetLegalPlays(Me);
         private ulong _seed = (ulong)System.DateTime.Now.Ticks;
+
+        private static AudioDirector Audio => AudioDirector.Instance;
 
         private void Start()
         {
             _cam = Visuals.EnsureCameraAndLight();
-            _cam.transform.position = new Vector3(0, 9.5f, -8.8f);
-            _cam.transform.rotation = Quaternion.Euler(54f, 0, 0);
+            _cam.transform.position = new Vector3(0, 10.2f, -9.6f);
+            _cam.transform.LookAt(new Vector3(0, 0, -0.9f));
             _cam.fieldOfView = 50f;
             var app = Visuals.FindAny<AppController>();
             _level = app != null ? app.Level : BotLevel.Medium;
+            _envRoot = Child("Khung cảnh");
+            _cardsRoot = Child("Bài");
 
-            Visuals.Prim(PrimitiveType.Cube, "Chiếu", transform, new Vector3(0, -0.05f, 0), new Vector3(9.5f, 0.1f, 9.5f), Visuals.Mat);
-            Visuals.Prim(PrimitiveType.Cube, "Sàn", transform, new Vector3(0, -0.15f, 0), new Vector3(14f, 0.1f, 14f), Visuals.DarkWood);
-            _handRoot = Child("Bài trên tay");
-            _tableRoot = Child("Bài trên chiếu");
-            _seatRoot = Child("Các ghế");
-            NewGame();
+            if (RunMode)
+            {
+                _run = new TamCucRun(_seed);
+                _screen = Screen.Map;
+                BuildVenue(Venue.SanDinh);
+                Audio.PlayMusic(MusicTrack.Menu);
+            }
+            else
+            {
+                BuildVenue(Venue.SanDinh);
+                NewDeal();
+            }
         }
 
         private Transform Child(string name)
@@ -80,44 +109,200 @@ namespace DanGian.Game
             return t;
         }
 
-        private void NewGame()
+        private void OnDestroy()
         {
-            _seed = _seed * 6364136223846793005UL + 1442695040888963407UL;
-            int leader = _gamesPlayed % 4;
-            _game = TamCucGame.Deal(RuleSet.Standard, _seed, leader, MatchMode.Solo);
-            for (int s = 1; s < 4; s++) _bots[s] = TamCucBots.Create(_level, _seed + (ulong)s);
-            _nextEvent = 0;
-            _table.Clear();
-            _selected.Clear();
-            _clearAt = -1f;
-            _botTask = null;
-            _sheet = null;
-            _legal = null;
-            _message = "";
-            _lastActionAt = Time.time;
-            ConsumeEvents();
-            RebuildAll();
+            if (AudioDirector.Instance != null) Audio.PlayMusic(MusicTrack.Menu);
         }
 
-        // ---------------- Vòng lặp ----------------
+        // =====================================================================
+        // Khung cảnh
+        // =====================================================================
+
+        private void BuildVenue(Venue venue)
+        {
+            if (_builtVenue == venue) return;
+            _builtVenue = venue;
+            foreach (Transform c in _envRoot) Destroy(c.gameObject);
+            _theme = Venues.Build(_envRoot, venue, _cam);
+            Visuals.Prim(PrimitiveType.Cylinder, "Mâm", _envRoot, new Vector3(0, -0.07f, 0.1f), new Vector3(4.6f, 0.03f, 4.6f), _theme.Tray);
+            Visuals.Prim(PrimitiveType.Cylinder, "Viền mâm", _envRoot, new Vector3(0, -0.08f, 0.1f), new Vector3(4.8f, 0.03f, 4.8f), _theme.TrayRim);
+            for (int s = 0; s < 4; s++)
+            {
+                var (center, side, yaw) = SeatFrame(s);
+                float w = (s == Me ? CardGap * 8 : 0.5f * 8) + 0.4f;
+                Venues.Tray(_envRoot, "Khay " + SeatName[s], center, new Vector2(w, CardArt.Length + 0.35f), yaw, _theme);
+            }
+            if (RunMode)
+                Venues.Tray(_envRoot, "Khay bùa", BuaSlot(2) + new Vector3(0, -0.02f, 0), new Vector2(CardGap * TamCucRun.MaxBua + 0.3f, CardArt.Length + 0.3f), 0, _theme);
+        }
+
+        private static (Vector3 center, Vector3 side, float yaw) SeatFrame(int seat)
+        {
+            var dir = SeatDir[seat];
+            var side = new Vector3(-dir.z, 0, dir.x);
+            float yaw = Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg;
+            return (dir * TrayDist[seat], side, yaw);
+        }
+
+        private static Vector3 BuaSlot(int i) => new Vector3(-6.9f + i * CardGap, 0.03f, -3.75f);
+
+        // =====================================================================
+        // Ván bài
+        // =====================================================================
+
+        private void NewDeal()
+        {
+            _cues = new TamCucCueTracker(Me);
+            if (_run != null)
+            {
+                _game = _run.StartDeal();
+                var node = _run.Current!;
+                BuildVenue(node.Venue);
+                for (int s = 1; s < 4; s++) _bots[s] = TamCucBots.Create(node.BotLevel, _seed + (ulong)(_run.DealsPlayed * 4 + s));
+                _buaTriggerSeen.Clear();
+                Audio.PlayMusic(node.Kind == NodeKind.Boss ? MusicTrack.TamCucBoss : MusicTrack.TamCucTable);
+                _message = node.LawId != null ? BuaCatalog.GetLaw(node.LawId).Description : "";
+            }
+            else
+            {
+                _seed = _seed * 6364136223846793005UL + 1442695040888963407UL;
+                _game = TamCucGame.Deal(RuleSet.Standard, _seed, _gamesPlayed % 4, MatchMode.Solo);
+                for (int s = 1; s < 4; s++) _bots[s] = TamCucBots.Create(_level, _seed + (ulong)s);
+                Audio.PlayMusic(MusicTrack.TamCucTable);
+                _message = "";
+            }
+            _nextEvent = 0;
+            _queue.Clear();
+            _selected.Clear();
+            _legal = null;
+            _botTask = null;
+            _hintTask = null;
+            _sheet = null;
+            _dealFinished = false;
+            _gatherAt = -1f;
+            _playsThisTrick = 0;
+            _screen = Screen.Table;
+            DealCards();
+            RebuildBua();
+            _busyUntil = Time.time + 1.4f; // chờ hoạt ảnh chia bài
+        }
+
+        /// <summary>Tạo 32 lá ở giữa mâm rồi chia lần lượt về các khay.</summary>
+        private void DealCards()
+        {
+            foreach (Transform c in _cardsRoot) Destroy(c.gameObject);
+            for (int s = 0; s < 4; s++)
+            {
+                _hand[s].Clear();
+                _pile[s].Clear();
+            }
+            _table.Clear();
+            var myHand = _game.GetView(Me).Hand;
+            int counter = 0;
+            for (int round = 0; round < 8; round++)
+                for (int s = 0; s < 4; s++)
+                {
+                    var v = CardView.Create(_cardsRoot, new Vector3(0, 0.02f + counter * 0.004f, 0.1f));
+                    v.transform.localRotation = Quaternion.Euler(0, 0, 180f);
+                    if (s == Me) v.SetCard(myHand[round]);
+                    _hand[s].Add(v);
+                    counter++;
+                }
+            Layout(dealing: true);
+        }
+
+        /// <summary>Đặt đích cho mọi lá theo trạng thái hiện tại.</summary>
+        private void Layout(bool dealing = false)
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                var (center, side, yaw) = SeatFrame(s);
+                var list = _hand[s];
+                if (s == Me)
+                {
+                    // Giữ thứ tự theo tay bài đã sắp của luật.
+                    var order = _game.GetView(Me).Hand.Select(c => (int)c.Id).ToList();
+                    list.Sort((a, b) => order.IndexOf(a.Card!.Value.Id).CompareTo(order.IndexOf(b.Card!.Value.Id)));
+                }
+                float gap = s == Me ? CardGap : 0.5f;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var v = list[i];
+                    bool sel = s == Me && v.Card.HasValue && _selected.Contains(v.Card.Value.Id);
+                    var pos = center + side * ((i - (list.Count - 1) / 2f) * gap) + Vector3.up * 0.03f;
+                    if (sel) pos += -SeatDir[s] * 0.5f + Vector3.up * 0.12f;
+                    int dealIndex = i * 4 + s;
+                    v.MoveTo(pos, yaw, s == Me, dealing ? 0.1f + dealIndex * 0.035f : 0f, dealing ? 0.6f : 0f);
+                }
+
+                // Bài đã ăn: chồng úp cạnh khay.
+                var pileBase = center + side * ((s == Me ? CardGap * 4 : 2f) + 1.3f);
+                for (int i = 0; i < _pile[s].Count; i++)
+                    _pile[s][i].MoveTo(pileBase + Vector3.up * (0.02f + i * 0.013f), yaw + 90f, false, 0f, 0.8f);
+            }
+
+            foreach (var t in _table)
+            {
+                var (_, side, yaw) = SeatFrame(t.seat);
+                int count = _table.Count(x => x.play == t.play);
+                var pos = SeatDir[t.seat] * 1.25f + side * ((t.index - (count - 1) / 2f) * 0.52f) + Vector3.up * (0.03f + t.play * 0.02f);
+                t.view.MoveTo(pos, yaw, t.faceUp, 0f, 0.5f);
+            }
+
+            for (int i = 0; i < _buaViews.Count; i++) _buaViews[i].MoveTo(BuaSlot(i), 0f, true);
+        }
+
+        private void RebuildBua()
+        {
+            foreach (var v in _buaViews) Destroy(v.gameObject);
+            _buaViews.Clear();
+            if (_run == null) return;
+            for (int i = 0; i < _run.Bua.Count; i++)
+            {
+                var v = CardView.Create(_cardsRoot, BuaSlot(i) + Vector3.up * 2f);
+                v.SetBua(BuaCatalog.Get(_run.Bua[i]));
+                _buaViews.Add(v);
+            }
+            Layout();
+        }
+
+        // =====================================================================
+        // Vòng lặp
+        // =====================================================================
 
         private void Update()
         {
-            ConsumeEvents();
+            if (_screen != Screen.Table || _game == null) return;
 
-            if (_clearAt > 0 && Time.time >= _clearAt)
+            foreach (var e in _game.GetEventsFor(Me, _nextEvent).ToList())
             {
-                _clearAt = -1f;
-                _table.Clear();
-                _trickWinner = -1;
-                RebuildAll();
+                _nextEvent = e.Sequence + 1;
+                _queue.Enqueue(e);
             }
-            if (_clearAt > 0 || _game.Phase != GamePhase.Playing) return;
+
+            if (_gatherAt > 0f && Time.time >= _gatherAt) Gather();
+
+            while (_queue.Count > 0 && Time.time >= _busyUntil && _gatherAt < 0f) Process(_queue.Dequeue());
+
+            if (_hintTask != null && _hintTask.IsCompleted)
+            {
+                if (_hintTask.Status == TaskStatus.RanToCompletion && _game.ToAct == Me)
+                {
+                    _selected.Clear();
+                    foreach (var c in _hintTask.Result.Cards) _selected.Add(c.Id);
+                    _message = "Gợi ý: " + _hintTask.Result;
+                    Layout();
+                }
+                _hintTask = null;
+            }
+
+            bool idle = _queue.Count == 0 && Time.time >= _busyUntil && _gatherAt < 0f;
+            if (!idle || _game.Phase != GamePhase.Playing) return;
 
             int toAct = _game.ToAct;
             if (toAct != Me)
             {
-                if (_botTask == null && Time.time - _lastActionAt >= BotDelay)
+                if (_botTask == null && Time.time - _busyUntil >= BotDelay)
                 {
                     var input = TamCucBotInput.From(_game, toAct); // bot chỉ nhận thông tin của ghế mình
                     var bot = _bots[toAct];
@@ -129,155 +314,135 @@ namespace DanGian.Game
                     var task = _botTask;
                     _botTask = null;
                     if (task.Status == TaskStatus.RanToCompletion && _game.ToAct == _botSeat)
-                        Play(_botSeat, task.Result);
+                        _game.Play(_botSeat, task.Result.Cards, task.Result.FaceDown, task.Result.CallChung);
                     else if (task.Exception != null) Debug.LogException(task.Exception);
                 }
                 return;
             }
 
-            if (Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition))
+            if (_hintTask == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition))
             {
                 var ray = _cam.ScreenPointToRay(Input.mousePosition);
-                if (Physics.Raycast(ray, out var hit) && _cardByObject.TryGetValue(hit.collider.gameObject, out int id))
+                if (Physics.Raycast(ray, out var hit))
                 {
-                    if (!_selected.Remove(id)) _selected.Add(id);
-                    RebuildHand();
+                    var view = hit.collider.GetComponentInParent<CardView>();
+                    if (view != null && view.Card.HasValue && _hand[Me].Contains(view))
+                    {
+                        int id = view.Card.Value.Id;
+                        if (!_selected.Remove(id)) _selected.Add(id);
+                        Audio.Play(SoundCue.CardPick);
+                        Layout();
+                    }
                 }
             }
         }
 
-        private void Play(int seat, PlayOption option)
+        private void Process(TamCucEvent e)
         {
-            _game.Play(seat, option.Cards, option.FaceDown, option.CallChung);
-            _lastActionAt = Time.time;
-            if (seat == Me) _selected.Clear();
-            ConsumeEvents();
-        }
-
-        /// <summary>Đọc sự kiện mới (đã che theo góc nhìn ghế 0) để cập nhật hình.</summary>
-        private void ConsumeEvents()
-        {
-            bool changed = false;
-            foreach (var e in _game.GetEventsFor(Me, _nextEvent).ToList())
+            Audio.Play(_cues.For(e));
+            switch (e)
             {
-                _nextEvent = e.Sequence + 1;
-                changed = true;
-                switch (e)
-                {
-                    case CardsPlayedEvent p:
-                        _table.Add(new TablePlay { Seat = p.Seat, FaceDown = p.FaceDown, Count = p.CardCount, Cards = p.Cards, Chung = p.CalledChung });
-                        if (p.CalledChung) _message = SeatName[p.Seat] + " gọi CHƯNG " + p.Combo!.DisplayName + "!";
-                        break;
-                    case TrickWonEvent w:
-                        _trickWinner = w.WinnerSeat;
-                        _clearAt = Time.time + TrickPause;
-                        if (!w.IsLastTrick) _message = SeatName[w.WinnerSeat] + " ăn lượt " + (w.TrickIndex + 1) + " (" + w.WinningCombo.DisplayName + ")";
-                        break;
-                    case GameEndedEvent end:
+                case CardsPlayedEvent p:
+                    MoveToTable(p);
+                    if (p.CalledChung) _message = SeatName[p.Seat] + " gọi CHƯNG " + p.Combo!.DisplayName + "!";
+                    _legal = null;
+                    _busyUntil = Time.time + 0.35f;
+                    break;
+                case TrickWonEvent w:
+                    if (!w.IsLastTrick) _message = SeatName[w.WinnerSeat] + " ăn lượt " + (w.TrickIndex + 1) + " (" + w.WinningCombo.DisplayName + ")";
+                    _gatherAt = Time.time + 1.1f;
+                    _gatherTo = w.WinnerSeat;
+                    CheckBuaTriggers();
+                    break;
+                case GameEndedEvent end:
+                    _dealFinished = true;
+                    _busyUntil = Time.time + 1.2f;
+                    if (_run != null)
+                    {
+                        int hearts = _run.Hearts;
+                        _report = _run.FinishDeal();
+                        CheckBuaTriggers();
+                        if (_run.Phase == RunPhase.ChoosingReward || _run.Phase == RunPhase.Won) Audio.Play(SoundCue.StageClear, 1.2f);
+                        else if (_run.Hearts < hearts || _run.Phase == RunPhase.Lost) Audio.Play(SoundCue.StageFail, 1.2f);
+                        Invoke(nameof(ShowReport), 1.6f);
+                    }
+                    else
+                    {
                         _sheet = TamCucScoring.Score(end.Result, _game.Rules);
                         for (int s = 0; s < 4; s++) _session[s] += _sheet.Totals[s];
                         _gamesPlayed++;
-                        break;
-                }
-            }
-            if (changed)
-            {
-                _legal = null;
-                RebuildAll();
+                    }
+                    break;
             }
         }
 
-        // ---------------- Dựng hình ----------------
+        private void ShowReport() => _screen = Screen.DealReport;
 
-        private void RebuildAll()
+        private void MoveToTable(CardsPlayedEvent p)
         {
-            RebuildHand();
-            RebuildTable();
-            RebuildSeats();
-        }
-
-        private static void Clear(Transform root)
-        {
-            foreach (Transform c in root) Destroy(c.gameObject);
-        }
-
-        private GameObject MakeCard(Transform parent, Card? card, Vector3 position, float yaw, bool clickable = false)
-        {
-            bool faceUp = card.HasValue;
-            var go = Visuals.Prim(PrimitiveType.Cube, faceUp ? card!.Value.DisplayName : "Lá úp", parent, position,
-                new Vector3(0.7f, 0.04f, 1.0f), faceUp ? Visuals.Paper : new Color(0.2f, 0.35f, 0.25f), keepCollider: clickable);
-            go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            if (faceUp)
-            {
-                var c = card!.Value;
-                var color = c.Color == CardColor.Red ? Visuals.Cinnabar : Visuals.Ink;
-                var label = Visuals.Label(go.transform, Card.RankName(c.Rank), new Vector3(0, 0.6f, 0.12f), 0.05f, color);
-                label.transform.localScale = new Vector3(1f / 0.7f, 1f, 1f); // bù tỉ lệ ngang của lá bài
-                Visuals.Prim(PrimitiveType.Cube, "Viền màu", go.transform, new Vector3(0, 0.55f, -0.33f), new Vector3(0.8f, 0.2f, 0.12f), color);
-            }
-            return go;
-        }
-
-        private void RebuildHand()
-        {
-            Clear(_handRoot);
-            _cardByObject.Clear();
-            var hand = _game.GetView(Me).Hand;
-            for (int i = 0; i < hand.Count; i++)
-            {
-                var c = hand[i];
-                float x = (i - (hand.Count - 1) / 2f) * 0.85f;
-                bool sel = _selected.Contains(c.Id);
-                var go = MakeCard(_handRoot, c, new Vector3(x, sel ? 0.25f : 0.05f, sel ? -3.9f : -4.3f), 0f, clickable: true);
-                _cardByObject[go] = c.Id;
-            }
-        }
-
-        private void RebuildTable()
-        {
-            Clear(_tableRoot);
-            foreach (var p in _table)
-            {
-                var dir = SeatDir[p.Seat];
-                var side = new Vector3(dir.z, 0, -dir.x);
-                float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-                for (int i = 0; i < p.Count; i++)
+            var hand = _hand[p.Seat];
+            var views = new List<CardView>();
+            if (p.Seat == Me && p.Cards != null)
+                foreach (var c in p.Cards)
                 {
-                    var pos = dir * 1.5f + side * ((i - (p.Count - 1) / 2f) * 0.8f) + Vector3.up * 0.03f;
-                    Card? card = !p.FaceDown && p.Cards != null ? p.Cards[i] : (Card?)null;
-                    var go = MakeCard(_tableRoot, card, pos, yaw + 180f);
-                    if (p.Seat == _trickWinner && !p.FaceDown)
-                        Visuals.Prim(PrimitiveType.Cube, "Thắng lượt", go.transform, new Vector3(0, -0.6f, 0), new Vector3(1.12f, 0.5f, 1.08f), new Color(1f, 0.8f, 0.2f));
+                    var v = hand.First(x => x.Card.HasValue && x.Card.Value.Id == c.Id);
+                    hand.Remove(v);
+                    views.Add(v);
                 }
-            }
+            else
+                for (int i = 0; i < p.CardCount; i++)
+                {
+                    var v = hand[hand.Count - 1];
+                    hand.RemoveAt(hand.Count - 1);
+                    if (p.Cards != null && !p.FaceDown) v.SetCard(p.Cards[i]);
+                    views.Add(v);
+                }
+            for (int i = 0; i < views.Count; i++) _table.Add((views[i], p.Seat, _playsThisTrick, i, !p.FaceDown));
+            _playsThisTrick++;
+            if (p.Seat == Me) _selected.Clear();
+            Layout();
         }
 
-        private void RebuildSeats()
+        private void Gather()
         {
-            Clear(_seatRoot);
-            var view = _game.GetView(Me);
-            for (int s = 1; s < 4; s++)
+            _gatherAt = -1f;
+            foreach (var t in _table) _pile[_gatherTo].Add(t.view);
+            _table.Clear();
+            _playsThisTrick = 0;
+            _busyUntil = Time.time + 0.45f;
+            Layout();
+        }
+
+        private void CheckBuaTriggers()
+        {
+            if (_run == null) return;
+            foreach (var effect in _run.ActiveEffects)
             {
-                var dir = SeatDir[s];
-                float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-                for (int i = 0; i < view.HandCounts[s]; i++)
-                    MakeCard(_seatRoot, null, dir * 3.6f + Vector3.up * (0.05f * i), yaw);
-                string text = SeatName[s] + (view.ToAct == s && view.Phase == GamePhase.Playing ? "  ◀" : "") +
-                              "\n" + view.HandCounts[s] + " lá · " + view.TricksWon[s] + " lượt";
-                Visuals.Label(_seatRoot, text, dir * 3.6f + new Vector3(0, 0.4f, -0.9f), 0.04f, Color.white);
+                _buaTriggerSeen.TryGetValue(effect.SourceId, out int seen);
+                if (effect.Triggers <= seen) continue;
+                _buaTriggerSeen[effect.SourceId] = effect.Triggers;
+                int slot = _run.Bua.ToList().IndexOf(effect.SourceId);
+                if (slot >= 0 && slot < _buaViews.Count) _buaViews[slot].Pulse();
+                Audio.Play(SoundCue.BuaTrigger, 0.3f);
             }
         }
 
-        // ---------------- Giao diện ----------------
+        // =====================================================================
+        // Người chơi ra bài
+        // =====================================================================
+
+        private IReadOnlyList<PlayOption> Legal => _legal ??= _game.GetLegalPlays(Me);
 
         private List<Card> SelectedCards() => _game.GetHand(Me).Where(c => _selected.Contains(c.Id)).ToList();
 
+        private bool CanAct => _screen == Screen.Table && _game.Phase == GamePhase.Playing && _game.ToAct == Me &&
+                               _queue.Count == 0 && _gatherAt < 0f && Time.time >= _busyUntil && _hintTask == null;
+
         private PlayOption? FindOption(bool faceDown, bool chung)
         {
-            if (_game.Phase != GamePhase.Playing || _game.ToAct != Me || _selected.Count == 0) return null;
+            if (!CanAct || _selected.Count == 0) return null;
             string sig = TamCucHeuristics.Signature(SelectedCards());
-            return Legal.FirstOrDefault(o =>
-                o.FaceDown == faceDown && o.CallChung == chung && TamCucHeuristics.Signature(o.Cards) == sig);
+            return Legal.FirstOrDefault(o => o.FaceDown == faceDown && o.CallChung == chung && TamCucHeuristics.Signature(o.Cards) == sig);
         }
 
         private void PlaySelected(bool faceDown, bool chung)
@@ -285,24 +450,50 @@ namespace DanGian.Game
             var option = FindOption(faceDown, chung);
             if (option == null) return;
             // Lựa chọn hợp lệ đã gộp theo mặt bài: ra đúng những lá người chơi đã chọn.
-            var exact = new PlayOption(SelectedCards(), option.FaceDown, option.Combo, option.CallChung);
-            Play(Me, exact);
+            _game.Play(Me, SelectedCards(), option.FaceDown, option.CallChung);
         }
+
+        // =====================================================================
+        // Giao diện
+        // =====================================================================
 
         private void OnGUI()
         {
             Gui.Begin();
+            switch (_screen)
+            {
+                case Screen.Map: DrawMap(); break;
+                case Screen.DealReport: DrawDealReport(); break;
+                case Screen.Reward: DrawReward(); break;
+                case Screen.RunEnd: DrawRunEnd(); break;
+                default:
+                    DrawTablePanel();
+                    if (_sheet != null && _dealFinished && Time.time >= _busyUntil) DrawScoreSheet(_sheet);
+                    break;
+            }
+        }
+
+        private void DrawTablePanel()
+        {
             GUILayout.BeginArea(PanelRect, GUI.skin.box);
-            GUILayout.Label("TAM CÚC · bot " + _level);
+            if (_run != null && _run.Current != null)
+            {
+                var node = _run.Current;
+                GUILayout.Label(node.Title);
+                GUILayout.Label("Điểm chặng: " + _run.StageScore + " / " + node.Target + "   ·   Ván " + (_run.DealsPlayed + 1) + "/" + node.MaxDeals);
+                GUILayout.Label("Mạng: " + _run.Hearts + "/" + TamCucRun.StartingHearts + "   ·   Tổng: " + _run.TotalScore);
+            }
+            else GUILayout.Label("TAM CÚC · bot " + _level);
+
             var view = _game.GetView(Me);
             if (_game.Phase == GamePhase.Playing)
             {
-                if (_clearAt > 0) GUILayout.Label("...");
+                if (!CanAct && view.ToAct == Me) GUILayout.Label("...");
                 else if (view.ToAct == Me)
                     GUILayout.Label(view.CurrentTrick.Count == 0 ? "Lượt bạn DẪN: chọn một bộ" : "Lượt bạn: ra " + _game.RequiredCount + " lá (chặn hoặc úp)");
                 else GUILayout.Label(SeatName[view.ToAct] + " đang nghĩ...");
             }
-            GUILayout.Label("Bạn: " + view.TricksWon[Me] + " lượt");
+            GUILayout.Label("Lượt đã ăn: " + string.Join(" · ", Enumerable.Range(0, 4).Select(s => SeatName[s] + " " + view.TricksWon[s])));
             GUILayout.Label(_message);
 
             var play = FindOption(false, false);
@@ -310,43 +501,193 @@ namespace DanGian.Game
             var chung = FindOption(false, true);
             GUILayout.BeginHorizontal();
             GUI.enabled = play != null;
-            if (GUILayout.Button("Đánh", GUILayout.Height(44))) PlaySelected(false, false);
+            if (GUILayout.Button("Đánh", GUILayout.Height(46))) PlaySelected(false, false);
             GUI.enabled = hide != null;
-            if (GUILayout.Button("Úp", GUILayout.Height(44))) PlaySelected(true, false);
+            if (GUILayout.Button("Úp", GUILayout.Height(46))) PlaySelected(true, false);
             GUI.enabled = chung != null;
-            if (GUILayout.Button("Chưng!", GUILayout.Height(44))) PlaySelected(false, true);
+            if (GUILayout.Button("Chưng!", GUILayout.Height(46))) PlaySelected(false, true);
             GUILayout.EndHorizontal();
 
-            GUI.enabled = _game.Phase == GamePhase.Playing && _game.ToAct == Me && _clearAt < 0;
-            if (GUILayout.Button("Gợi ý", GUILayout.Height(40)))
+            GUI.enabled = CanAct;
+            if (GUILayout.Button(_hintTask == null ? "Gợi ý" : "Đang nghĩ...", GUILayout.Height(38)))
             {
-                var hint = TamCucBots.Hint(_game, Me);
-                _selected.Clear();
-                foreach (var c in hint.Cards) _selected.Add(c.Id);
-                _message = "Gợi ý: " + hint;
-                RebuildHand();
+                var input = TamCucBotInput.From(_game, Me);
+                var seed = _seed + (ulong)_nextEvent;
+                _hintTask = Task.Run(() => TamCucBots.Create(BotLevel.Hard, seed).Choose(input));
             }
             GUI.enabled = true;
-            if (GUILayout.Button("Về menu", GUILayout.Height(40)))
+
+            if (_run != null && _run.Bua.Count > 0)
             {
-                var app = Visuals.FindAny<AppController>();
-                if (app != null) app.BackToMenu();
+                GUILayout.Label("Lá bùa:");
+                foreach (var id in _run.Bua)
+                {
+                    var b = BuaCatalog.Get(id);
+                    GUILayout.Label("• " + b.Name + ": " + b.Description, Small());
+                }
+            }
+            if (GUILayout.Button("Về menu", GUILayout.Height(34))) BackToMenu();
+            GUILayout.EndArea();
+        }
+
+        private static GUIStyle Small() => new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
+
+        private static Rect CenterRect(float w, float h)
+        {
+            float cx = UnityEngine.Screen.width / Gui.Scale / 2f, cy = UnityEngine.Screen.height / Gui.Scale / 2f;
+            return new Rect(cx - w / 2, cy - h / 2, w, h);
+        }
+
+        private void DrawMap()
+        {
+            var run = _run!;
+            GUILayout.BeginArea(CenterRect(640, 620), GUI.skin.box);
+            GUILayout.Label("HÀNH TRÌNH TAM CÚC   ·   Mạng " + run.Hearts + "/" + TamCucRun.StartingHearts + "   ·   Tổng điểm " + run.TotalScore);
+            GUILayout.Label("Chọn chặng tiếp theo. Đạt đủ điểm trong số ván cho phép để qua chặng và nhận lá bùa; trượt thì mất một mạng.", Small());
+            GUILayout.Space(6);
+            for (int r = run.Map.Rows.Count - 1; r >= 0; r--)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label((r + 1).ToString(), GUILayout.Width(24));
+                var row = run.Map.Rows[r];
+                for (int i = 0; i < row.Count; i++)
+                {
+                    var node = row[i];
+                    string text = node.Title + "\n" + (node.Kind == NodeKind.Rest ? "nghỉ, chọn bùa" : "mục tiêu " + node.Target + " / " + node.MaxDeals + " ván");
+                    bool current = r == run.Row && run.Phase == RunPhase.ChoosingNode;
+                    bool chosen = r < _path.Count && _path[r] == i;
+                    GUI.enabled = current;
+                    GUI.color = chosen ? new Color(1f, 0.85f, 0.4f) : Color.white;
+                    if (GUILayout.Button(text, GUILayout.Height(52)))
+                    {
+                        Audio.Play(SoundCue.UiClick);
+                        _path.Add(i);
+                        run.ChooseNode(i);
+                        if (run.Phase == RunPhase.ChoosingReward) _screen = Screen.Reward;
+                        else NewDeal();
+                    }
+                    GUI.color = Color.white;
+                }
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Về menu", GUILayout.Height(36))) BackToMenu();
+            GUILayout.EndArea();
+        }
+
+        private void DrawDealReport()
+        {
+            var run = _run!;
+            var r = _report!;
+            GUILayout.BeginArea(CenterRect(520, 480), GUI.skin.box);
+            GUILayout.Label("KẾT QUẢ VÁN");
+            var res = _game.Result!;
+            for (int s = 0; s < 4; s++)
+                GUILayout.Label(SeatName[s] + ": " + res.Seats[s].TricksWon + " lượt" + (res.Seats[s].IsMom ? " (MÓM)" : "") + "   " + Signed(r.Sheet.Totals[s]));
+            if (res.Chung != null)
+                GUILayout.Label(SeatName[res.Chung.CallerSeat] + " chưng " + res.Chung.Combo.DisplayName +
+                                (res.Chung.Succeeded ? ": thành công" : ": bị " + SeatName[res.Chung.BeatenBySeat] + " bắt"));
+            GUILayout.Space(6);
+            GUILayout.Label("Điểm ván của bạn: " + Signed(r.BaseScore));
+            foreach (var b in r.Bonuses) GUILayout.Label("   " + b.SourceName + ": " + Signed(b.Points));
+            GUILayout.Label("Cộng vào chặng: " + Signed(r.Total) + "   →   " + run.StageScore + " / " + run.Current!.Target);
+            GUILayout.FlexibleSpace();
+            string next = run.Phase == RunPhase.InStage ? "Ván tiếp" : run.Phase == RunPhase.ChoosingReward ? "QUA CHẶNG! Chọn lá bùa"
+                        : run.Phase == RunPhase.Won ? "HOÀN THÀNH HÀNH TRÌNH!" : run.Phase == RunPhase.Lost ? "Hết mạng..." : "Trượt chặng, mất một mạng. Đi tiếp";
+            if (GUILayout.Button(next, GUILayout.Height(50)))
+            {
+                Audio.Play(SoundCue.UiClick);
+                switch (run.Phase)
+                {
+                    case RunPhase.InStage: NewDeal(); break;
+                    case RunPhase.ChoosingReward: _replaceSlot = -1; _screen = Screen.Reward; break;
+                    case RunPhase.Won:
+                    case RunPhase.Lost: _screen = Screen.RunEnd; break;
+                    default: _screen = Screen.Map; Audio.PlayMusic(MusicTrack.Menu); break;
+                }
             }
             GUILayout.EndArea();
+        }
 
-            if (_sheet != null && _clearAt < 0) DrawScoreSheet(_sheet);
+        private void DrawReward()
+        {
+            var run = _run!;
+            GUILayout.BeginArea(CenterRect(620, 520), GUI.skin.box);
+            GUILayout.Label(run.Current!.Kind == NodeKind.Rest ? "QUÁN NƯỚC: nghỉ chân, chọn một lá bùa" : "PHẦN THƯỞNG: chọn một lá bùa");
+            bool full = run.Bua.Count >= TamCucRun.MaxBua;
+            if (full)
+            {
+                GUILayout.Label("Túi bùa đã đầy (" + TamCucRun.MaxBua + " lá). Chọn lá muốn bỏ:", Small());
+                _replaceSlot = GUILayout.SelectionGrid(_replaceSlot, run.Bua.Select(id => BuaCatalog.Get(id).Name).ToArray(), 3);
+            }
+            GUILayout.Space(8);
+            for (int i = 0; i < run.RewardOffer.Count; i++)
+            {
+                var b = run.RewardOffer[i];
+                GUI.color = Color.Lerp(Color.white, CardArt.BuaColor(b.Rarity), 0.6f);
+                GUI.enabled = !full || _replaceSlot >= 0;
+                string rarity = b.Rarity == BuaRarity.Legendary ? "Huyền thoại" : b.Rarity == BuaRarity.Rare ? "Hiếm" : "Thường";
+                if (GUILayout.Button(b.Name + "  (" + rarity + ")\n" + b.Description, GUILayout.Height(64)))
+                {
+                    Audio.Play(SoundCue.BuaTrigger);
+                    run.ChooseReward(i, full ? _replaceSlot : -1);
+                    AfterReward();
+                }
+            }
+            GUI.color = Color.white;
+            GUI.enabled = true;
+            GUILayout.FlexibleSpace();
+            GUILayout.BeginHorizontal();
+            if (run.CanHealInsteadOfReward && GUILayout.Button("Hồi một mạng thay vì lấy bùa", GUILayout.Height(44)))
+            {
+                run.SkipReward(heal: true);
+                AfterReward();
+            }
+            if (GUILayout.Button("Bỏ qua", GUILayout.Height(44)))
+            {
+                run.SkipReward();
+                AfterReward();
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        private void AfterReward()
+        {
+            RebuildBua();
+            _screen = _run!.Phase == RunPhase.Won ? Screen.RunEnd : Screen.Map;
+            Audio.PlayMusic(MusicTrack.Menu);
+        }
+
+        private void DrawRunEnd()
+        {
+            var run = _run!;
+            GUILayout.BeginArea(CenterRect(480, 300), GUI.skin.box);
+            GUILayout.Label(run.Phase == RunPhase.Won ? "THẮNG HÀNH TRÌNH! Quan phủ cũng phải chịu." : "HÀNH TRÌNH KẾT THÚC");
+            GUILayout.Label("Tổng điểm: " + run.TotalScore + "   ·   Đi được " + run.Row + "/" + run.Map.Rows.Count + " chặng");
+            GUILayout.Label("Lá bùa: " + string.Join(", ", run.Bua.Select(id => BuaCatalog.Get(id).Name)), Small());
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Hành trình mới", GUILayout.Height(48)))
+            {
+                _seed = _seed * 6364136223846793005UL + 1442695040888963407UL;
+                _run = new TamCucRun(_seed);
+                _path.Clear();
+                RebuildBua();
+                _screen = Screen.Map;
+            }
+            if (GUILayout.Button("Về menu", GUILayout.Height(40))) BackToMenu();
+            GUILayout.EndArea();
         }
 
         private void DrawScoreSheet(TamCucScoreSheet sheet)
         {
-            float w = 520f, h = 460f;
-            float cx = Screen.width / Gui.Scale / 2f, cy = Screen.height / Gui.Scale / 2f;
-            GUILayout.BeginArea(new Rect(cx - w / 2, cy - h / 2, w, h), GUI.skin.box);
+            GUILayout.BeginArea(CenterRect(520, 460), GUI.skin.box);
             GUILayout.Label("KẾT THÚC VÁN " + _gamesPlayed);
             var result = _game.Result!;
             if (result.Chung != null)
                 GUILayout.Label(SeatName[result.Chung.CallerSeat] + " chưng " + result.Chung.Combo.DisplayName +
-                                (result.Chung.Succeeded ? ": THÀNH CÔNG" : ": bị " + SeatName[result.Chung.BeatenBySeat] + " đè"));
+                                (result.Chung.Succeeded ? ": THÀNH CÔNG" : ": bị " + SeatName[result.Chung.BeatenBySeat] + " bắt"));
             for (int s = 0; s < 4; s++)
             {
                 var r = result.Seats[s];
@@ -357,10 +698,16 @@ namespace DanGian.Game
             GUILayout.Label("Sổ điểm:");
             foreach (var t in sheet.Transfers.Where(t => t.Reason != ScoreReason.Tricks).Take(8))
                 GUILayout.Label("  " + SeatName[t.From] + " → " + SeatName[t.To] + ": " + t.Amount + " (" + ReasonText(t.Reason) + ")");
-            GUILayout.Label("  (cộng điểm chênh lệch số lượt giữa từng cặp)");
+            GUILayout.Label("  (cộng điểm chênh lệch số lượt giữa từng cặp)", Small());
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Ván mới", GUILayout.Height(48))) NewGame();
+            if (GUILayout.Button("Ván mới", GUILayout.Height(48))) NewDeal();
             GUILayout.EndArea();
+        }
+
+        private void BackToMenu()
+        {
+            var app = Visuals.FindAny<AppController>();
+            if (app != null) app.BackToMenu();
         }
 
         private static string Signed(int v) => v > 0 ? "+" + v : v.ToString();

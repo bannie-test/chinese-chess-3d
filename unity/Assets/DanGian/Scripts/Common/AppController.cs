@@ -1,5 +1,6 @@
 #nullable enable
 using DanGian.Core;
+using DanGian.Presentation;
 using UnityEngine;
 
 namespace DanGian.Game
@@ -28,6 +29,7 @@ namespace DanGian.Game
         {
             Application.targetFrameRate = 60;
             Visuals.EnsureCameraAndLight();
+            AudioDirector.Instance.PlayMusic(MusicTrack.Menu);
         }
 
         public BotLevel Level => (BotLevel)_level;
@@ -36,20 +38,24 @@ namespace DanGian.Game
         {
             if (_current != null) Destroy(_current);
             _current = null;
+            var cam = Visuals.EnsureCameraAndLight();
+            cam.backgroundColor = new Color(0.12f, 0.1f, 0.08f);
+            AudioDirector.Instance.PlayMusic(MusicTrack.Menu);
         }
 
-        private void OpenGame<T>(string name) where T : MonoBehaviour
+        private T OpenGame<T>(string name) where T : MonoBehaviour
         {
             BackToMenu();
+            AudioDirector.Instance.Play(SoundCue.UiClick);
             _current = new GameObject(name);
-            _current.AddComponent<T>();
+            return _current.AddComponent<T>();
         }
 
         private void OnGUI()
         {
             if (_current != null) return;
             Gui.Begin();
-            float w = 420f, h = 340f;
+            float w = 440f, h = 520f;
             float cx = Screen.width / Gui.Scale / 2f, cy = Screen.height / Gui.Scale / 2f;
             GUILayout.BeginArea(new Rect(cx - w / 2, cy - h / 2, w, h), GUI.skin.box);
             GUILayout.Label("DÂN GIAN 3D — bản chơi thử");
@@ -59,7 +65,20 @@ namespace DanGian.Game
             GUILayout.Space(20);
             if (GUILayout.Button("Cờ tướng", GUILayout.Height(60))) OpenGame<CoTuongController>("Cờ tướng");
             GUILayout.Space(10);
-            if (GUILayout.Button("Tam cúc", GUILayout.Height(60))) OpenGame<TamCucController>("Tam cúc");
+            if (GUILayout.Button("Tam cúc · ván lẻ", GUILayout.Height(60))) OpenGame<TamCucController>("Tam cúc");
+            GUILayout.Space(10);
+            if (GUILayout.Button("Tam cúc · Hành trình (bản đồ + lá bùa)", GUILayout.Height(60)))
+                OpenGame<TamCucController>("Tam cúc · Hành trình").RunMode = true;
+            GUILayout.Space(16);
+            var audio = AudioDirector.Instance;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Hiệu ứng", GUILayout.Width(90));
+            audio.SfxVolume = GUILayout.HorizontalSlider(audio.SfxVolume, 0f, 1f);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Nhạc nền", GUILayout.Width(90));
+            audio.MusicVolume = GUILayout.HorizontalSlider(audio.MusicVolume, 0f, 1f);
+            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
     }

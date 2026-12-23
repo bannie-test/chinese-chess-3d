@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using System.Linq;
+using DanGian.Core;
+using DanGian.CoTuong;
+using DanGian.Presentation;
+using DanGian.TamCuc;
+using DanGian.TamCuc.Bots;
+using Xunit;
+
+namespace DanGian.Tests
+{
+    public class PresentationTests
+    {
+        private static Move M(string iccs) => Move.Parse(iccs);
+
+        [Fact]
+        public void ChessCues_MoveCaptureCheckRiver()
+        {
+            var start = Position.Initial();
+            Assert.Equal(new[] { SoundCue.PieceMove }, CoTuongCues.ForMove(start, M("h2e2"), Side.Red, GameStatus.Ongoing));
+
+            // Tốt đỏ ở e4 (hàng cuối sân nhà) tiến lên e5: sang sông.
+            var p = Position.FromFen("3k5/9/9/9/9/4P4/9/9/9/3K5 w - - 0 1");
+            var cues = CoTuongCues.ForMove(p, M("e4e5"), Side.Red, GameStatus.Ongoing);
+            Assert.Contains(SoundCue.CrossRiver, cues);
+            Assert.True(CoTuongCues.CrossesRiver(Side.Red, M("e4e5")));
+            Assert.False(CoTuongCues.CrossesRiver(Side.Red, M("e5e6")));
+
+            // Xe đỏ ăn xe đen và chiếu
+            var q = Position.FromFen("3k5/9/9/3r5/9/9/9/9/9/3RK4 w - - 0 1");
+            var capture = CoTuongCues.ForMove(q, M("d0d6"), Side.Red, GameStatus.Ongoing);
+            Assert.Equal(SoundCue.PieceCapture, capture[0]);
+            Assert.Contains(SoundCue.CheckGiven, capture);
+            // Cùng nước đi, nhìn từ phía Đen
+            var seen = CoTuongCues.ForMove(q, M("d0d6"), Side.Black, GameStatus.Ongoing);
+            Assert.Equal(SoundCue.PieceCaptured, seen[0]);
+            Assert.Contains(SoundCue.CheckReceived, seen);
+        }
+
+        [Fact]
+        public void ChessCues_GameEnd()
+        {
+            var q = Position.FromFen("3k5/9/9/3r5/9/9/9/9/9/3RK4 w - - 0 1");
+            Assert.Contains(SoundCue.GameWin, CoTuongCues.ForMove(q, M("d0d6"), Side.Red, GameStatus.RedWins));
+            Assert.Contains(SoundCue.GameLose, CoTuongCues.ForMove(q, M("d0d6"), Side.Black, GameStatus.RedWins));
+            Assert.Contains(SoundCue.GameDraw, CoTuongCues.ForMove(q, M("d0d6"), Side.Black, GameStatus.Draw));
+        }
+
+        [Fact]
+        public void TamCucCues_FullGame_StartsWithDealAndEndsWithResult()
+        {
+            for (ulong seed = 1; seed <= 30; seed++)
+            {
+                var game = TamCucGame.Deal(RuleSet.Standard, seed, (int)(seed % 4));
+                var bots = Enumerable.Range(0, 4).Select(s => TamCucBots.Create(BotLevel.Medium, seed + (ulong)s)).ToArray();
+                while (game.Phase == GamePhase.Playing) TamCucBots.PlayTurn(game, bots[game.ToAct]);
+                var tracker = new TamCucCueTracker(0);
+                var all = game.GetEventsFor(0).Select(e => tracker.For(e)).ToList();
+                Assert.Equal(SoundCue.CardDeal, all[0].Single());
+                var last = all.Last();
+                Assert.Contains(last.Single(), new[] { SoundCue.DealWin, SoundCue.DealLose, SoundCue.Mom });
+                var flat = all.SelectMany(c => c).ToList();
+                int tricks = game.Events.OfType<TrickWonEvent>().Count();
+                Assert.Equal(tricks, flat.Count(c => c == SoundCue.TrickWon || c == SoundCue.TrickLost || c == SoundCue.ChungSuccess
+                                               || c == SoundCue.ChungBeaten || c == SoundCue.ChungCaught));
+                // Mỗi lượt có đúng một lá dẫn, và lá dẫn luôn là "đặt bài", không phải "đập bài".
+                Assert.True(flat.Count(c => c == SoundCue.CardPlace) >= tricks);
+                bool mom = game.Result!.Seats[0].IsMom;
+                Assert.Equal(mom, last.Contains(SoundCue.Mom));
+            }
+        }
+
+        [Fact]
+        public void ProceduralAudio_EveryCueIsAudibleAndClean()
+        {
+            foreach (SoundCue cue in System.Enum.GetValues(typeof(SoundCue)))
+            {
+                var s = ProceduralAudio.Samples(cue);
+                Assert.True(s.Length > ProceduralAudio.Rate / 20, cue + " quá ngắn");
+                Assert.True(s.Length < ProceduralAudio.Rate * 3, cue + " quá dài cho một hiệu ứng");
+                Assert.DoesNotContain(s, x => float.IsNaN(x) || float.IsInfinity(x));
+                float peak = s.Max(System.Math.Abs);
+                Assert.InRange(peak, 0.2f, 0.951f);
+            }
+        }
+
+        [Fact]
+        public void ProceduralMusic_LoopsAndHasEvenLoudness()
+        {
+            foreach (MusicTrack t in System.Enum.GetValues(typeof(MusicTrack)))
+            {
+                if (t == MusicTrack.None) continue;
+                var s = ProceduralAudio.MusicSamples(t);
+                Assert.InRange(s.Length / (float)ProceduralAudio.Rate, 15f, 40f);
+                Assert.InRange(s.Max(System.Math.Abs), 0.75f, 0.951f);
+                // Điểm nối vòng lặp không tạo bước nhảy lớn hơn bước lớn nhất bên trong bài.
+                float maxStep = 0;
+                for (int i = 1; i < s.Length; i++) maxStep = System.Math.Max(maxStep, System.Math.Abs(s[i] - s[i - 1]));
+                Assert.True(System.Math.Abs(s[s.Length - 1] - s[0]) <= maxStep, t + ": nối vòng lặp bị giật");
+            }
+        }
+
+        [Fact]
+        public void PresentationLayer_IsNotReferencedByRules()
+        {
+            foreach (var asm in new[] { typeof(TamCucGame).Assembly, typeof(Position).Assembly, typeof(MatchMode).Assembly })
+                Assert.DoesNotContain(asm.GetReferencedAssemblies(), r => r.Name == "DanGian.Presentation");
+        }
+    }
+}

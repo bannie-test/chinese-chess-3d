@@ -1,0 +1,14 @@
+{
+    "name": "DanGian.Presentation",
+    "rootNamespace": "DanGian.Presentation",
+    "references": ["DanGian.Core", "DanGian.TamCuc", "DanGian.CoTuong"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

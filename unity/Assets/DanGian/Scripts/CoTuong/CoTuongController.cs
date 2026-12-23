@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using DanGian.Core;
 using DanGian.CoTuong;
 using DanGian.CoTuong.Bots;
+using DanGian.Presentation;
 using UnityEngine;
 
 namespace DanGian.Game
@@ -17,7 +18,7 @@ namespace DanGian.Game
     public sealed class CoTuongController : MonoBehaviour
     {
         private const Side Human = Side.Red;
-        private static readonly Rect PanelRect = new Rect(10, 10, 270, 330);
+        private static readonly Rect PanelRect = new Rect(10, 10, 280, 420);
 
         private CoTuongGame _game = null!;
         private CoTuongBot _bot = null!;
@@ -37,6 +38,7 @@ namespace DanGian.Game
         private GameObject? _tweenObj;
         private Vector3 _tweenFrom, _tweenTo;
         private float _tweenT = 1f;
+        private float _tweenArc = 0.4f;
 
         private void Start()
         {
@@ -50,15 +52,17 @@ namespace DanGian.Game
             _markersRoot.SetParent(transform, false);
             NewGame();
             UpdateCamera();
+            AudioDirector.Instance.PlayMusic(MusicTrack.CoTuongBattle);
         }
 
         private void OnDestroy() => _botCts?.Cancel();
 
-        public static Vector3 SquareToWorld(int sq) => new Vector3(Square.File(sq) - 4f, 0f, Square.Rank(sq) - 4.5f);
+        /// <summary>Toạ độ giao điểm; giữa hàng 4 và 5 có thêm khoảng cho dòng sông.</summary>
+        public static Vector3 SquareToWorld(int sq) => new Vector3(Square.File(sq) - 4f, 0f, BattleMaps.RankZ(Square.Rank(sq)));
 
         private static int WorldToSquare(Vector3 p)
         {
-            int f = Mathf.RoundToInt(p.x + 4f), r = Mathf.RoundToInt(p.z + 4.5f);
+            int f = Mathf.RoundToInt(p.x + 4f), r = BattleMaps.ZToRank(p.z);
             return Square.OnBoard(f, r) ? Square.Of(f, r) : -1;
         }
 
@@ -75,32 +79,34 @@ namespace DanGian.Game
 
         // ---------------- Dựng bàn ----------------
 
+        private int _mapIndex;
+        private Transform? _boardRoot;
+        private BattleMaps.Map Map => BattleMaps.All[_mapIndex];
+
+        /// <summary>Dựng bản đồ + vạch kẻ bàn cờ trên hai bờ đất.</summary>
         private void BuildBoard()
         {
-            var board = new GameObject("Bàn cờ").transform;
-            board.SetParent(transform, false);
-            Visuals.Prim(PrimitiveType.Cube, "Mặt bàn", board, new Vector3(0, -0.06f, 0), new Vector3(9.6f, 0.1f, 10.6f), Visuals.Wood);
-            Visuals.Prim(PrimitiveType.Cube, "Khung", board, new Vector3(0, -0.12f, 0), new Vector3(10.2f, 0.1f, 11.2f), Visuals.DarkWood);
-            const float t = 0.03f, y = 0.0f;
+            if (_boardRoot != null) Destroy(_boardRoot.gameObject);
+            _boardRoot = new GameObject("Bản đồ").transform;
+            _boardRoot.SetParent(transform, false);
+            var board = _boardRoot;
+            BattleMaps.Build(board, Map, _cam);
+            var ink = Map.Line;
+            const float t = 0.035f, y = 0.005f;
             for (int r = 0; r < 10; r++)
-                Visuals.Prim(PrimitiveType.Cube, "Hàng", board, new Vector3(0, y, r - 4.5f), new Vector3(8f + t, 0.01f, t), Visuals.Ink);
+                Visuals.Prim(PrimitiveType.Cube, "Hàng", board, new Vector3(0, y, BattleMaps.RankZ(r)), new Vector3(8f + t, 0.01f, t), ink);
+            float z0 = BattleMaps.RankZ(0), z4 = BattleMaps.RankZ(4), z5 = BattleMaps.RankZ(5), z9 = BattleMaps.RankZ(9);
             for (int f = 0; f < 9; f++)
             {
-                if (f == 0 || f == 8)
-                    Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, 0), new Vector3(t, 0.01f, 9f), Visuals.Ink);
-                else
-                {
-                    Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, -2.5f), new Vector3(t, 0.01f, 4f), Visuals.Ink);
-                    Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, 2.5f), new Vector3(t, 0.01f, 4f), Visuals.Ink);
-                }
+                Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, (z0 + z4) / 2), new Vector3(t, 0.01f, z4 - z0), ink);
+                Visuals.Prim(PrimitiveType.Cube, "Cột", board, new Vector3(f - 4f, y, (z5 + z9) / 2), new Vector3(t, 0.01f, z9 - z5), ink);
             }
-            foreach (float cz in new[] { -3.5f, 3.5f })
+            foreach (float cz in new[] { BattleMaps.RankZ(1), BattleMaps.RankZ(8) })
                 foreach (float angle in new[] { 45f, -45f })
                 {
-                    var d = Visuals.Prim(PrimitiveType.Cube, "Chéo cung", board, new Vector3(0, y, cz), new Vector3(t, 0.01f, 2.83f), Visuals.Ink);
+                    var d = Visuals.Prim(PrimitiveType.Cube, "Chéo cung", board, new Vector3(0, y, cz), new Vector3(t, 0.01f, 2.83f), ink);
                     d.transform.localRotation = Quaternion.Euler(0, angle, 0);
                 }
-            Visuals.Label(board, "SỞ HÀ          HÁN GIỚI", new Vector3(0, 0.02f, 0), 0.06f, Visuals.Ink);
         }
 
         // ---------------- Đồng bộ hình với trạng thái ván ----------------
@@ -129,6 +135,15 @@ namespace DanGian.Game
 
         private GameObject MakePiece(Piece p, Vector3 at)
         {
+            // Có model 3D thật thì dùng: Resources/DanGian/CoTuong/Pieces/<loại>_<bên> (ví dụ chariot_red).
+            var prefab = Resources.Load<GameObject>("DanGian/CoTuong/Pieces/" + p.Type.ToString().ToLowerInvariant() + "_" + (p.Side == Side.Red ? "red" : "black"));
+            if (prefab != null)
+            {
+                var inst = Instantiate(prefab, _piecesRoot);
+                inst.transform.localPosition = at + Vector3.up * 0.12f;
+                if (p.Side == Side.Black) inst.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                return inst;
+            }
             var go = Visuals.Prim(PrimitiveType.Cylinder, p.DisplayName, _piecesRoot, at + Vector3.up * 0.12f, new Vector3(0.82f, 0.1f, 0.82f), Visuals.Paper);
             Visuals.Prim(PrimitiveType.Cylinder, "Viền", go.transform, new Vector3(0, -0.2f, 0), new Vector3(1.06f, 0.6f, 1.06f),
                 p.Side == Side.Red ? Visuals.Cinnabar : Visuals.Ink);
@@ -190,9 +205,9 @@ namespace DanGian.Game
         {
             if (_tweenT < 1f && _tweenObj != null)
             {
-                _tweenT = Mathf.Min(1f, _tweenT + Time.deltaTime / 0.25f);
+                _tweenT = Mathf.Min(1f, _tweenT + Time.deltaTime / (_tweenArc > 1f ? 0.45f : 0.25f));
                 float e = 1f - (1f - _tweenT) * (1f - _tweenT);
-                _tweenObj.transform.localPosition = Vector3.Lerp(_tweenFrom, _tweenTo, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.4f;
+                _tweenObj.transform.localPosition = Vector3.Lerp(_tweenFrom, _tweenTo, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * _tweenArc;
             }
 
             if (_hintTask != null && _hintTask.IsCompleted)
@@ -224,7 +239,7 @@ namespace DanGian.Game
                 return;
             }
 
-            if (Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition)
+            if (_hintTask == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition)
                 && Visuals.PointerOnTable(_cam, Input.mousePosition, out var point))
                 OnBoardClick(WorldToSquare(point));
         }
@@ -243,6 +258,7 @@ namespace DanGian.Game
                 }
             }
             _selected = !piece.IsNone && piece.Side == Human ? sq : -1;
+            if (_selected >= 0) AudioDirector.Instance.Play(SoundCue.UiClick);
             RefreshMarkers(null);
             if (_selected >= 0 && _pieces.TryGetValue(_selected, out var go))
                 go.transform.localPosition = SquareToWorld(_selected) + Vector3.up * 0.3f;
@@ -250,11 +266,26 @@ namespace DanGian.Game
 
         private void ApplyMove(Move move)
         {
-            var captured = _game.Position[move.To];
+            var before = _game.Position; // bản sao
+            var captured = before[move.To];
+            // Quân bị ăn không biến mất ngay: bị đánh văng ra khi quân tấn công tới nơi.
+            if (!captured.IsNone && _pieces.TryGetValue(move.To, out var victim))
+            {
+                _pieces.Remove(move.To);
+                KnockOut.Apply(victim, SquareToWorld(move.From), 0.2f);
+            }
+            bool crossing = CoTuongCues.CrossesRiver(before[move.From].Side, move);
             _game.MakeMove(move);
+            AudioDirector.Instance.Play(CoTuongCues.ForMove(before, move, Human, _game.Status), 0.18f);
             _selected = -1;
             _hint = null;
             Sync(move);
+            _tweenArc = crossing ? 1.4f : 0.4f;
+            if (crossing)
+            {
+                var mid = (SquareToWorld(move.From) + SquareToWorld(move.To)) / 2f;
+                SplashFx.Spawn(transform, new Vector3(mid.x, -0.3f, 0f), Map.Water);
+            }
             if (!captured.IsNone) Debug.Log("Ăn " + captured.DisplayName); // chỗ gắn animation ăn quân theo skin
         }
 
@@ -298,6 +329,12 @@ namespace DanGian.Game
                 _hintTask = Task.Run(() => CoTuongBots.Hint(game));
             }
             GUI.enabled = true;
+            if (GUILayout.Button("Bản đồ: " + Map.Name, GUILayout.Height(40)))
+            {
+                _mapIndex = (_mapIndex + 1) % BattleMaps.All.Count;
+                BuildBoard();
+            }
+            GUILayout.Label(Map.Description, new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true });
             if (GUILayout.Button(_topDown ? "Góc nhìn 3D" : "Nhìn từ trên", GUILayout.Height(40)))
             {
                 _topDown = !_topDown;

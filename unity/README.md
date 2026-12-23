@@ -26,9 +26,24 @@ như một **local package**, không chép code. Sửa luật ở `src/`, chạy
 |---|---|
 | Menu | Chọn game, chọn mức bot (Dễ / Vừa / Khó / Cao thủ) |
 | Cờ tướng | Bạn cầm Đỏ. Chạm quân để chọn, chạm ô xanh để đi. Bot nghĩ trên luồng nền. Hồi nước, gợi ý, đổi góc nhìn 3D / từ trên xuống |
-| Tam cúc | Bạn ngồi phía dưới, 3 bot. Chạm lá để chọn rồi bấm Đánh / Úp / Chưng. Gợi ý, sổ điểm cuối ván, cộng dồn điểm cả buổi |
+| Cờ tướng · bản đồ | Bàn cờ trên sa bàn có sông thật; 3 bản đồ (Bàn cờ tiên, Sông Bạch Đằng, Đồng lúa). Qua sông có nước bắn, quân bị ăn bị đánh văng |
+| Tam cúc · ván lẻ | Lá bài dọc nằm trên khay sơn mài. Chạm lá để chọn rồi bấm Đánh / Úp / Chưng. Gợi ý, sổ điểm cuối ván, cộng dồn cả buổi |
+| Tam cúc · Hành trình | Bản đồ 6 chặng, lá bùa đổi luật, lệ làng, quán nước, ải cuối Phủ quan |
+| Âm thanh | Hiệu ứng cho mọi hành động và nhạc nền, tổng hợp bằng code; chỉnh âm lượng ở menu |
 
 Giao diện tạm dùng IMGUI (`OnGUI`), co giãn theo chiều cao màn hình. Khi chốt thiết kế UI thì thay bằng uGUI / UI Toolkit.
+
+## Thay tài sản thật (không cần sửa code)
+
+| Tài sản | Đặt ở |
+|---|---|
+| Mặt bài Tam cúc | `Assets/DanGian/Resources/DanGian/TamCuc/Faces/<hạng>_<màu>.png` (ví dụ `horse_red.png`) |
+| Lưng bài | `Assets/DanGian/Resources/DanGian/TamCuc/back.png` |
+| Model quân cờ | `Assets/DanGian/Resources/DanGian/CoTuong/Pieces/<loại>_<bên>` prefab (ví dụ `chariot_red`) |
+| Hiệu ứng âm thanh | `Assets/DanGian/Resources/DanGian/Audio/<TínHiệu>` (tên theo enum `SoundCue`, ví dụ `CardSlam`) |
+| Nhạc nền | `Assets/DanGian/Resources/DanGian/Music/<Bài>` (tên theo enum `MusicTrack`) |
+
+Xem thêm `docs/game-design.md`.
 
 ## Thay đồ hoạ sau này
 

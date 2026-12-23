@@ -1,7 +1,7 @@
 {
     "name": "DanGian.Game",
     "rootNamespace": "DanGian.Game",
-    "references": ["DanGian.Core", "DanGian.TamCuc", "DanGian.CoTuong", "DanGian.Cosmetics"],
+    "references": ["DanGian.Core", "DanGian.TamCuc", "DanGian.CoTuong", "DanGian.Cosmetics", "DanGian.Presentation"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

@@ -18,18 +18,21 @@ src/
                       PlayerView (che bài người khác), sự kiện có che, hook modifier (lá Bùa),
                       Bots/: bot Heuristic và Monte Carlo (4 mức), gợi ý nước đi
                       Scoring/: bảng điểm cuối ván tổng bằng 0 (lượt, móm, chưng) kèm sổ "ai trả ai"
+                      Run/: chế độ Hành trình (bản đồ chặng, lá bùa, lệ làng, mạng, phần thưởng)
   DanGian.CoTuong/    Bàn 9x10, sinh nước đúng luật (cản chân Mã, mắt Tượng, ngòi Pháo, lộ mặt tướng),
                       FEN, ICCS, Zobrist, chiếu bí / hết nước, lặp nước, chiếu dai, giới hạn nước, hồi nước (chỉ Solo),
                       Bots/: alpha-beta có iterative deepening, quiescence, bảng chuyển vị (4 mức), gợi ý nước đi
   DanGian.Cosmetics/  Catalog + CosmeticPolicy, Inventory, Loadout, PublicSnapshot, EmoteThrottle
+  DanGian.Presentation/  Chọn âm thanh theo sự kiện và âm thanh tổng hợp; chỉ đọc luật, luật không biết lớp này
 unity/                Project Unity chơi thử (dùng src/ làm local package), xem unity/README.md
 tests/
-  DanGian.Tests/      79 test: perft cờ tướng, 2000 ván Tam cúc mô phỏng, sức mạnh bot, test kiến trúc công bằng
+  DanGian.Tests/      96 test: perft cờ tướng, ván Tam cúc mô phỏng, sức mạnh bot, lá bùa, hành trình, âm thanh, kiến trúc công bằng
 docs/
   tam-cuc-rules.md    Luật Tam cúc chuẩn đã xác nhận và các tuỳ chọn
   fairness.md         Thiết kế "bán đồ đẹp mà không phá công bằng"
   bots.md             Bot AI: các mức, cách hoạt động, số đo sức mạnh
   scoring.md          Bảng điểm Tam cúc và xếp hạng Elo
+  game-design.md      Tài liệu thiết kế game: Hành trình, lá bùa, bản đồ cờ tướng, âm thanh, lộ trình, nhật ký lỗi
 ```
 
 ## Chạy test

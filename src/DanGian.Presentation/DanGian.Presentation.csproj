@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- netstandard2.1: Unity 6.x (Mono và CoreCLR thử nghiệm đều dừng ở .NET Standard 2.1 / C# 9). net10.0: server, công cụ, test. -->
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>DanGian.Presentation</RootNamespace>
+  </PropertyGroup>
+  <!-- Lớp trình diễn chỉ ĐỌC sự kiện / trạng thái của luật để chọn âm thanh, hiệu ứng. Luật không biết lớp này tồn tại. -->
+  <ItemGroup>
+    <ProjectReference Include="../DanGian.Core/DanGian.Core.csproj" />
+    <ProjectReference Include="../DanGian.TamCuc/DanGian.TamCuc.csproj" />
+    <ProjectReference Include="../DanGian.CoTuong/DanGian.CoTuong.csproj" />
+  </ItemGroup>
+</Project>
