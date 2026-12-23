@@ -72,7 +72,7 @@ namespace DanGian.Game
         public static T? FindAny<T>() where T : Object
         {
 #if UNITY_2023_1_OR_NEWER
-            return Object.FindFirstObjectByType<T>();
+            return Object.FindAnyObjectByType<T>();
 #else
             return Object.FindObjectOfType<T>();
 #endif

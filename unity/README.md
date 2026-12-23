@@ -5,8 +5,7 @@ Mục đích là chơi thử luật, bot và bảng điểm trên máy thật tr
 
 ## Mở project
 
-1. Cài **Unity 6 LTS** qua Unity Hub (project ghi phiên bản `6000.0.23f1`; bản Unity 6 nào gần đó cũng dùng được,
-   Hub sẽ hỏi khi phiên bản khác). Muốn build mobile thì cài thêm module **Android Build Support** và/hoặc **iOS Build Support**.
+1. Cài **Unity 6000.7.1f1** qua Unity Hub (đúng phiên bản ghi trong `ProjectSettings/ProjectVersion.txt`). Muốn build mobile thì cài thêm module **Android Build Support** và/hoặc **iOS Build Support**.
 2. Unity Hub → **Add project from disk** → chọn thư mục `unity/` của repo này.
 3. Lần mở đầu tiên Unity sẽ nhập package và tạo các thiết lập còn thiếu, mất vài phút.
 4. Bấm **Play** ở bất kỳ scene nào, kể cả scene trống: game tự dựng menu, bàn cờ, chiếu bài bằng code.
@@ -37,6 +36,16 @@ Mọi hình đều được dựng qua `Visuals` (`Prim`, `Label`) và các hàm
 Khi có model 3D: đổi các hàm này sang `Instantiate(prefab)` theo skin trong `Loadout`. Phần logic game không phải sửa.
 Chỗ gắn animation theo skin đã được đánh dấu: sự kiện ăn quân trong `CoTuongController.ApplyMove`,
 sự kiện ra bài / thắng lượt / chưng trong `TamCucController.ConsumeEvents`.
+
+## .NET 10 và Unity 6.7
+
+Unity 6.7 vẫn biên dịch script với C# 9 / .NET Standard 2.1, kể cả khi bật scripting backend CoreCLR (thử nghiệm):
+runtime CoreCLR là .NET 10 nhưng mức ngôn ngữ cho script chưa đổi. Vì vậy:
+
+- Lõi luật build cả `netstandard2.1` (Unity dùng mã nguồn) và `net10.0` (server, test).
+- Script trong `Assets/` viết bằng C# 9. Không dùng cú pháp mới hơn (record struct, file-scoped namespace, `required`…).
+- Muốn thử CoreCLR: cài module "Build Support (CoreCLR) (Experimental)" trong Hub rồi chọn ở Player Settings.
+  Chỉ áp dụng cho bản build desktop; Android / iOS vẫn dùng IL2CPP.
 
 ## Chưa kiểm chứng
 

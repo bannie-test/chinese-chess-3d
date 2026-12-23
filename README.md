@@ -3,8 +3,11 @@
 Lõi luật thuần C# cho game mobile **Cờ tướng** và **Tam cúc**, cùng hệ thống **vật phẩm trang trí**
 (skin, animation, huy hiệu) được thiết kế để không thể ảnh hưởng tới kết quả ván đấu.
 
-Toàn bộ code không phụ thuộc Unity: build cho `netstandard2.1`, dùng C# 9, nên chép thẳng được vào
-Unity (2021.2 trở lên) và cũng chạy được trên server .NET để làm trọng tài khi đấu online.
+Toàn bộ code không phụ thuộc Unity. Mỗi thư viện build ra hai đích:
+
+- `net10.0`: cho server trọng tài khi đấu online, công cụ và test (cần .NET 10 SDK, ghim trong `global.json`).
+- `netstandard2.1` với C# 9: đúng mức mà Unity 6.x biên dịch script, kể cả Unity 6000.7.
+  Khi Unity 7 hỗ trợ chính thức .NET 10 / C# 14, chỉ cần nâng `LangVersion` trong `Directory.Build.props`.
 
 ## Cấu trúc
 
