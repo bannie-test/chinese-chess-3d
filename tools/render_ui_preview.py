@@ -16,17 +16,19 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unity", "Assets", "DanGian", "Resources", "DanGian")
 FONTS = {k: os.path.join(ROOT, "Fonts", n + ".ttf") for k, n in
-         {"body": "Alegreya-Medium", "bold": "Alegreya-Bold", "display": "AlegreyaSC-Bold"}.items()}
-LINE = 1.37  # hhea (ascender - descender + lineGap) / unitsPerEm của cả ba phông Alegreya, như Unity
+         {"body": "Taviraj-Medium", "bold": "Taviraj-Bold", "display": "Charmonman-Bold"}.items()}
+# Chiều cao dòng (hhea: ascender - descender + lineGap) / unitsPerEm, như Unity: Taviraj 1,71; Charmonman 1,90.
+LINE = {"body": 1.71, "bold": 1.71, "display": 1.90}
 
-# Bảng màu như FolkUi.cs
-PAPER = (244, 236, 218)
-PANEL = (250, 245, 233)
-THAN = (46, 40, 36)
-CHAM = (63, 88, 110)
-SON = (168, 84, 62)
-LUC = (96, 124, 92)
-MUTED = (130, 120, 108)
+# Bảng màu như FolkUi.cs (kiểu tranh Đông Hồ)
+PAPER = (239, 228, 203)
+PANEL = (246, 238, 219)
+THAN = (31, 26, 23)
+CHAM = (47, 69, 102)
+SON = (184, 67, 47)
+SON_DARK = (142, 47, 34)
+LUC = (62, 122, 78)
+MUTED = (110, 96, 82)
 DONG = (150, 102, 52)
 DONG_DARK = (110, 70, 34)
 
@@ -38,9 +40,11 @@ def res(path):
     return Image.open(full).convert("RGBA")
 
 
-UI_NAMES = ["paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade", "button", "button_active",
-            "button_ghost", "button_ghost_active", "button_unsel", "button_off", "icon_back", "icon_close",
-            "coin", "track", "scroll_track", "scroll_thumb"]
+UI_NAMES = ["paper", "drum", "disc", "frame", "divider", "corner", "shade", "button", "button_active",
+            "button_ghost", "button_ghost_active", "button_unsel", "button_off", "button_gold", "button_son",
+            "icon_back", "icon_close", "coin", "track", "track_fill", "scroll_track", "scroll_thumb", "seal",
+            "bubble", "bubble_call", "tail", "tail_call",
+            "dao_branch", "mai_branch", "dao_vase", "mai_pot", "couplet_left", "couplet_right"]
 UI = {n: res("UI/" + n) for n in UI_NAMES}
 COVERS = res("TamCuc/Skins/covers")
 _fonts = {}
@@ -127,7 +131,7 @@ def text(dst, box, s, size, color=THAN, bold=False, align="left", valign="top", 
     x, y, w, h = x + pad[0], y + pad[2], w - pad[0] - pad[1], h - pad[2] - pad[3]
     f = font(size, kind)
     lines = [l for part in s.split("\n") for l in wrap(part, f, w)]
-    lh = round(size * LINE)
+    lh = round(size * LINE[kind])
     total = lh * len(lines)
     if total > h + 1 or any(f.getlength(l) > w + 1 for l in lines):
         PROBLEMS.append(f"chữ không vừa: \"{s[:40]}\" ({len(lines)} dòng, cần {total}px, có {h:.0f}px, rộng {w:.0f}px) {name}")
@@ -152,7 +156,7 @@ def paste_clip(img, layer, box):
 # Kiểu nút như FolkUi: (ảnh nền, màu chữ)
 BUTTONS = {
     "button": ("button", PANEL), "ghost": ("button_ghost", THAN), "toggle_off": ("button_unsel", MUTED),
-    "button_on": ("button", PANEL), "button_off": ("button_off", MUTED),
+    "button_on": ("button", PANEL), "button_off": ("button_off", MUTED), "gold": ("button_gold", THAN), "call": ("button_son", PANEL),
 }
 
 
@@ -160,7 +164,7 @@ def button(dst, op, kind):
     tex, color = BUTTONS[kind]
     nine(dst, UI[tex], (op["x"], op["y"], op["w"], op["h"]), (14, 14, 14, 14))
     text(dst, (op["x"], op["y"], op["w"], op["h"]), op["text"], op["font"], color, "bold", "center", "middle",
-         pad=(14, 14, 6, 8), name=kind)
+         pad=(16, 16, 5, 7), name=kind)  # đệm như FolkUi.SetButton (UiLayout.ButtonPadX/Y)
 
 
 def icon_button(dst, op, icon, label):
@@ -177,7 +181,7 @@ def icon_button(dst, op, icon, label):
         PROBLEMS.append(f"chữ không vừa: \"{label}\" trong nút trở lại rộng {w:.0f}")
     x0 = x + (w - tw) / 2
     dst.alpha_composite(ic, (round(x0), round(y + (h - s) / 2)))
-    text(dst, (x0 + s + 6, y, w, h), label, op["font"], THAN, "bold", "left", "middle", pad=(0, 0, 6, 8), name="back")
+    text(dst, (x0 + s + 6, y, w, h), label, op["font"], THAN, "bold", "left", "middle", pad=(0, 0, 6, 6), name="back")
 
 
 def render(page, out):
@@ -239,7 +243,7 @@ def render(page, out):
         elif kind == "muted_center":
             text(target, box, op["text"], op["font"], MUTED, "body", "center", "middle", name="muted")
         elif kind == "section":
-            text(target, box, op["text"], op["font"], CHAM, "display", "left", "top", name="section")
+            text(target, box, op["text"], op["font"], SON_DARK, "display", "left", "top", name="section")
         elif kind == "status":
             col = SON if op["extra"] == "son" else CHAM
             text(target, box, op["text"], op["font"], col, "bold", "left", "top" if op["extra"] == "son" else "middle", name="status")
@@ -251,7 +255,7 @@ def render(page, out):
             f = font(op["font"])
             mw = min(box[2], f.getlength(op["text"]) + 44)
             one = f.getlength(op["text"]) + 44 <= box[2]
-            mh = box[3] - (round(op["font"] * LINE) if one else 0)
+            mh = box[3] - (round(op["font"] * LINE["body"]) if one else 0)
             mb = (box[0] + (box[2] - mw) / 2, box[1], mw, mh)
             nine(target, UI["button_ghost"], mb, (14, 14, 14, 14))
             text(target, (mb[0] + 18, mb[1] + 6, mb[2] - 36, mb[3] - 12), op["text"], op["font"], THAN, "body", "center", "middle", name="message")
@@ -273,9 +277,36 @@ def render(page, out):
         elif kind == "frame":
             nine(target, UI["frame"], box, (32, 32, 32, 32))
         elif kind == "banner":
-            target.alpha_composite(UI["banner"].resize((round(box[2]), round(box[3])), Image.LANCZOS), (round(box[0]), round(box[1])))
-            inner = (box[0], box[1] + box[3] * 0.12, box[2], box[3] * 0.72)
-            text(target, inner, op["text"], op["font"], THAN, "display", "center", "middle", name="banner")
+            # Tiêu đề thư pháp + dấu son (FolkUi.Banner, ô dấu từ UiLayout.TitleSeal)
+            text(target, box, op["text"], op["font"], THAN, "display", "center", "middle", name="banner")
+            sx, sy, sw, sh = [float(v) for v in op["extra"].split(",")]
+            target.alpha_composite(UI["seal"].resize((round(sw), round(sh)), Image.LANCZOS), (round(sx), round(sy)))
+        elif kind == "backdrop_plain":
+            for ty in range(0, h, 512):
+                for tx in range(0, w, 512):
+                    img.alpha_composite(UI["paper"], (tx, ty))
+        elif kind == "decor":
+            t = UI[op["extra"]]
+            sc = min(box[2] / t.width, box[3] / t.height)
+            t = t.resize((max(1, round(t.width * sc)), max(1, round(t.height * sc))), Image.LANCZOS)
+            target.alpha_composite(t, (round(box[0] + (box[2] - t.width) / 2), round(box[1] + (box[3] - t.height) / 2)))
+        elif kind == "epigraph":
+            text(target, box, op["text"], op["font"], (59, 48, 42), "display", "center", "middle", name="epigraph")
+        elif kind == "dot":
+            ImageDraw.Draw(target).ellipse([box[0], box[1], box[0] + box[2], box[1] + box[3]], fill=(200, 60, 60))
+        elif kind in ("bubble", "bubble_call"):
+            call = kind == "bubble_call"
+            bx, by, tx, ty = [float(v) for v in op["extra"].split(",")]
+            nine(target, UI[kind], box, (28, 28, 26, 26))
+            import math
+            length = math.hypot(tx - bx, ty - by) + 2
+            tw = min(26, 12 + length * 0.25)
+            tail = UI["tail_call" if call else "tail"].resize((max(1, round(tw)), max(1, round(length + 6))), Image.LANCZOS)
+            ang = math.degrees(math.atan2(-(tx - bx), ty - by))
+            layer = Image.new("RGBA", target.size, (0, 0, 0, 0))
+            layer.alpha_composite(tail, (round(bx - tw / 2), round(by - 6)))
+            target.alpha_composite(layer.rotate(-ang, resample=Image.BICUBIC, center=(bx, by)))
+            text(target, box, op["text"], op["font"], PANEL if call else THAN, "display" if call else "bold", "center", "middle", name=kind)
         elif kind in BUTTONS:
             button(target, op, kind)
         elif kind == "back":
@@ -308,8 +339,10 @@ def render(page, out):
             bar = (box[0] + 8, box[1] + box[3] / 2 - 8, box[2] - 16, 16)
             nine(target, UI["track"], bar, (6, 6, 6, 6))
             v = float(op["extra"])
-            cx = bar[0] + v * (bar[2] - 30)
-            target.alpha_composite(UI["coin"].resize((30, 30)), (round(cx), round(bar[1] - 7)))
+            fill = UI["track_fill"].resize((max(1, round(bar[2] * v)), 16))
+            target.alpha_composite(fill, (round(bar[0]), round(bar[1])))
+            cx = bar[0] + v * (bar[2] - 34)
+            target.alpha_composite(UI["coin"].resize((34, 34), Image.LANCZOS), (round(cx), round(bar[1] - 9)))
         elif kind == "bar":
             ov = Image.new("RGBA", target.size, (0, 0, 0, 0))
             ImageDraw.Draw(ov).rounded_rectangle([box[0], box[1], box[0] + box[2], box[1] + box[3]], 4, fill=(0, 0, 0, 46))

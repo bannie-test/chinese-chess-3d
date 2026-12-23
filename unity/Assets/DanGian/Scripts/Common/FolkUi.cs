@@ -1,38 +1,40 @@
 #nullable enable
+using DanGian.Presentation;
 using UnityEngine;
 
 namespace DanGian.Game
 {
     /// <summary>
-    /// Giao diện phong cách dân gian, bản 3 (23/12, sau góp ý "quá nhiều đỏ, trông như AI làm, nút bật/tắt dễ nhầm"):
-    /// nền giấy, chữ mực, nút chính màu chàm dịu, nút phụ giấy viền mực, đỏ son chỉ còn là điểm nhấn;
-    /// khung nét mảnh có chỉ vàng; tiêu đề đặt trên cuốn thư; mặt trống đồng đứng yên làm nền menu.
-    /// Ảnh sinh bằng tools/build_folk_ui.py, ở Resources/DanGian/UI/; phông ở Resources/DanGian/Fonts/.
+    /// Giao diện kiểu tranh Đông Hồ (bản 4, 23/12, theo bản thiết kế đã duyệt docs/mockups/tet-dong-ho/):
+    /// nền giấy điệp, nét mực ván khắc rung nhẹ, mảng màu phẳng in lệch khỏi nét; màu tự nhiên của làng tranh
+    /// (đỏ son, vàng hoè, lục, chàm, hồng đào, đen than). Tiêu đề viết thư pháp (Charmonman) có dấu son bên cạnh;
+    /// chữ giao diện Taviraj (chân hình nêm như chữ in sách cũ). Ảnh sinh bằng tools/build_dongho_art.py
+    /// (trống đồng, hoa sen góc, lớp mờ: tools/build_folk_ui.py), ở Resources/DanGian/UI/; phông ở Resources/DanGian/Fonts/.
     /// Thiếu ảnh thì rơi về giao diện mặc định của Unity, game vẫn chạy (và ResourceCheck báo đỏ).
     ///
-    /// Trạng thái nút: thường / bấm (nền sẫm hơn một chút). KHÔNG có hiệu ứng di chuột: người chơi không muốn
-    /// chữ đổi màu hay nút sáng lên khi rê chuột (23/12), nên trạng thái hover luôn giống hệt trạng thái thường.
-    /// Bật-tắt (<see cref="Toggle"/>): đang chọn là nút chàm chữ giấy; không chọn là nút giấy mờ, chữ nhạt.
+    /// Nút: chàm chữ giấy (nút chính, nút đang chọn), giấy chữ mực (nút phụ), vàng hoè (Đánh), son (Chưng),
+    /// giấy mờ chữ nhạt (không chọn). Bấm: nền sẫm hơn. KHÔNG có hiệu ứng di chuột (người chơi không muốn, 23/12).
     /// </summary>
     public static class FolkUi
     {
         private const string Folder = "DanGian/UI/";
 
-        public static readonly Color Paper = new Color32(244, 236, 218, 255);
-        public static readonly Color Panel = new Color32(250, 245, 233, 255);
-        public static readonly Color Than = new Color32(46, 40, 36, 255);
-        public static readonly Color Cham = new Color32(63, 88, 110, 255);
-        /// <summary>Đỏ son dịu: chỉ dùng làm điểm nhấn (bên Đỏ của cờ tướng, cảnh báo).</summary>
-        public static readonly Color Son = new Color32(168, 84, 62, 255);
-        public static readonly Color Hoe = new Color32(184, 150, 88, 255);
-        public static readonly Color Luc = new Color32(96, 124, 92, 255);
-        public static readonly Color Muted = new Color32(130, 120, 108, 255);
+        public static readonly Color Paper = new Color32(239, 228, 203, 255);   // giấy điệp
+        public static readonly Color Panel = new Color32(246, 238, 219, 255);
+        public static readonly Color Than = new Color32(31, 26, 23, 255);       // đen than lá tre
+        public static readonly Color Cham = new Color32(47, 69, 102, 255);      // chàm
+        /// <summary>Đỏ son: câu đối, dấu, lời hô; không dùng làm nền lớn.</summary>
+        public static readonly Color Son = new Color32(184, 67, 47, 255);
+        public static readonly Color SonDark = new Color32(142, 47, 34, 255);
+        public static readonly Color Hoe = new Color32(226, 177, 60, 255);      // vàng hoè
+        public static readonly Color Luc = new Color32(62, 122, 78, 255);       // lục
+        public static readonly Color Muted = new Color32(110, 96, 82, 255);
         public static readonly Color Dong = new Color32(150, 102, 52, 255);
         public static readonly Color DongDark = new Color32(110, 70, 34, 255);
 
         /// <summary>
-        /// Phông (Resources/DanGian/Fonts, giấy phép SIL OFL, đủ dấu tiếng Việt): Alegreya Medium cho chữ thường,
-        /// Alegreya Bold cho nút và tiêu đề mục, Alegreya SC Bold cho tên game, tên trò, tiêu đề màn.
+        /// Phông (Resources/DanGian/Fonts, giấy phép SIL OFL, đủ dấu tiếng Việt): Taviraj Medium cho chữ thường,
+        /// Taviraj Bold cho nút và tiêu đề mục, Charmonman Bold (thư pháp) cho tên game, tiêu đề màn, câu đối, lời hô.
         /// Cùng ba phông này đo chữ trong UiLayout (FontMetrics.cs) và vẽ ảnh xem trước.
         /// </summary>
         public static string[] FontNames => DanGian.Presentation.UiLayout.FontFiles;
@@ -43,9 +45,12 @@ namespace DanGian.Game
 
         private static GUISkin? _skin;
         private static bool _loaded;
-        private static Texture2D? _paper, _drum, _disc, _frame, _banner, _corner, _shade, _divider, _iconBack, _iconClose;
-        private static Texture2D? _btn, _btnActive, _ghost, _ghostActive, _unsel, _btnOff, _coin, _track, _scrollTrack, _scrollThumb;
-        private static GUIStyle? _title, _secondary, _toggle, _big, _small, _caption, _paperBox, _iconStyle;
+        private static Texture2D? _paper, _drum, _disc, _frame, _corner, _shade, _divider, _iconBack, _iconClose, _seal;
+        private static Texture2D? _btn, _btnActive, _ghost, _ghostActive, _unsel, _btnOff, _gold, _goldActive, _son, _sonActive;
+        private static Texture2D? _coin, _track, _trackFill, _scrollTrack, _scrollThumb, _bubble, _bubbleCall, _tail, _tailCall;
+        private static GUIStyle? _title, _secondary, _toggle, _big, _small, _caption, _paperBox, _iconStyle, _goldStyle, _callStyle;
+        private static GUIStyle? _sliderBare, _bubbleText, _bubbleCallText;
+        private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> Decors = new System.Collections.Generic.Dictionary<string, Texture2D?>();
 
         private static void Load()
         {
@@ -55,7 +60,16 @@ namespace DanGian.Game
             _drum = Tex("drum");
             _disc = Tex("disc");
             _frame = Tex("frame");
-            _banner = Tex("banner");
+            _seal = Tex("seal");
+            _gold = Tex("button_gold");
+            _goldActive = Tex("button_gold_active");
+            _son = Tex("button_son");
+            _sonActive = Tex("button_son_active");
+            _trackFill = Tex("track_fill");
+            _bubble = Tex("bubble");
+            _bubbleCall = Tex("bubble_call");
+            _tail = Tex("tail");
+            _tailCall = Tex("tail_call");
             _divider = Tex("divider");
             _corner = Tex("corner");
             _shade = Tex("shade");
@@ -136,9 +150,9 @@ namespace DanGian.Game
                     s.horizontalSliderThumb.normal.background = _coin;
                     s.horizontalSliderThumb.hover.background = _coin;
                     s.horizontalSliderThumb.active.background = _coin;
-                    s.horizontalSliderThumb.fixedWidth = 30;
-                    s.horizontalSliderThumb.fixedHeight = 30;
-                    s.horizontalSliderThumb.margin = new RectOffset(0, 0, -7, 0);
+                    s.horizontalSliderThumb.fixedWidth = 34;
+                    s.horizontalSliderThumb.fixedHeight = 34;
+                    s.horizontalSliderThumb.margin = new RectOffset(0, 0, -9, 0);
                 }
                 if (_scrollTrack != null && _scrollThumb != null)
                 {
@@ -171,7 +185,10 @@ namespace DanGian.Game
             st.active.background = active ?? normal;
             st.focused.background = normal;
             st.border = new RectOffset(14, 14, 14, 14);
-            st.padding = new RectOffset(14, 14, 6, 8);
+            // Đệm khớp UiLayout.ButtonPadX/Y (test bố cục đo chữ theo đúng số này): phông Taviraj dòng cao,
+            // nên đệm dọc mỏng để chữ cỡ 18 vừa nút cao 44.
+            int px = (int)(UiLayout.ButtonPadX / 2), py = (int)(UiLayout.ButtonPadY / 2);
+            st.padding = new RectOffset(px, px, py - 1, py + 1);
             st.normal.textColor = st.focused.textColor = st.hover.textColor = st.active.textColor = text;
             st.fontStyle = FontStyle.Bold;
             st.alignment = TextAnchor.MiddleCenter;
@@ -208,6 +225,32 @@ namespace DanGian.Game
             }
         }
 
+        /// <summary>Nút vàng hoè chữ mực: hành động chính trên bàn bài (Đánh).</summary>
+        public static GUIStyle Gold
+        {
+            get
+            {
+                if (_goldStyle != null) return _goldStyle;
+                _goldStyle = new GUIStyle(Skin.button);
+                Load();
+                if (_gold != null) SetButton(_goldStyle, _gold, _goldActive, Than);
+                return WithFont(_goldStyle, _bold);
+            }
+        }
+
+        /// <summary>Nút son chữ giấy: lời hô (Chưng!).</summary>
+        public static GUIStyle Call
+        {
+            get
+            {
+                if (_callStyle != null) return _callStyle;
+                _callStyle = new GUIStyle(Skin.button);
+                Load();
+                if (_son != null) SetButton(_callStyle, _son, _sonActive, Panel);
+                return WithFont(_callStyle, _bold);
+            }
+        }
+
         /// <summary>Nút đã khoá (màu đất nhạt).</summary>
         public static Texture2D? OffButton { get { Load(); return _btnOff; } }
 
@@ -241,7 +284,7 @@ namespace DanGian.Game
             }
         }
 
-        /// <summary>Chữ tiêu đề phông Alegreya SC, không đổ bóng.</summary>
+        /// <summary>Chữ tiêu đề thư pháp (Charmonman), không đổ bóng.</summary>
         public static void DisplayText(Rect r, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter)
         {
             var st = WithFont(new GUIStyle(Skin.label) { fontSize = size, alignment = align, wordWrap = false, fontStyle = FontStyle.Bold }, DisplayFont);
@@ -266,7 +309,7 @@ namespace DanGian.Game
         private static GUIStyle IconStyle => _iconStyle ??= new GUIStyle(Secondary)
         {
             imagePosition = ImagePosition.ImageLeft,
-            padding = new RectOffset(10, 14, 8, 8),
+            padding = new RectOffset(10, 14, 6, 6),
         };
 
         /// <summary>
@@ -281,7 +324,7 @@ namespace DanGian.Game
             var full = new Rect(0, 0, w, h);
             if (_paper != null) GUI.DrawTextureWithTexCoords(full, _paper, new Rect(0, 0, w / 512f, h / 512f));
             else GUI.Box(full, GUIContent.none);
-            if (_drum != null)
+            if (_drum != null && alpha > 0f)
             {
                 float size = Mathf.Max(w, h) * 1.05f;
                 var r = drum ?? new Rect(w / 2 - size / 2, h / 2 - size / 2, size, size);
@@ -302,21 +345,83 @@ namespace DanGian.Game
         public static void Corners(float w, float h, float size = 200f)
         {
             Load();
-            if (_corner == null) return;
+            if (_corner == null || size <= 0f) return;
             GUI.DrawTexture(new Rect(0, h - size, size, size), _corner);
             GUI.DrawTextureWithTexCoords(new Rect(w - size, h - size, size, size), _corner, new Rect(1, 0, -1, 1));
         }
 
-        /// <summary>Cuốn thư (tấm thư hai đầu trục cuộn) có tên màn ở giữa, chữ mực.</summary>
+        /// <summary>
+        /// Tiêu đề màn viết thư pháp (Charmonman), dấu son "Dân Gian" ngay sau chữ (ô dấu tính ở UiLayout.TitleSeal).
+        /// Thay cho cuốn thư của bản 3.
+        /// </summary>
         public static void Banner(Rect r, string text, int fontSize = 40)
         {
             Load();
-            if (_banner != null) GUI.DrawTexture(r, _banner);
-            var st = new GUIStyle(Title) { fontSize = fontSize };
-            GUI.Label(new Rect(r.x, r.y + r.height * 0.12f, r.width, r.height * 0.72f), text, st);
+            GUI.Label(r, text, new GUIStyle(Title) { fontSize = fontSize });
+            var seal = UiLayout.TitleSeal(new Box(r.x, r.y, r.width, r.height), text, fontSize);
+            if (_seal != null) GUI.DrawTexture(Gui.R(seal), _seal);
         }
 
-        /// <summary>Đường kẻ chỉ vàng có hoa thị ở giữa.</summary>
+        /// <summary>Tranh trang trí (cành đào, câu đối, bình hoa...) vẽ vừa ô, giữ tỉ lệ.</summary>
+        public static void Decor(Rect r, string name)
+        {
+            if (!Decors.TryGetValue(name, out var t)) Decors[name] = t = Tex(name);
+            if (t != null) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit);
+        }
+
+        /// <summary>
+        /// Thanh trượt: rãnh viền mực, phần đã kéo tô lục, núm là đồng tiền lỗ vuông. Ô bấm cao 44 cho dễ chạm,
+        /// thanh nằm giữa theo chiều dọc.
+        /// </summary>
+        public static float Slider(Rect touch, float value)
+        {
+            Load();
+            var bar = new Rect(touch.x + 8, touch.y + touch.height / 2 - 8, touch.width - 16, 16);
+            if (_track != null) GUI.DrawTexture(bar, _track);
+            if (_trackFill != null && value > 0.001f)
+                GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(value), bar.height), _trackFill, ScaleMode.StretchToFill);
+            _sliderBare ??= new GUIStyle(Skin.horizontalSlider) { normal = { background = null }, hover = { background = null }, active = { background = null } };
+            return GUI.HorizontalSlider(bar, value, 0f, 1f, _sliderBare, Skin.horizontalSliderThumb);
+        }
+
+        /// <summary>
+        /// Ô thoại kiểu tranh: giấy viền mực bo tròn, đuôi nhọn chỉ vào người nói. Lời hô (Chưng!, Ù!) trên giấy đỏ,
+        /// chữ thư pháp màu giấy. Vị trí tính ở UiLayout.PlaceBubble. <paramref name="alpha"/> để mờ dần khi tắt.
+        /// </summary>
+        public static void Bubble(UiLayout.SpeechBubble b, string text, bool call, float alpha = 1f)
+        {
+            Load();
+            var old = GUI.color;
+            GUI.color = new Color(1, 1, 1, alpha);
+            var bg = call ? _bubbleCall : _bubble;
+            var rect = Gui.R(b.Box);
+            if (bg != null)
+            {
+                var st = new GUIStyle { normal = { background = bg }, border = new RectOffset(28, 28, 26, 26) };
+                if (Event.current.type == EventType.Repaint) st.Draw(rect, false, false, false, false);
+            }
+            else GUI.Box(rect, GUIContent.none);
+            var tail = call ? _tailCall : _tail;
+            if (tail != null && b.TailLength > 4f)
+            {
+                // Ảnh đuôi hướng xuống, chân ở giữa mép trên: xoay quanh chân cho mũi chỉ vào người nói.
+                var keep = GUI.matrix;
+                float dx = b.TipX - b.BaseX, dy = b.TipY - b.BaseY;
+                float ang = Mathf.Atan2(-dx, dy) * Mathf.Rad2Deg;
+                var pivot = new Vector2(b.BaseX, b.BaseY);
+                GUIUtility.RotateAroundPivot(ang, pivot * Gui.Scale);
+                float len = b.TailLength + 2f, tw = Mathf.Min(26f, 12f + len * 0.25f);
+                GUI.DrawTexture(new Rect(b.BaseX - tw / 2, b.BaseY - 6f, tw, len + 6f), tail, ScaleMode.StretchToFill);
+                GUI.matrix = keep;
+            }
+            var style = call
+                ? _bubbleCallText ??= WithFont(new GUIStyle(Skin.label) { fontSize = (int)UiLayout.BubbleCallFont, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = Panel } }, DisplayFont)
+                : _bubbleText ??= WithFont(new GUIStyle(Skin.label) { fontSize = (int)UiLayout.BubbleFont, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = Than } }, BoldFont);
+            GUI.Label(rect, text, style);
+            GUI.color = old;
+        }
+
+        /// <summary>Đường chỉ mực có hình thoi son ở giữa.</summary>
         public static void Divider(Rect r)
         {
             Load();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sinh bộ đồ hoạ giao diện phong cách dân gian Việt Nam (tranh Đông Hồ, trống đồng Đông Sơn).
+"""Sinh mặt trống đồng Đông Sơn (nền menu), hoa sen góc và lớp mờ. Phần còn lại của giao diện: tools/build_dongho_art.py.
 
 Cách dùng:  python3 -I tools/build_folk_ui.py [thư_mục_ra]
 Mặc định ghi vào unity/Assets/DanGian/Resources/DanGian/UI/.
@@ -415,27 +415,11 @@ def solid(color, a=255, size=8):
 
 
 def main():
-    save(paper(), "paper.jpg")
+    # Từ 23/12 (giao diện kiểu tranh Đông Hồ): giấy, khung, nút, thanh trượt, đường chỉ, biểu tượng do
+    # tools/build_dongho_art.py vẽ. Script này chỉ còn sinh mặt trống đồng (nền menu), hoa sen góc và lớp mờ.
     save(drum(), "drum.png")
-    save(frame(), "frame.png")
-    # Nút chính (chàm dịu): thường / di chuột / bấm. Nút phụ (giấy viền mực). Bật-tắt: đang chọn dùng nút chính,
-    # không chọn là nút giấy mờ chữ nhạt (trước đây hai màu đỏ / chàm, dễ nhầm cái nào đang chọn).
-    save(button(CHAM2, CHAM2_A), "button.png")
-    save(button(CHAM2_A, INK), "button_active.png")
-    save(button(PANEL, (120, 110, 100)), "button_ghost.png")
-    save(button((222, 226, 226), CHAM2_A), "button_ghost_active.png")
-    save(button(PAPER, (190, 180, 165), alpha=200), "button_unsel.png")
-    save(button((214, 206, 190), (190, 180, 165)), "button_off.png")
-    save(banner(), "banner.png")
-    save(divider(), "divider.png")
-    save(icon_back(), "icon_back.png")
-    save(icon_close(), "icon_close.png")
-    save(scroll_track(), "scroll_track.png")
-    save(scroll_thumb(), "scroll_thumb.png")
     save(corner(), "corner.png")
     save(disc(), "disc.png")
-    save(coin(), "coin.png")
-    save(track(), "track.png")
     save(solid(THAN, 215), "shade.png")
 
 

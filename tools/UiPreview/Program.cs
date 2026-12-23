@@ -47,6 +47,9 @@ foreach (var (sw, sh, sname) in screens)
     string ArtKey(UiLayout.Game g) => g == UiLayout.Game.CoTuong ? "cotuong:" + pieceKey : "tamcuc:" + cardKey;
 
     void Back(Box b, string t = "Trở lại") => ops.Add(Op("back", b, t, 18));
+    string BoxText(Box b) => string.Join(",", new[] { b.X, b.Y, b.W, b.H }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    void Banner(Box b, string t, float size) => ops.Add(Op("banner", b, t, size, BoxText(UiLayout.TitleSeal(b, t, size))));
+    void Decor(Box b, string name) => ops.Add(Op("decor", b, "", 0, name));
 
     var m = UiLayout.Menu(w, h);
     ops.Add(Op("backdrop_drum", m.Drum, "", 0, "0.4"));
@@ -71,7 +74,7 @@ foreach (var (sw, sh, sname) in screens)
         var gp = UiLayout.GameScreen(w, h, g);
         ops.Add(Op("backdrop", new Box(0, 0, w, h)));
         Back(gp.Back, "Về menu");
-        ops.Add(Op("banner", gp.Banner, UiLayout.GameName(g), 40));
+        Banner(gp.Banner, UiLayout.GameName(g), 40);
         ops.Add(Op("frame", gp.Panel));
         ops.Add(Op("art", gp.Art, "", 0, ArtKey(g)));
         ops.Add(Op("muted_center", gp.Footer, "Sức bot: Cao thủ · đổi trong Cài đặt", 15));
@@ -87,26 +90,33 @@ foreach (var (sw, sh, sname) in screens)
     }
 
     var s = UiLayout.Settings(w, h, 4);
-    ops.Add(Op("backdrop", new Box(0, 0, w, h)));
+    ops.Add(Op("backdrop_plain", new Box(0, 0, w, h)));
+    Decor(s.DecorCoupletLeft, "couplet_left"); Decor(s.DecorCoupletRight, "couplet_right");
+    Decor(s.DecorDao, "dao_branch"); Decor(s.DecorMai, "mai_branch");
     Back(s.Back);
-    ops.Add(Op("banner", s.Banner, "Cài đặt", 40));
+    Banner(s.Banner, "Cài đặt", 40);
     ops.Add(Op("frame", s.Panel));
-    ops.Add(Op("big", s.BotHeader, "Sức bot", 22));
+    ops.Add(Op("big", s.BotHeader, UiLayout.SettingsBotHeader, 22));
     string[] lv = { "Dễ", "Vừa", "Khó", "Cao thủ" };
-    for (int i = 0; i < 4; i++) ops.Add(Op(i == 3 ? "button" : "toggle_off", s.BotLevels[i], lv[i]));
-    ops.Add(Op("big", s.SoundHeader, "Âm thanh", 22));
-    ops.Add(Op("label_mid", s.SfxLabel, "Hiệu ứng")); ops.Add(Op("slider", s.Sfx, "", 0, "0.8"));
-    ops.Add(Op("label_mid", s.MusicLabel, "Nhạc nền")); ops.Add(Op("slider", s.Music, "", 0, "0.5"));
-    ops.Add(Op("big", s.BoardHeader, "Bàn chơi", 22));
-    ops.Add(Op("ghost", s.TamCucView, "Tam cúc: nhìn 3D"));
+    for (int i = 0; i < 4; i++) ops.Add(Op(i == 2 ? "button" : "toggle_off", s.BotLevels[i], lv[i]));
+    ops.Add(Op("divider", new Box(s.BotBar.X, (s.BotBar.Bottom + s.MusicLabel.Y) / 2 - s.BotBar.W / 30, s.BotBar.W, s.BotBar.W / 15)));
+    ops.Add(Op("big", s.MusicLabel, "Nhạc nền", 20)); ops.Add(Op("slider", s.Music, "", 0, "0.7"));
+    ops.Add(Op("big", s.SfxLabel, "Tiếng hiệu ứng", 20)); ops.Add(Op("slider", s.Sfx, "", 0, "0.85"));
+    ops.Add(Op("divider", new Box(s.BotBar.X, (s.SfxLabel.Bottom + s.BoardHeader.Y) / 2 - s.BotBar.W / 30, s.BotBar.W, s.BotBar.W / 15)));
+    ops.Add(Op("big", s.BoardHeader, UiLayout.SettingsViewHeader, 22));
+    for (int i = 0; i < s.Views.Length; i++) ops.Add(Op(i == 0 ? "button" : "toggle_off", s.Views[i], UiLayout.SettingsViewNames[i]));
     Page("settings");
 
     foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
     {
         var it = UiLayout.Intro(w, h);
-        ops.Add(Op("backdrop", new Box(0, 0, w, h)));
+        ops.Add(Op("backdrop_plain", new Box(0, 0, w, h)));
+        Decor(it.DecorDao, "dao_vase"); Decor(it.DecorMai, "mai_pot");
         Back(it.Back, "Về menu");
-        ops.Add(Op("banner", it.Banner, "Giới thiệu", 40));
+        Banner(it.Banner, "Giới thiệu", 40);
+        ops.Add(Op("epigraph", it.Epigraph1, UiLayout.IntroEpigraph[0], UiLayout.IntroEpigraphFont));
+        ops.Add(Op("epigraph", it.Epigraph2, UiLayout.IntroEpigraph[1], UiLayout.IntroEpigraphFont));
+        ops.Add(Op("muted_center", it.EpigraphBy, UiLayout.IntroEpigraphBy, 15));
         ops.Add(Op("frame", it.Panel));
         ops.Add(Op(g == UiLayout.Game.CoTuong ? "button" : "toggle_off", it.TabCoTuong, "Cờ tướng"));
         ops.Add(Op(g == UiLayout.Game.TamCuc ? "button" : "toggle_off", it.TabTamCuc, "Tam cúc"));
@@ -124,7 +134,7 @@ foreach (var (sw, sh, sname) in screens)
         var c = UiLayout.Collection(w, h);
         ops.Add(Op("backdrop", new Box(0, 0, w, h)));
         Back(c.Back);
-        ops.Add(Op("banner", c.Banner, "Bộ sưu tập", 36));
+        Banner(c.Banner, "Bộ sưu tập", 36);
         ops.Add(Op("frame", c.Panel));
         ops.Add(Op(kind == UiLayout.GridKind.Cards ? "button" : "toggle_off", c.TabCards, "Bài Tam cúc"));
         ops.Add(Op(kind == UiLayout.GridKind.Pieces ? "button" : "toggle_off", c.TabPieces, "Cờ tướng"));
@@ -141,7 +151,7 @@ foreach (var (sw, sh, sname) in screens)
     ops.Add(Op("big_right", r.Timer, "Còn 42 giây", 22));
     ops.Add(Op("bar", r.Bar, "", 0, "0.7"));
     Grid(r.View, UiLayout.GridKind.Cards, false);
-    string[] bots = { "Bot Đông: đã sẵn sàng", "Bot Bắc: đang chọn...", "Bot Tây: đã sẵn sàng" };
+    string[] bots = { "Ông đồ: đã sẵn sàng", "Cô Ba: đang chọn...", "Bà cụ: đã sẵn sàng" };
     for (int i = 0; i < 3; i++) ops.Add(Op("label_mid", r.Bots[i], bots[i], 16));
     ops.Add(Op("button", r.Ready, "Sẵn sàng", 20));
     Page("ready");
@@ -165,7 +175,22 @@ foreach (var (sw, sh, sname) in screens)
         ops.Add(Op(sheet ? "button" : "ghost", th.Menu, "Menu"));
         ops.Add(Op("status", th.Status, "Phủ quan · 120/150 điểm · ván 3/3 · mạng 3\nLượt bạn: ra 3 lá (chặn hoặc úp)", 16, "cham"));
         ops.Add(Op("score", th.Score, UiLayout.TamCucScoreSample, 16));
-        ops.Add(Op("message", th.Message, "Bot Phải ăn lượt 2 (đôi Xe đỏ).", 17));
+        ops.Add(Op("message", th.Message, "Ông đồ ăn lượt 2 (Đôi Xe đỏ).", 17));
+        if (!sheet)
+        {
+            // Ô thoại của ba người máy, đầu ở chỗ ước chừng như bàn 3D (docs/scene-check); tránh thanh trên, lời nhắn, tay bài.
+            var avoid = new List<Box> { new Box(0, 0, w, th.Bar.Bottom + 6), th.Message, new Box(w * 0.22f, h * 0.6f, w * 0.56f, h * 0.4f) };
+            foreach (var (hx, hy, line, call) in new[] { (w * 0.2f, h * 0.4f, "Thôi, úp vậy…", false), (w * 0.5f, h * 0.2f, "Chưng!", true), (w * 0.8f, h * 0.4f, "Ối giời, thật à?", false) })
+            {
+                var bb = UiLayout.PlaceBubble(w, h, hx, hy, line, call, avoid);
+                ops.Add(Op("dot", new Box(hx - 5, hy - 5, 10, 10)));
+                ops.Add(Op(call ? "bubble_call" : "bubble", bb.Box, line, call ? UiLayout.BubbleCallFont : UiLayout.BubbleFont,
+                    string.Join(",", new[] { bb.BaseX, bb.BaseY, bb.TipX, bb.TipY }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+                avoid.Add(bb.Box);
+            }
+            ops.Add(Op("gold", new Box(w / 2 + 90, h * 0.6f - 70, 170, 46), "Đánh →"));
+            ops.Add(Op("call", new Box(w - 190, h * 0.6f - 80, 170, 80), "Chưng!", 22));
+        }
         if (sheet)
         {
             ops.Add(Op("frame", th.Sheet));

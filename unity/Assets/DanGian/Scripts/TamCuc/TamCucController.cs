@@ -40,7 +40,8 @@ namespace DanGian.Game
         // góc dọc suy ra từ đó rồi kẹp lại (màn rất dài thì góc ngang rộng hơn, màn vuông thì hẹp lại).
         private static readonly Vector3 CamPos = new Vector3(0, 5.6f, -7.0f), CamLook = new Vector3(0, 0.85f, -0.5f);
         private const float CamHFov = 84f, CamVFovMin = 55f, CamVFovMax = 72f;
-        private static readonly string[] SeatName = { "Bạn", "Bot phải", "Bot trên", "Bot trái" };
+        /// <summary>Tên ghế theo người ngồi (FolkLook): ông đồ bên phải, cô Ba ngồi trên, bà cụ bên trái.</summary>
+        private static readonly string[] SeatName = { "Bạn", "Ông đồ", "Cô Ba", "Bà cụ" };
 
         /// <summary>Đặt trước khi Start: true = chế độ Hành trình.</summary>
         public bool RunMode { get; set; }
@@ -96,6 +97,12 @@ namespace DanGian.Game
         private int _gatherTo = -1;
         private TamCucCueTracker _cues = new TamCucCueTracker(Me);
         private bool _dealFinished;
+
+        // Lời thoại và nét mặt của ba người máy (TamCucBanter, có test). Mỗi ghế một ô thoại; nét mặt của câu nói
+        // giữ đến hết câu, sau đó đổi tuỳ hứng vài giây một lần.
+        private TamCucBanter _banter = new TamCucBanter(Me, 1);
+        private readonly (string Text, bool Call, float Start, float Until)[] _speech = new (string, bool, float, float)[4];
+        private readonly float[] _moodUntil = new float[4], _nextWhim = new float[4];
 
         private readonly HashSet<int> _selected = new HashSet<int>();
         private IReadOnlyList<PlayOption>? _legal;
@@ -287,6 +294,8 @@ namespace DanGian.Game
         private void NewDeal()
         {
             _cues = new TamCucCueTracker(Me);
+            _banter = new TamCucBanter(Me, (int)(_seed % int.MaxValue) + _gamesPlayed * 7);
+            for (int s = 0; s < 4; s++) { _speech[s] = default; _moodUntil[s] = 0f; _nextWhim[s] = 0f; }
             if (_run != null)
             {
                 _game = _run.StartDeal();
@@ -573,6 +582,49 @@ namespace DanGian.Game
                 if (_folk[s] is not TableFolk f) continue;
                 f.LookAt(toAct == s ? SeatDir[s] * 0.5f : focus);
                 f.SetThinking(toAct == s);
+                // Nét mặt tuỳ hứng lúc không nói gì.
+                if (Time.time >= _moodUntil[s] && Time.time >= _nextWhim[s])
+                {
+                    f.SetMood(_banter.IdleMood(s));
+                    _nextWhim[s] = Time.time + Random.Range(3.5f, 7.5f);
+                }
+            }
+        }
+
+        /// <summary>Một câu thoại: đổi nét mặt người nói, hiện ô thoại (nếu có chữ) trong <see cref="BanterLine.Seconds"/> giây.</summary>
+        private void Speak(BanterLine line)
+        {
+            int s = line.Seat;
+            if (s <= 0 || s >= 4) return;
+            _folk[s]?.SetMood(line.Mood);
+            _moodUntil[s] = Time.time + line.Seconds + 0.6f;
+            if (line.HasText) _speech[s] = (line.Text, line.IsCall, Time.time, Time.time + line.Seconds);
+        }
+
+        /// <summary>
+        /// Ô thoại cạnh đầu ba người máy (chỉ ở bàn 3D). Vị trí: UiLayout.PlaceBubble, tránh thanh trên, lời nhắn,
+        /// bảng hành động, tay bài và các ô thoại khác. Mờ dần 0,4 giây cuối.
+        /// </summary>
+        private void DrawBubbles(UiLayout.TamCucHudPage hud)
+        {
+            if (_flat || _cam == null) return;
+            float w = Gui.Width, h = Gui.Height;
+            var avoid = new List<Box> { new Box(0, 0, w, hud.Bar.Bottom + 6) };
+            if (_message.Length > 0 && Time.time - _messageAt < 4.5f) avoid.Add(hud.Message);
+            float handTop = Gui.ToGui(_cam.WorldToScreenPoint(HandTopWorld())).y - 84f;
+            avoid.Add(new Box(w * 0.22f, handTop, w * 0.56f, h - handTop));
+            foreach (var r in _uiRects) avoid.Add(new Box(r.x, r.y, r.width, r.height));
+            for (int s = 1; s < 4; s++)
+            {
+                var sp = _speech[s];
+                if (sp.Text == null || Time.time >= sp.Until || _folk[s] is not TableFolk f) continue;
+                var head = _cam.WorldToScreenPoint(f.HeadTop);
+                if (head.z <= 0f) continue;
+                var g = Gui.ToGui(head);
+                var b = UiLayout.PlaceBubble(w, h, g.x, g.y, sp.Text, sp.Call, avoid);
+                float alpha = Mathf.Clamp01((sp.Until - Time.time) / 0.4f) * Mathf.Clamp01((Time.time - sp.Start) / 0.12f);
+                FolkUi.Bubble(b, sp.Text, sp.Call, alpha);
+                avoid.Add(b.Box);
             }
         }
 
@@ -642,6 +694,7 @@ namespace DanGian.Game
         private void Process(TamCucEvent e)
         {
             Audio.Play(_cues.For(e));
+            foreach (var line in _banter.For(e)) Speak(line);
             switch (e)
             {
                 case CardsPlayedEvent p:
@@ -824,6 +877,7 @@ namespace DanGian.Game
 
             if (_menuOpen) DrawMenuSheet(h);
             else if (_game.Phase == GamePhase.Playing && view.ToAct == Me && CanAct) DrawActions(w);
+            if (!_menuOpen) DrawBubbles(p);
         }
 
         private static GUIStyle? _messageStyle;
@@ -860,7 +914,7 @@ namespace DanGian.Game
                     Layout();
                 }
                 GUI.enabled = play != null;
-                if (GUI.Button(new Rect(r.x + 360, r.y + 8, 170, 46), "Đánh →")) PlaySelected(false, false);
+                if (GUI.Button(new Rect(r.x + 360, r.y + 8, 170, 46), "Đánh →", FolkUi.Gold)) PlaySelected(false, false);
                 GUI.enabled = true;
                 // Gợi ý vuốt nằm trong tấm giấy (trước đây chữ trắng ngay trên chiếu: chiếu màu cói thì không đọc được).
                 GUI.Label(new Rect(r.x, r.y + 56, r.width, 24), "vuốt trái để úp · vuốt phải để đánh", new GUIStyle(FolkUi.Caption) { normal = { textColor = FolkUi.Muted } });
@@ -871,7 +925,7 @@ namespace DanGian.Game
             if (chungOptions.Count > 0)
             {
                 var cr = Ui(new Rect(w - 190, y - 10, 170, 80));
-                if (GUI.Button(cr, "CHƯNG!"))
+                if (GUI.Button(cr, "Chưng!", FolkUi.Call))
                 {
                     var chosen = FindOption(false, true);
                     if (chosen != null) PlaySelected(false, true);
@@ -880,7 +934,7 @@ namespace DanGian.Game
                         // Chưa chọn đúng bộ: chọn sẵn bộ chưng đầu tiên, bấm lần nữa để chưng.
                         _selected.Clear();
                         foreach (var c in chungOptions[0].Cards) _selected.Add(c.Id);
-                        Say("Đã chọn bộ chưng " + chungOptions[0] + ". Bấm CHƯNG! lần nữa để chưng.");
+                        Say("Đã chọn bộ chưng " + chungOptions[0] + ". Bấm Chưng! lần nữa để chưng.");
                         Audio.Play(SoundCue.CardPick);
                         Layout();
                     }

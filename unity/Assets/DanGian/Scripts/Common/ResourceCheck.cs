@@ -15,10 +15,16 @@ namespace DanGian.Game
     {
         public static readonly string[] UiNames =
         {
-            "paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade",
-            "button", "button_active", "button_ghost", "button_ghost_active",
-            "button_unsel", "button_off", "icon_back", "icon_close", "coin", "track", "scroll_track", "scroll_thumb",
+            "paper", "drum", "disc", "frame", "divider", "corner", "shade",
+            "button", "button_active", "button_ghost", "button_ghost_active", "button_gold", "button_gold_active",
+            "button_son", "button_son_active", "button_unsel", "button_off", "icon_back", "icon_close",
+            "coin", "track", "track_fill", "scroll_track", "scroll_thumb", "seal",
+            "bubble", "bubble_call", "tail", "tail_call",
+            "dao_branch", "mai_branch", "dao_vase", "mai_pot", "couplet_left", "couplet_right",
         };
+
+        /// <summary>Bảy nét mặt người chơi máy (FolkMood), Resources/DanGian/TamCuc/Folk/face_0..6.</summary>
+        public const int FaceCount = 7;
 
         /// <summary>Ảnh khung cảnh bàn Tam cúc 3D (tools/build_tamcuc_scene.py).</summary>
         public static readonly string[] SceneNames = { "mat", "floor", "couplet_left", "couplet_right" };
@@ -28,6 +34,7 @@ namespace DanGian.Game
         {
             foreach (var n in UiNames) yield return "DanGian/UI/" + n;
             foreach (var n in SceneNames) yield return "DanGian/TamCuc/Scene/" + n;
+            for (int i = 0; i < FaceCount; i++) yield return "DanGian/TamCuc/Folk/face_" + i;
             yield return "DanGian/TamCuc/Skins/covers";
             yield return "DanGian/TamCuc/Skins/mask";
             foreach (var s in TamCucCardSkins.All) yield return "DanGian/TamCuc/Skins/" + s.Key;

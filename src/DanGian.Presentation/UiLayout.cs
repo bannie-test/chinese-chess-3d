@@ -20,7 +20,8 @@ namespace DanGian.Presentation
 
     /// <summary>
     /// Ba phông của giao diện (nằm ở Resources/DanGian/Fonts, giấy phép SIL OFL):
-    /// Body = Alegreya Medium, Bold = Alegreya Bold (nút, tiêu đề mục), Display = Alegreya SC Bold (tên trò, tiêu đề).
+    /// Body = Taviraj Medium, Bold = Taviraj Bold (nút, tiêu đề mục): chữ có chân hình nêm như chữ in sách cũ;
+    /// Display = Charmonman Bold (tên trò, tiêu đề, câu đối): nét bút lông như chữ ông đồ viết quốc ngữ.
     /// Auto: nút và chữ từ cỡ 22 dùng Bold, còn lại Body.
     /// </summary>
     public enum FontKind { Auto, Body, Bold, Display }
@@ -68,6 +69,13 @@ namespace DanGian.Presentation
         public const float MinTouch = 44f;
 
         public const float ScrollBarW = 22f;
+
+        /// <summary>
+        /// Đệm trong của nút (FolkUi.SetButton dùng đúng các số này): trái+phải 32, trên+dưới 12.
+        /// Phông Taviraj có dòng cao (1,71 cỡ chữ, vì chừa chỗ cho dấu tiếng Thái), nên đệm dọc phải mỏng
+        /// để chữ cỡ 18 vẫn vừa nút cao 44.
+        /// </summary>
+        public const float ButtonPadX = 32f, ButtonPadY = 12f;
 
         /// <summary>Tỉ lệ từ điểm giao diện sang pixel: luôn vừa cả chiều cao 720 lẫn chiều rộng 1100.</summary>
         public static float Scale(float screenW, float screenH)
@@ -235,8 +243,8 @@ namespace DanGian.Presentation
             var p = new ReadyPage { Panel = new Box(20, 14, w - 40, h - 28) };
             var inner = p.Panel.Inset(FramePadX, FramePadY);
             p.Leave = new Box(inner.X, inner.Y, 140, 48);
-            p.Timer = new Box(inner.Right - 170, inner.Y + 7, 170, 34);
-            p.Title = new Box(p.Leave.Right + 16, inner.Y + 7, p.Timer.X - 10 - (p.Leave.Right + 16), 34);
+            p.Timer = new Box(inner.Right - 170, inner.Y + 3, 170, 42);
+            p.Title = new Box(p.Leave.Right + 16, inner.Y + 3, p.Timer.X - 10 - (p.Leave.Right + 16), 42);
             p.Bar = new Box(inner.X, p.Leave.Bottom + 8, inner.W, 10);
             p.Ready = new Box(inner.Right - 220, inner.Bottom - 54, 220, 54);
             float bw = Math.Min(230f, (p.Ready.X - 16 - inner.X) / Math.Max(1, bots));
@@ -300,8 +308,8 @@ namespace DanGian.Presentation
             float th = LineHeight(MenuTitleFont, FontKind.Display);
             p.Title = new Box(w / 2 - 320, 4, 640, th);
             p.Divider = new Box(w / 2 - 210, p.Title.Bottom, 420, 24);
-            p.Subtitle = new Box(w / 2 - 320, p.Divider.Bottom, 640, 26);
-            p.Footer = new Box(w / 2 - 320, h - 32, 640, 24);
+            p.Subtitle = new Box(w / 2 - 320, p.Divider.Bottom, 640, LineHeight(17));
+            p.Footer = new Box(w / 2 - 320, h - 4 - LineHeight(15), 640, LineHeight(15));
             const float bw = 190, bh = 50, gap = 16;
             float by = p.Footer.Y - 8 - bh;
             float bx = w / 2 - (3 * bw + 2 * gap) / 2;
@@ -326,7 +334,7 @@ namespace DanGian.Presentation
             c.Card = card;
             var text = card.Inset(FramePadX, FramePadY);
             c.Play = new Box(text.X + text.W / 2 - 100, text.Bottom - 50, 200, 50);
-            float tagH = LineHeight(17);
+            float tagH = 2 * LineHeight(17);
             c.Tagline = new Box(text.X, c.Play.Y - 12 - tagH, text.W, tagH);
             float nameH = LineHeight(GameNameFont, FontKind.Display);
             c.Name = new Box(text.X, c.Tagline.Y - nameH, text.W, nameH);
@@ -394,7 +402,7 @@ namespace DanGian.Presentation
             float ph = Math.Min(h - top - 14, 2 * FramePadY + Math.Max(320f, content));
             p.Panel = new Box(w / 2 - pw / 2, top, pw, ph);
             var inner = p.Panel.Inset(FramePadX, FramePadY);
-            p.Footer = new Box(inner.X, inner.Bottom - 24, artW, 24);
+            p.Footer = new Box(inner.X, inner.Bottom - LineHeight(15), artW, LineHeight(15));
             p.Art = new Box(inner.X, inner.Y, artW, p.Footer.Y - 8 - inner.Y);
             float rx = inner.X + artW + colGap;
             p.Text = new Box(rx, inner.Y, colW, textH);
@@ -411,87 +419,160 @@ namespace DanGian.Presentation
             return p;
         }
 
+        /// <summary>
+        /// Con dấu son "Dân Gian" đặt ngay sau chữ tiêu đề (thư pháp) trong ô tiêu đề, như dấu triện cạnh chữ ông đồ.
+        /// Nằm trọn trong ô tiêu đề để không đụng nút Trở lại.
+        /// </summary>
+        public static Box TitleSeal(Box banner, string title, float fontSize)
+        {
+            float s = (float)Math.Round(fontSize * 0.95f);
+            float tw = TextWidth(title, fontSize, FontKind.Display);
+            float x = Math.Min(banner.X + banner.W / 2 + tw / 2 + 6, banner.Right - s);
+            return new Box(x, banner.Y + banner.H / 2 - s * 0.75f, s, s);
+        }
+
+        /// <summary>Tỉ lệ rộng/cao của ảnh trang trí (khớp tools/build_dongho_art.py).</summary>
+        public const float BranchAspect = 480f / 300f, CoupletAspect = 150f / 800f, PlantAspect = 340f / 880f;
+
         // ------------------------------------------------------------------ Cài đặt
 
+        public const string SettingsBotHeader = "Sức chơi của bot", SettingsViewHeader = "Góc nhìn bàn Tam cúc";
+        public static readonly string[] SettingsViewNames = { "3D · ngồi quanh chiếu", "2D · nhìn từ trên" };
+
+        /// <summary>
+        /// Màn Cài đặt kiểu tranh Đông Hồ (bản duyệt docs/mockups/tet-dong-ho/caidat.png): tờ giấy cài đặt ở giữa,
+        /// đôi câu đối đỏ treo hai bên ("Thiên tăng tuế nguyệt..." bên phải là vế trên), cành đào vắt góc trái,
+        /// cành mai góc phải, phủ lên đầu câu đối. Các phần "decor.*" chỉ để nhìn, được phép chồng lên nhau
+        /// nhưng không được đè lên tờ giấy, nút hay tiêu đề.
+        /// </summary>
         public sealed class SettingsPage
         {
-            public Box Back, Banner, Panel, BotHeader, BotBar, SoundHeader, SfxLabel, Sfx, MusicLabel, Music, BoardHeader, TamCucView;
+            public Box Back, Banner, Seal, Panel, BotHeader, BotBar, SfxLabel, Sfx, MusicLabel, Music, BoardHeader;
+            public Box DecorCoupletLeft, DecorCoupletRight, DecorDao, DecorMai;
             public Box[] BotLevels = Array.Empty<Box>();
+            public Box[] Views = Array.Empty<Box>();
             public IEnumerable<Part> Parts()
             {
                 yield return new Part("back", Back, true, "Trở lại", 18);
                 yield return new Part("banner", Banner, false, "Cài đặt", 40, FontKind.Display);
+                yield return new Part("seal", Seal);
                 yield return new Part("panel", Panel);
-                yield return new Part("bot.header", BotHeader, false, "Sức bot", 22, FontKind.Bold);
+                yield return new Part("bot.header", BotHeader, false, SettingsBotHeader, 22, FontKind.Bold);
                 for (int i = 0; i < BotLevels.Length; i++) yield return new Part("bot" + i, BotLevels[i], true, "Cao thủ", 18);
-                yield return new Part("sound.header", SoundHeader, false, "Âm thanh", 22, FontKind.Bold);
-                yield return new Part("sfx.label", SfxLabel, false, "Hiệu ứng", 18);
-                yield return new Part("sfx", Sfx, true);
-                yield return new Part("music.label", MusicLabel, false, "Nhạc nền", 18);
+                yield return new Part("music.label", MusicLabel, false, "Nhạc nền", 20, FontKind.Bold);
                 yield return new Part("music", Music, true);
-                yield return new Part("board.header", BoardHeader, false, "Bàn chơi", 22, FontKind.Bold);
-                yield return new Part("tamcuc.view", TamCucView, true, "Tam cúc: nhìn 2D từ trên", 18);
+                yield return new Part("sfx.label", SfxLabel, false, "Tiếng hiệu ứng", 20, FontKind.Bold);
+                yield return new Part("sfx", Sfx, true);
+                yield return new Part("board.header", BoardHeader, false, SettingsViewHeader, 22, FontKind.Bold);
+                for (int i = 0; i < Views.Length; i++) yield return new Part("view" + i, Views[i], true, SettingsViewNames[i], 18);
+                yield return new Part("decor.couplet.left", DecorCoupletLeft);
+                yield return new Part("decor.couplet.right", DecorCoupletRight);
+                yield return new Part("decor.dao", DecorDao);
+                yield return new Part("decor.mai", DecorMai);
             }
         }
 
         public static SettingsPage Settings(float w, float h, int levels)
         {
             var p = new SettingsPage { Back = BackButton(), Banner = PageBanner(w, 460f) };
-            const float pw = 620f;
+            p.Seal = TitleSeal(p.Banner, "Cài đặt", 40);
+            const float pw = 620f, divider = 24f;
             float top = Math.Max(p.Banner.Bottom, p.Back.Bottom) + 4;
             float hh = LineHeight(22, FontKind.Bold);
-            float contentH = hh + 4 + 48 + 14 + hh + 4 + MinTouch + 6 + MinTouch + 14 + hh + 4 + 48;
-            p.Panel = new Box(w / 2 - pw / 2, top, pw, Math.Min(contentH + 2 * FramePadY, h - top - 14));
-            var inner = p.Panel.Inset(FramePadX, FramePadY);
+            float contentH = hh + 6 + 50 + divider + MinTouch + 10 + MinTouch + divider + hh + 6 + 52;
+            p.Panel = new Box(w / 2 - pw / 2, top, pw, Math.Min(contentH + 2 * FramePadY + 8, h - top - 14));
+            var inner = p.Panel.Inset(FramePadX + 8, FramePadY + 4);
             float y = inner.Y;
             Box Row(float height, float gap) { var b = new Box(inner.X, y, inner.W, height); y += height + gap; return b; }
-            p.BotHeader = Row(hh, 4);
-            p.BotBar = Row(48, 14);
+            p.BotHeader = Row(hh, 6);
+            p.BotBar = Row(50, divider);
             p.BotLevels = new Box[levels];
-            float lw = (p.BotBar.W - (levels - 1) * 8) / levels;
-            for (int i = 0; i < levels; i++) p.BotLevels[i] = new Box(p.BotBar.X + i * (lw + 8), p.BotBar.Y, lw, p.BotBar.H);
-            p.SoundHeader = Row(hh, 4);
-            var sfx = Row(MinTouch, 6);
-            var music = Row(MinTouch, 14);
-            p.SfxLabel = new Box(sfx.X, sfx.Y, 120, sfx.H);
-            p.Sfx = new Box(sfx.X + 130, sfx.Y, sfx.W - 130, sfx.H);
-            p.MusicLabel = new Box(music.X, music.Y, 120, music.H);
-            p.Music = new Box(music.X + 130, music.Y, music.W - 130, music.H);
-            p.BoardHeader = Row(hh, 4);
-            p.TamCucView = Row(48, 0);
+            float lw = (p.BotBar.W - (levels - 1) * 12) / levels;
+            for (int i = 0; i < levels; i++) p.BotLevels[i] = new Box(p.BotBar.X + i * (lw + 12), p.BotBar.Y, lw, p.BotBar.H);
+            const float labelW = 190f;
+            var music = Row(MinTouch, 10);
+            var sfx = Row(MinTouch, divider);
+            p.MusicLabel = new Box(music.X, music.Y, labelW, music.H);
+            p.Music = new Box(music.X + labelW + 10, music.Y, music.W - labelW - 10, music.H);
+            p.SfxLabel = new Box(sfx.X, sfx.Y, labelW, sfx.H);
+            p.Sfx = new Box(sfx.X + labelW + 10, sfx.Y, sfx.W - labelW - 10, sfx.H);
+            p.BoardHeader = Row(hh, 6);
+            var views = Row(52, 0);
+            p.Views = new Box[SettingsViewNames.Length];
+            float vw = (views.W - 14) / 2;
+            for (int i = 0; i < p.Views.Length; i++) p.Views[i] = new Box(views.X + i * (vw + 14), views.Y, vw, views.H);
+
+            // Trang trí hai bên tờ giấy.
+            float side = p.Panel.X;
+            float ch = Math.Min(420f, h - p.Panel.Y - 70);
+            float cw = ch * CoupletAspect;
+            float cy = p.Panel.Y + 44;
+            p.DecorCoupletLeft = new Box(side / 2 - cw / 2, cy, cw, ch);
+            p.DecorCoupletRight = new Box(w - side / 2 - cw / 2, cy, cw, ch);
+            float bw = Math.Min(side - 22, 300f), bh = bw / BranchAspect;
+            float by = Math.Max(p.Back.Bottom + 6, cy - bh * 0.5f);
+            p.DecorDao = new Box(8, by, bw, bh);
+            p.DecorMai = new Box(w - 8 - bw, by, bw, bh);
             return p;
         }
 
         // ------------------------------------------------------------------ Giới thiệu: lịch sử và cách chơi
 
+        /// <summary>Câu Kiều đề ở màn Giới thiệu (Nguyễn Du, Truyện Kiều, câu 39–40), viết thư pháp.</summary>
+        public static readonly string[] IntroEpigraph = { "Ngày xuân con én đưa thoi,", "Thiều quang chín chục đã ngoài sáu mươi." };
+        public const string IntroEpigraphBy = "Nguyễn Du, Truyện Kiều";
+        public const float IntroEpigraphFont = 22f;
+
+        /// <summary>
+        /// Màn Giới thiệu (bản duyệt docs/mockups/tet-dong-ho/gioithieu.png): tiêu đề thư pháp có dấu son, câu Kiều,
+        /// cuộn giấy nội dung ở giữa; bình gốm men lam cắm đào bên trái, chậu mai bên phải.
+        /// </summary>
         public sealed class IntroPage
         {
-            public Box Back, Banner, Panel, TabCoTuong, TabTamCuc, Art, View;
+            public Box Back, Banner, Seal, Epigraph1, Epigraph2, EpigraphBy, Panel, TabCoTuong, TabTamCuc, Art, View, DecorDao, DecorMai;
             public IEnumerable<Part> Parts()
             {
                 yield return new Part("back", Back, true, "Về menu", 18);
                 yield return new Part("banner", Banner, false, "Giới thiệu", 40, FontKind.Display);
+                yield return new Part("seal", Seal);
+                yield return new Part("epigraph1", Epigraph1, false, IntroEpigraph[0], IntroEpigraphFont, FontKind.Display);
+                yield return new Part("epigraph2", Epigraph2, false, IntroEpigraph[1], IntroEpigraphFont, FontKind.Display);
+                yield return new Part("epigraph.by", EpigraphBy, false, IntroEpigraphBy, 15);
                 yield return new Part("panel", Panel);
                 yield return new Part("tab.cotuong", TabCoTuong, true, "Cờ tướng", 18);
                 yield return new Part("tab.tamcuc", TabTamCuc, true, "Tam cúc", 18);
                 yield return new Part("art", Art);
                 yield return new Part("view", View);
+                yield return new Part("decor.dao", DecorDao);
+                yield return new Part("decor.mai", DecorMai);
             }
         }
 
         public static IntroPage Intro(float w, float h)
         {
             var p = new IntroPage { Back = BackButton(), Banner = PageBanner(w, 460f) };
-            float pw = Math.Min(1000f, w - 48f);
-            float top = Math.Max(p.Banner.Bottom, p.Back.Bottom) + 4;
+            p.Seal = TitleSeal(p.Banner, "Giới thiệu", 40);
+            float el = LineHeight(IntroEpigraphFont, FontKind.Display);
+            float ew = Math.Min(620f, w - 2 * (p.Back.Right + 12));
+            float y = p.Banner.Bottom;
+            p.Epigraph1 = new Box(w / 2 - ew / 2, y, ew, el);
+            p.Epigraph2 = new Box(w / 2 - ew / 2, p.Epigraph1.Bottom, ew, el);
+            p.EpigraphBy = new Box(w / 2 - ew / 2, p.Epigraph2.Bottom, ew, LineHeight(15));
+            float pw = Math.Min(1000f, w - 2 * 170f);
+            float top = p.EpigraphBy.Bottom + 6;
             p.Panel = new Box(w / 2 - pw / 2, top, pw, h - top - 12);
             var inner = p.Panel.Inset(FramePadX, FramePadY);
-            p.TabCoTuong = new Box(inner.X + inner.W / 2 - 206, inner.Y, 200, 48);
-            p.TabTamCuc = new Box(inner.X + inner.W / 2 + 6, inner.Y, 200, 48);
-            const float artW = 200f;
-            float y = p.TabCoTuong.Bottom + 14;
-            p.Art = new Box(inner.X, y, artW, Math.Min(260f, inner.Bottom - y));
-            p.View = new Box(inner.X + artW + 24, y, inner.W - artW - 24, inner.Bottom - y);
+            p.TabCoTuong = new Box(inner.X + inner.W / 2 - 186, inner.Y, 180, 48);
+            p.TabTamCuc = new Box(inner.X + inner.W / 2 + 6, inner.Y, 180, 48);
+            const float artW = 150f;
+            float vy = p.TabCoTuong.Bottom + 14;
+            p.Art = new Box(inner.X, vy, artW, Math.Min(240f, inner.Bottom - vy));
+            p.View = new Box(inner.X + artW + 20, vy, inner.W - artW - 20, inner.Bottom - vy);
+            float side = p.Panel.X;
+            float pwid = Math.Min(side - 20, 190f), ph = Math.Min(pwid / PlantAspect, h - p.Back.Bottom - 30);
+            pwid = ph * PlantAspect;
+            p.DecorDao = new Box(side / 2 - pwid / 2, h - 10 - ph, pwid, ph);
+            p.DecorMai = new Box(w - side / 2 - pwid / 2, h - 10 - ph, pwid, ph);
             return p;
         }
 
@@ -620,7 +701,7 @@ namespace DanGian.Presentation
         }
 
         public const string TamCucLongestRunStatus = "Phủ quan · 120/150 điểm · ván 3/3 · mạng 3\nLượt bạn: ra 3 lá (chặn hoặc úp)";
-        public const string TamCucScoreSample = "Lượt ăn   Bạn 0   Phải 1   Trên 1   Trái 0";
+        public const string TamCucScoreSample = "Lượt ăn   Bạn 0   Ông đồ 1   Cô Ba 1   Bà cụ 0";
         public const string TamCucLongestMessage = "Lệ làng: Lá Tốt đỏ được tính như Tốt đen khi so bài trong cả chặng này.";
         public const float TamCucBarH = 64f;
 
@@ -639,6 +720,85 @@ namespace DanGian.Presentation
             p.Message = new Box(w / 2 - mw / 2, p.Bar.Bottom + 10, mw, 2 * LineHeight(17) + 16);
             p.Sheet = new Box(8, p.Bar.Bottom + 10, 380, Math.Min(560f, h - p.Bar.Bottom - 20));
             return p;
+        }
+
+        // ------------------------------------------------------------------ Ô thoại của người chơi máy
+
+        /// <summary>Ô thoại đã đặt: khung, chân đuôi (trên mép khung) và mũi đuôi (gần đầu người nói).</summary>
+        public readonly struct SpeechBubble
+        {
+            public readonly Box Box;
+            public readonly float BaseX, BaseY, TipX, TipY;
+            public SpeechBubble(Box box, float baseX, float baseY, float tipX, float tipY)
+            {
+                Box = box; BaseX = baseX; BaseY = baseY; TipX = tipX; TipY = tipY;
+            }
+            public float TailLength => (float)Math.Sqrt((TipX - BaseX) * (TipX - BaseX) + (TipY - BaseY) * (TipY - BaseY));
+        }
+
+        /// <summary>Câu thường: Taviraj Bold 17 trên giấy; lời hô (Chưng!, Ù!): Charmonman 28 trên giấy đỏ.</summary>
+        public const float BubbleFont = 17f, BubbleCallFont = 28f, BubblePadX = 20f, BubblePadY = 6f, BubbleGap = 26f, BubbleMargin = 8f;
+
+        public static (float W, float H) BubbleSize(string text, bool call)
+        {
+            var font = call ? FontKind.Display : FontKind.Bold;
+            float size = call ? BubbleCallFont : BubbleFont;
+            return (Math.Max(call ? 96f : 72f, TextWidth(text, size, font) + 2 * BubblePadX), LineHeight(size, font) + 2 * BubblePadY);
+        }
+
+        /// <summary>
+        /// Đặt ô thoại cạnh đầu người nói (toạ độ giao diện của đỉnh đầu): thử phía trên, chếch trên phải/trái,
+        /// rồi ngang phải/trái; lấy chỗ đầu tiên nằm trong màn và không đè lên <paramref name="avoid"/>
+        /// (thanh trên, bảng hành động, bài trên tay, ô thoại khác). Không chỗ nào sạch thì lấy chỗ ít đè nhất.
+        /// Đuôi nối từ mép khung tới sát đầu người nói.
+        /// </summary>
+        public static SpeechBubble PlaceBubble(float w, float h, float headX, float headY, string text, bool call, IReadOnlyList<Box> avoid)
+        {
+            var (bw, bh) = BubbleSize(text, call);
+            float g = BubbleGap;
+            var tries = new[]
+            {
+                new Box(headX - bw / 2, headY - g - bh, bw, bh),          // trên đầu
+                new Box(headX + 18, headY - g - bh + 8, bw, bh),          // chếch trên phải
+                new Box(headX - 18 - bw, headY - g - bh + 8, bw, bh),     // chếch trên trái
+                new Box(headX + g + 16, headY - bh / 2, bw, bh),          // ngang phải
+                new Box(headX - g - 16 - bw, headY - bh / 2, bw, bh),     // ngang trái
+            };
+            Box best = default;
+            float bestCost = float.MaxValue;
+            foreach (var t in tries)
+            {
+                var b = Clamp(t, w, h);
+                float cost = 0;
+                foreach (var a in avoid) cost += OverlapArea(b, a);
+                float shift = Math.Abs(b.X - t.X) + Math.Abs(b.Y - t.Y);
+                cost += shift * 0.5f;
+                if (cost < bestCost - 0.01f) { bestCost = cost; best = b; }
+                if (cost <= 0.01f) break;
+            }
+            // Chân đuôi: điểm trên mép khung gần đầu nhất, lùi vào trong góc bo; mũi đuôi dừng cách đầu 8 điểm.
+            float bx = Math.Max(best.X + 18, Math.Min(best.Right - 18, headX));
+            float by = Math.Max(best.Y + 14, Math.Min(best.Bottom - 14, headY));
+            if (headY >= best.Bottom) by = best.Bottom - 3;
+            else if (headY <= best.Y) by = best.Y + 3;
+            else bx = headX > best.Right ? best.Right - 3 : best.X + 3;
+            float dx = headX - bx, dy = headY - by, len = (float)Math.Sqrt(dx * dx + dy * dy);
+            float stop = Math.Min(8f, Math.Max(0, len - 12));
+            float tipX = len > 0 ? headX - dx / len * stop : headX, tipY = len > 0 ? headY - dy / len * stop : headY;
+            return new SpeechBubble(best, bx, by, tipX, tipY);
+        }
+
+        private static Box Clamp(Box b, float w, float h)
+        {
+            float m = BubbleMargin;
+            float x = Math.Max(m, Math.Min(w - m - b.W, b.X)), y = Math.Max(m, Math.Min(h - m - b.H, b.Y));
+            return new Box(x, y, b.W, b.H);
+        }
+
+        private static float OverlapArea(Box a, Box b)
+        {
+            float ow = Math.Min(a.Right, b.Right) - Math.Max(a.X, b.X), oh = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Y, b.Y);
+            return ow > 0 && oh > 0 ? ow * oh : 0;
         }
 
         // ------------------------------------------------------------------ Ước lượng chữ

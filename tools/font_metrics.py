@@ -16,7 +16,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FONTS = os.path.join(ROOT, "unity", "Assets", "DanGian", "Resources", "DanGian", "Fonts")
 OUT = os.path.join(ROOT, "src", "DanGian.Presentation", "FontMetrics.cs")
 # Thứ tự khớp FontKind.Body / Bold / Display và FolkUi.FontNames.
-FILES = [("Body", "Alegreya-Medium"), ("Bold", "Alegreya-Bold"), ("Display", "AlegreyaSC-Bold")]
+FILES = [("Body", "Taviraj-Medium"), ("Bold", "Taviraj-Bold"), ("Display", "Charmonman-Bold")]
 
 
 def metrics(name):

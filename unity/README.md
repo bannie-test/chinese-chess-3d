@@ -84,8 +84,11 @@ Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
   thẻ **Cờ tướng** và thẻ **Tam cúc** trên nền trống đồng, cùng Bộ sưu tập, Cài đặt, Giới thiệu. Bấm một thẻ là vào màn
   của trò để chọn chế độ (Tam cúc: Ván lẻ hoặc Hành trình; Cờ tướng: Chơi với máy) hoặc đổi bộ quân / bộ bài.
   Mọi màn phụ có nút Trở lại ở góc trên trái. Muốn xem lại Giới thiệu như lần đầu: xoá PlayerPrefs.
-- Phông chữ ở `Assets/DanGian/Resources/DanGian/Fonts/` (Alegreya, Alegreya SC; giấy phép OFL đi kèm).
-- Giao diện dân gian lấy ảnh ở `Assets/DanGian/Resources/DanGian/UI/`. Chạy lại `python3 -I tools/build_folk_ui.py` để sinh lại ảnh.
+- Phông chữ ở `Assets/DanGian/Resources/DanGian/Fonts/` (Taviraj cho chữ thường và nút, Charmonman thư pháp cho tiêu đề; giấy phép OFL đi kèm).
+- Giao diện kiểu tranh Đông Hồ lấy ảnh ở `Assets/DanGian/Resources/DanGian/UI/` (giấy điệp, nút khắc gỗ, khung, con dấu,
+  câu đối, cành đào/mai, ô thoại). Sinh lại bằng `python3 -I tools/build_dongho_art.py` (cần Node + Playwright);
+  trống đồng, hoa sen góc, đĩa nền, lớp tối vẫn ở `python3 -I tools/build_folk_ui.py`.
+- Nét mặt bảy kiểu của người chơi máy ở `Assets/DanGian/Resources/DanGian/TamCuc/Folk/face_0..6` (cũng do `build_dongho_art.py` sinh).
 - Khung cảnh bàn Tam cúc (chiếu hoa, sàn, câu đối) ở `Assets/DanGian/Resources/DanGian/TamCuc/Scene/`,
   sinh bằng `python3 -I tools/build_tamcuc_scene.py`.
 - **Skin:**

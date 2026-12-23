@@ -97,6 +97,34 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   cột Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt), `mask.bytes` (góc bo chung), `covers.bytes` (ảnh bìa cửa hàng, 7 × 3).
   Chỉ bộ đang dùng nằm trong bộ nhớ (khoảng 10 MB kể cả mipmap).
 
+### 2.8 Nét mặt và lời thoại của người chơi máy (23/12)
+Người chơi muốn ba người ngồi quanh chiếu "biểu cảm tuỳ hứng" và nói vài câu khi ra bài, úp bài, chưng, ù.
+- **Mặt** vẽ nét mực kiểu tranh khắc, **không chấm má hồng**. Bảy nét mặt (`FolkMood`, theo đúng thứ tự ảnh `face_0..6`):
+  Vui, Cười lớn, Đắc ý, Ngạc nhiên, Cáu, Suy nghĩ, Buồn. Mặt là một `SpriteRenderer` dán trước đầu (shader Sprites/Default
+  luôn có trong bản build của built-in pipeline; không cần vật liệu trong suốt). Cười lớn thì đầu rung nhẹ.
+- Lúc không nói, nét mặt **đổi tuỳ hứng** 3,5–7,5 giây một lần, nghiêng theo thế bài: ăn nhiều lượt thì hay cười, chưa ăn
+  lượt nào thì hay suy nghĩ, buồn (`TamCucBanter.IdleMood`).
+- **Lời thoại** (`TamCucBanter`, thuần C#, có test `BanterTests`), ghế người chơi không bao giờ nói:
+
+| Lúc | Ví dụ | Nét mặt |
+|---|---|---|
+| Dẫn bài (theo bộ: đôi, Tướng Sĩ Tượng, Xe Pháo Mã, Tốt...) | "Xe Pháo Mã đây!", "Tứ tử đây!" | Vui / Đắc ý |
+| Úp bài (không bao giờ nói tên lá đã úp) | "Thôi, úp vậy…" | Suy nghĩ / Buồn |
+| Chặn được | "Đè nhé!", "Cao hơn một bậc!" | Đắc ý / Cười lớn |
+| Bị chặn | "Ối, bị đè rồi!", "Khá lắm!" | Ngạc nhiên / Cáu |
+| Gọi chưng | **"Chưng!"** (ô thoại son, chữ thư pháp lớn) | Đắc ý; người khác ngạc nhiên |
+| Chưng bị bắt | "Hỏng chưng rồi!" / người bắt: "Đè chưng nhé!" | Cáu / Đắc ý |
+| Hết ván: ăn nhiều lượt nhất, không hoà | **"Ù!"** | Cười lớn |
+| Hết ván: móm / thua | "Móm rồi, khổ thân tôi!" / "Ván sau gỡ!" | Buồn / Cáu |
+
+  "Ù" không phải từ của luật Tam cúc; ở đây chỉ là tiếng reo vui của người thắng (chưng thành, hoặc ăn nhiều lượt nhất).
+  Câu thường chỉ nói khi tung xúc xắc qua ngưỡng `chatter` (0,55) để không ồn; tiếng hô (Chưng!, Ù!) và câu móm luôn nói.
+  Câu thường hiện 2,6 giây, tiếng hô 3,2 giây, tối đa 26 ký tự để ô thoại một dòng.
+- **Ô thoại** chỉ ở bàn 3D, cạnh đầu người nói. Vị trí tính ở `UiLayout.PlaceBubble`: thử trên, trên-phải, trên-trái, phải,
+  trái; chọn chỗ ít đè nhất lên thanh trên, lời nhắn, bảng hành động, tay bài, nút Chưng và ô thoại khác; đuôi chỉ về đầu.
+  Test `BubbleLayoutTests` chạy trên bốn cỡ màn. Tên ba ghế đổi từ "Bot phải/trên/trái" sang **Ông đồ, Cô Ba, Bà cụ**
+  cho khớp nhân vật.
+
 ## 3. Cờ tướng
 
 ### 3.1 Bàn cờ (bỏ bản đồ, 23/12)
@@ -164,7 +192,33 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | Thắng / thua / hoà | `GameWin` / `GameLose` / `GameDraw` |
 | Nhạc nền | `CoTuongBattle` |
 
-## 3b. Phong cách giao diện: dân gian Việt Nam (bản 3, 23/12)
+## 3b. Phong cách giao diện: tranh Đông Hồ (bản 4, 23/12)
+Bản 3 vẫn bị chê "AI slop". Bản 4 lấy thẳng ngôn ngữ tranh khắc gỗ Đông Hồ; mẫu duyệt ở `docs/mockups/tet-dong-ho/`
+(caidat, gioithieu, banchoi_a/b, bieucam), người chơi duyệt rồi mới áp ("Áp vào game"). Phần dưới ghi những gì thay bản 3;
+những ý của bản 3 không bị nhắc lại (không hover, không nhắc skin, bố cục có test) vẫn giữ.
+- **Bảng màu tranh Đông Hồ:** giấy điệp `#EFE4CB` (có ánh vỏ điệp), bảng `#F6EEDB`, mực than `#1F1A17`, chàm `#2F4566`,
+  son `#B8432F` / son sẫm `#8E2F22`, vàng hoè `#E2B13C`, lục `#3E7A4E`, chữ phụ `#6E6052`. Màu in phẳng, nét viền mực
+  dày có răng cưa như bản khắc (bộ lọc SVG `khac`), mảng màu loang nhẹ như in tay (`loang`).
+- **Phông:** **Taviraj** (Medium cho chữ thường, Bold cho nút, tiêu đề mục: chân chữ mảnh như chữ in sách cũ) và
+  **Charmonman Bold** (thư pháp, cho tên game, tiêu đề màn, câu đối, câu thơ, tiếng hô trong ván). Cả hai SIL OFL, đủ dấu
+  tiếng Việt. Dòng chữ cao hơn Alegreya nhiều (Taviraj 1,71 cỡ chữ, Charmonman 1,90): xem lỗi #32.
+- **Nút khắc gỗ:** nền giấy hoặc chàm, viền mực răng cưa, bóng đổ lệch như bản in chồng màu. Thêm hai kiểu:
+  `FolkUi.Gold` (vàng hoè, chữ mực) cho nút **Đánh →**, `FolkUi.Call` (son, chữ giấy) cho nút **Chưng!**.
+  Đệm chữ trong nút lấy từ `UiLayout.ButtonPadX/Y`; test vừa chữ dùng chung số đó.
+- **Tiêu đề màn:** không còn cuốn thư. Tên màn viết thư pháp, bên phải đóng **dấu son "Dân Gian"** (ô tính ở
+  `UiLayout.TitleSeal`, test kiểm dấu nằm trong băng tiêu đề và không đè chữ).
+- **Thanh trượt:** rãnh giấy, phần đã kéo màu lục, núm là **đồng tiền xu lỗ vuông**. Đường chia mục là chỉ mực có hình thoi son.
+- **Cài đặt** (theo mẫu `caidat.png`): khung giữa có Sức chơi của bot, Nhạc nền, Tiếng hiệu ứng, Góc nhìn bàn Tam cúc
+  (3D ngồi quanh chiếu / 2D nhìn từ trên). Hai bên là **câu đối** "Xuân mãn càn khôn phúc mãn môn" /
+  "Thiên tăng tuế nguyệt nhân tăng thọ", trên đầu câu đối vắt **cành đào** (trái) và **cành mai** (phải).
+  Chữ câu đối tự co cho vừa dải giấy (chữ dài như "nguyệt").
+- **Giới thiệu** (theo mẫu `gioithieu.png`): dưới tiêu đề là hai câu Kiều "Ngày xuân con én đưa thoi, / Thiều quang chín
+  chục đã ngoài sáu mươi." (Nguyễn Du), khung nội dung có tiêu đề mục thư pháp màu son sẫm; hai bên là **bình đào** và
+  **chậu mai**. Phần trang trí (`decor.*`) được test cho phép nằm ngoài khung nhưng không được đè khung hay nút.
+- Ảnh sinh bằng `tools/build_dongho_art.py` (thư viện hoạ tiết `tools/dongho_svg.py`, vẽ SVG rồi chụp bằng Chromium);
+  trống đồng, hoa sen góc vẫn từ `tools/build_folk_ui.py`.
+
+### Bản 3 (giữ lại để đối chiếu)
 Bản 2 bị người chơi chê: "trông như AI làm", quá nhiều đỏ, nút đỏ và nút chàm cạnh nhau làm không biết nút nào đang chọn,
 di chuột không đổi gì, trống đồng nền vừa xoay vừa rung, băng đỏ tiêu đề đơn giản, chú thích skin ở khắp nơi.
 Bản 3 sửa theo từng ý:
@@ -185,8 +239,7 @@ Bản 3 sửa theo từng ý:
   hoa văn rung. Ảnh minh hoạ quạt bài giờ xoay bằng ma trận tính trong toạ độ giao diện, không dùng `RotateAroundPivot`.
 - **Không nhắc skin ở đâu:** bỏ mọi dòng chú thích về skin miễn phí / khoá skin. Nút là "Bộ sưu tập", "Đổi bộ quân", "Đổi bộ bài".
   Test `IntroHasNoSkinTalk` chặn chữ "skin" trong phần Giới thiệu.
-- **Phông** (`Resources/DanGian/Fonts/`, SIL OFL, đủ dấu tiếng Việt): họ **Alegreya**, chữ có chân nét bút, hợp sách văn học.
-  Alegreya SC Bold cho tên game, tên trò, tiêu đề; Alegreya Bold cho nút, tiêu đề mục; Alegreya Medium cho chữ thường.
+- **Phông** (`Resources/DanGian/Fonts/`): bản 3 dùng Alegreya; **bản 4 đổi sang Taviraj + Charmonman** (xem trên).
   Bề rộng ký tự và chiều cao dòng sinh từ file phông bằng `tools/font_metrics.py` vào `FontMetrics.cs`; `check.sh` kiểm khớp
   và kiểm mọi ký tự trong chuỗi giao diện đều có trong phông (`tools/check_glyphs.py`).
 - **Màn:**
@@ -325,6 +378,9 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 29 | Cảnh chia bài cũ chạy lẫn dưới màn sẵn sàng nên người chơi không thấy; một tiếng chia dài phát một lần, không khớp lá bay | Người dùng | Cảnh có thời gian (chia bài, gom bài) chỉ chạy khi không có lớp phủ che. Tiếng gắn với từng lá, theo kịch bản thuần C# có test, không phát theo sự kiện luật |
 | 30 | Nhân vật dựng đúng tỉ lệ người thì bé như búp bê cạnh lá bài; tay bài nghiêng che lá mình vừa đánh; đầu người ngồi trên lọt vào thanh trên ở màn 20:9 | Ảnh chiếu phối cảnh (ba tỉ lệ màn) trước khi đưa vào Unity | Mỗi lần đổi camera hay vật trong cảnh thì dựng lại ảnh chiếu ở 4:3, 16:9 và 20:9, có vẽ khung thanh trên |
 | 31 | Hiệu ứng di chuột (đổi màu chữ, nền sáng) gây rối mắt | Người dùng | Không dùng hiệu ứng hover. Trạng thái hover gán bằng trạng thái thường ngay trong `SetButton`, nên kiểu nút mới không thể quên |
+| 32 | Đổi phông sang Taviraj/Charmonman làm 81 test bố cục đỏ: dòng chữ cao 1,71–1,90 cỡ chữ (Alegreya 1,37), tiêu đề, phụ đề, chân trang không còn vừa ô | `font_metrics.py` + `UiLayoutTests` ngay khi đổi phông, trước khi mở Unity | Ô chữ tính bằng `UiLayout.LineHeight(cỡ)` theo phông thật, không ghi số cứng. Test vừa chữ dùng đúng đệm nút của `FolkUi` (`UiLayout.ButtonPadX/Y`) thay vì đệm riêng nhỏ hơn |
+| 33 | Ảnh trang trí (bình đào, chậu mai) bị cắt mất ngọn; chữ câu đối dài ("nguyệt") tràn ra ngoài dải giấy | Bảng ảnh tổng (contact sheet) và ảnh xem trước giao diện | Sau mỗi lần sinh ảnh thì xem bảng ảnh tổng. Chữ trong hình có khung tự đo bằng phông thật và co cỡ cho vừa, không chọn một cỡ chung |
+| 34 | Con dấu son và câu thơ đầu màn Giới thiệu bị test báo "ngoài khung" / "chồng băng tiêu đề" | `UiLayoutTests` | Phần trang trí có tiền tố `decor.`, dấu son thuộc băng tiêu đề: test có luật riêng cho chúng, không tắt kiểm tra chồng chéo cho phần còn lại |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
@@ -349,7 +405,8 @@ người ngồi cầm bài, cảnh chia bài) chỉ được kiểm bằng biên
 | 21 skin bài Tam cúc | Trang thiết kế "Bộ bài Tam Cúc" của người dùng (claude.ai artifact) | Người dùng cung cấp; bộ Gốc phục dựng từ bản in dân gian nên **cần xác nhận quyền như dòng dưới** |
 | Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
 | Đồ hoạ giao diện dân gian (giấy điệp, trống đồng, khung, nút, sen) | Vẽ bằng code (`tools/build_folk_ui.py`) | Tự tạo, dùng tự do; hoạ tiết trống đồng là di sản chung |
-| Phông Alegreya, Alegreya SC | Google Fonts (github.com/google/fonts) | SIL Open Font License 1.1: được nhúng và phân phối kèm game; giữ file `OFL-*.txt` cạnh phông. Alegreya Medium / Bold là bản cố định độ đậm (500 / 700) cắt từ phông biến thiên, đổi tên theo đúng file gốc là được phép theo OFL vì không dùng tên dành riêng |
+| Phông Taviraj (Medium, Bold), Charmonman (Bold) | Google Fonts (github.com/google/fonts), tác giả Cadson Demak | SIL Open Font License 1.1: được nhúng và phân phối kèm game; giữ file `OFL-Taviraj.txt`, `OFL-Charmonman.txt` cạnh phông. Dùng nguyên file gốc, không sửa |
+| Hoạ tiết kiểu Đông Hồ (nút, khung, câu đối, cành đào/mai, nét mặt) | Tự vẽ bằng `tools/dongho_svg.py` | Của dự án; chỉ mượn phong cách tranh dân gian, không chép tranh cụ thể nào |
 | Ảnh khung cảnh Tam cúc (chiếu, sàn, câu đối) | Tự vẽ bằng code (`tools/build_tamcuc_scene.py`) | Dùng tự do; câu đối là câu dân gian |
 | Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |
 | Hình khối, bản đồ | Dựng bằng khối cơ bản | Tự tạo, dùng tự do |

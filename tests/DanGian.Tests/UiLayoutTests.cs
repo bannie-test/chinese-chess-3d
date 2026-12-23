@@ -21,6 +21,8 @@ namespace DanGian.Tests
             new object[] { 800, 450 },
         };
 
+        private static bool IsDecor(Part p) => p.Name.StartsWith("decor.");
+
         private static void CheckPage(string page, float w, float h, IEnumerable<Part> parts, Box? panel, params string[] outsidePanel)
         {
             var canvas = new Box(0, 0, w, h);
@@ -30,8 +32,8 @@ namespace DanGian.Tests
             {
                 Assert.True(p.Box.W > 0 && p.Box.H > 0, $"{page} {w}x{h}: {p.Name} rỗng {p.Box}");
                 Assert.True(p.Box.Inside(canvas), $"{page} {w}x{h}: {p.Name} tràn màn {p.Box}");
-                bool frame = p.Name == "panel" || p.Name == "banner";
-                if (panel is Box pb && !frame && !outsidePanel.Contains(p.Name))
+                bool frame = p.Name == "panel" || p.Name == "banner" || p.Name == "seal";
+                if (panel is Box pb && !frame && !outsidePanel.Contains(p.Name) && !IsDecor(p))
                     Assert.True(p.Box.Inside(pb.Inset(UiLayout.FramePadX - 0.5f, UiLayout.FramePadY - 0.5f)),
                         $"{page} {w}x{h}: {p.Name} {p.Box} lấn ra viền khung {pb}");
                 foreach (var c in containers.Where(c => p.Name.StartsWith(c.Name + ".")))
@@ -44,7 +46,7 @@ namespace DanGian.Tests
                 }
                 if (p.Text.Length > 0)
                 {
-                    float padX = p.Touch ? 32 : 0, padY = p.Touch ? 22 : 0;
+                    float padX = p.Touch ? UiLayout.ButtonPadX : 0, padY = p.Touch ? UiLayout.ButtonPadY : 0;
                     int lines = UiLayout.EstimateLines(p.Text, p.FontSize, p.Box.W - padX, p.Font);
                     float need = lines * UiLayout.LineHeight(p.FontSize, p.Font);
                     Assert.True(need <= p.Box.H - padY + 0.5f,
@@ -65,7 +67,7 @@ namespace DanGian.Tests
                     new Box(f.X, f.Y, k, k), new Box(f.Right - k, f.Y, k, k),
                     new Box(f.X, f.Bottom - k, k, k), new Box(f.Right - k, f.Bottom - k, k, k),
                 };
-                foreach (var p in list.Where(p => p.Name != "panel" && p.Name != "banner" && !p.Container))
+                foreach (var p in list.Where(p => p.Name != "panel" && p.Name != "banner" && !p.Container && !IsDecor(p)))
                     foreach (var corner in corners)
                         Assert.False(p.Box.Overlaps(corner), $"{page} {w}x{h}: {p.Name} {p.Box} đè lên hoa thị góc khung {corner}");
             }
@@ -75,8 +77,29 @@ namespace DanGian.Tests
                 {
                     var a = content[i]; var b = content[j];
                     if (a.Container && b.Box.Inside(a.Box) || b.Container && a.Box.Inside(b.Box)) continue;
+                    if (IsDecor(a) && IsDecor(b)) continue; // tranh trang trí được chồng lên nhau (cành đào vắt qua câu đối)
+                    // tiêu đề nằm trong ô banner (ô banner rộng hơn chữ): chỉ con dấu được nằm trong đó
+                    if (a.Name == "banner" && b.Name == "seal" || b.Name == "banner" && a.Name == "seal") continue;
                     Assert.False(a.Box.Overlaps(b.Box), $"{page} {w}x{h}: {a.Name} {a.Box} chồng lên {b.Name} {b.Box}");
                 }
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void DecorStaysBesideThePanel_AndSealSitsInTheTitle(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var s = UiLayout.Settings(w, h, 4);
+            var i = UiLayout.Intro(w, h);
+            foreach (var (name, parts, panel, banner, seal) in new[] { ("Cài đặt", s.Parts(), s.Panel, s.Banner, s.Seal), ("Giới thiệu", i.Parts(), i.Panel, i.Banner, i.Seal) })
+            {
+                foreach (var d in parts.Where(IsDecor))
+                {
+                    Assert.False(d.Box.Overlaps(panel), $"{name} {w}x{h}: {d.Name} {d.Box} đè lên khung {panel}");
+                    Assert.True(d.Box.W >= 60 && d.Box.H >= 60, $"{name} {w}x{h}: {d.Name} nhỏ quá {d.Box}");
+                }
+                Assert.True(seal.Inside(banner), $"{name}: con dấu {seal} ra ngoài ô tiêu đề {banner}");
+                Assert.True(seal.X >= banner.X + banner.W / 2 + UiLayout.TextWidth(name, 40, FontKind.Display) / 2, $"{name}: con dấu đè lên chữ tiêu đề");
+            }
         }
 
         [Theory, MemberData(nameof(Screens))]
@@ -147,7 +170,7 @@ namespace DanGian.Tests
         {
             var (w, h) = UiLayout.Canvas(sw, sh);
             var p = UiLayout.Intro(w, h);
-            CheckPage("Giới thiệu", w, h, p.Parts(), p.Panel, "back");
+            CheckPage("Giới thiệu", w, h, p.Parts(), p.Panel, "back", "epigraph1", "epigraph2", "epigraph.by");
             Assert.True(p.View.H >= 300 && p.View.W >= 500, $"{sw}x{sh}: khung chữ nhỏ quá {p.View}");
             foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
             {
@@ -178,10 +201,10 @@ namespace DanGian.Tests
         [Fact]
         public void TextWidthTracksRealFontMetrics()
         {
-            // Alegreya Medium "Bộ sưu tập" = 432; Alegreya SC Bold "Dân Gian" = 414 (đo bằng Pillow, cỡ 100).
+            // Taviraj Medium "Bộ sưu tập" = 502; Charmonman Bold "Dân Gian" = 424 (đo bằng Pillow, cỡ 100).
             // Ước lượng không được nhỏ hơn số đo thật, và không dư quá 12%.
-            Assert.InRange(UiLayout.TextWidth("Bộ sưu tập", 100, FontKind.Body), 432, 432 * 1.12f);
-            Assert.InRange(UiLayout.TextWidth("Dân Gian", 100, FontKind.Display), 414, 414 * 1.12f);
+            Assert.InRange(UiLayout.TextWidth("Bộ sưu tập", 100, FontKind.Body), 502, 502 * 1.12f);
+            Assert.InRange(UiLayout.TextWidth("Dân Gian", 100, FontKind.Display), 424, 424 * 1.12f);
             Assert.True(UiLayout.TextWidth("Đường", 100, FontKind.Bold) > UiLayout.TextWidth("Duong", 100, FontKind.Bold));
         }
 

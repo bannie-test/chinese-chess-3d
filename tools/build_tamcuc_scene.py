@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "unity", "Assets", "DanGian", "Resources", "DanGian", "TamCuc", "Scene")
-FONT = os.path.join(HERE, "..", "unity", "Assets", "DanGian", "Resources", "DanGian", "Fonts", "AlegreyaSC-Bold.ttf")
+FONT = os.path.join(HERE, "..", "unity", "Assets", "DanGian", "Resources", "DanGian", "Fonts", "Charmonman-Bold.ttf")
 
 STRAW = (216, 192, 140)
 STRAW_D = (186, 160, 108)

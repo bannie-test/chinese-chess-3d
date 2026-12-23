@@ -1,4 +1,4 @@
-"""Kiểm mọi ký tự trong chuỗi giao diện đều có trong cả ba phông game (Alegreya Medium/Bold, Alegreya SC Bold).
+"""Kiểm mọi ký tự trong chuỗi giao diện đều có trong cả ba phông game (Taviraj Medium/Bold, Charmonman Bold).
 
 Phông thiếu ký tự thì Unity vẽ ô trống hoặc rơi về phông hệ thống (lỗi từng gặp với dấu ✓, error log #23).
 Quét các chuỗi "..." trong mã Unity và trong src/DanGian.Presentation (UiLayout: nội dung Giới thiệu, nhãn nút).
@@ -12,7 +12,7 @@ import sys
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-FONTS = ["Alegreya-Medium", "Alegreya-Bold", "AlegreyaSC-Bold"]
+FONTS = ["Taviraj-Medium", "Taviraj-Bold", "Charmonman-Bold"]
 SOURCES = ["unity/Assets/DanGian/Scripts/**/*.cs", "src/DanGian.Presentation/*.cs", "src/DanGian.Cosmetics/*.cs"]
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
