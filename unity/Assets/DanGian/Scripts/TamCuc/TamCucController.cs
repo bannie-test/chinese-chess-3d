@@ -25,7 +25,7 @@ namespace DanGian.Game
         private const int Me = 0;
         private const float CardGap = 0.56f;
         private const float BotDelay = 0.5f;
-        private static readonly Rect PanelRect = new Rect(10, 10, 320, 420);
+        private static readonly Rect PanelRect = new Rect(10, 10, 320, 460);
         private static readonly Vector3[] SeatDir = { new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0) };
         private static readonly float[] TrayDist = { 3.75f, 4.4f, 4.4f, 4.4f };
         private static readonly string[] SeatName = { "Bạn", "Bot phải", "Bot trên", "Bot trái" };
@@ -43,7 +43,12 @@ namespace DanGian.Game
         private readonly ITamCucBot[] _bots = new ITamCucBot[4];
         private BotLevel _level;
         private Camera _cam = null!;
-        private Transform _envRoot = null!, _cardsRoot = null!;
+        private Transform _envRoot = null!, _cardsRoot = null!, _flatRoot = null!;
+        private const string KeyFlat = "dangian.tamcuc_2d";
+        private static readonly Color FlatFelt = new Color(0.09f, 0.21f, 0.18f);   // #17352f như bàn thử skin
+        private static readonly Color FlatTray = new Color(0.063f, 0.153f, 0.122f); // #10271f
+        private bool _flat;
+        private SkinShopPanel? _shop;
         private Venue? _builtVenue;
         private Venues.Theme _theme = null!;
 
@@ -80,13 +85,13 @@ namespace DanGian.Game
         private void Start()
         {
             _cam = Visuals.EnsureCameraAndLight();
-            _cam.transform.position = new Vector3(0, 10.2f, -9.6f);
-            _cam.transform.LookAt(new Vector3(0, 0, -0.9f));
-            _cam.fieldOfView = 50f;
+            _flat = PlayerPrefs.GetInt(KeyFlat, 0) == 1;
             var app = Visuals.FindAny<AppController>();
             _level = app != null ? app.Level : BotLevel.Medium;
             _envRoot = Child("Khung cảnh");
             _cardsRoot = Child("Bài");
+            _flatRoot = Child("Bàn 2D");
+            BuildFlatTable();
 
             if (RunMode)
             {
@@ -112,6 +117,67 @@ namespace DanGian.Game
         private void OnDestroy()
         {
             if (AudioDirector.Instance != null) Audio.PlayMusic(MusicTrack.Menu);
+            if (_cam != null) _cam.orthographic = false;
+        }
+
+        // =====================================================================
+        // Chế độ 2D: nhìn thẳng từ trên xuống mặt chiếu phẳng, lá bài vẽ theo skin đang dùng.
+        // Cùng một bàn, cùng các lá, chỉ đổi camera và nền, nên luật, hoạt ảnh và chạm bài giữ nguyên.
+        // =====================================================================
+
+        private void BuildFlatTable()
+        {
+            Visuals.Prim(PrimitiveType.Cube, "Nền chiếu", _flatRoot, new Vector3(0, -0.06f, 0), new Vector3(60f, 0.02f, 60f), FlatFelt);
+            for (int s = 0; s < 4; s++)
+            {
+                var (center, side, yaw) = SeatFrame(s);
+                float w = (s == Me ? CardGap * 8 : 0.5f * 8) + 0.4f;
+                var tray = Visuals.Prim(PrimitiveType.Cube, "Ô " + SeatName[s], _flatRoot, center + Vector3.down * 0.04f,
+                    new Vector3(w, 0.02f, CardArt.Length + 0.35f), FlatTray);
+                tray.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            }
+            Visuals.Prim(PrimitiveType.Cylinder, "Ô giữa", _flatRoot, new Vector3(0, -0.045f, 0), new Vector3(4.2f, 0.01f, 4.2f), FlatTray);
+            if (RunMode)
+                Visuals.Prim(PrimitiveType.Cube, "Ô bùa", _flatRoot, BuaSlot(2) + Vector3.down * 0.07f,
+                    new Vector3(CardGap * TamCucRun.MaxBua + 0.3f, 0.02f, CardArt.Length + 0.3f), FlatTray);
+        }
+
+        private void ApplyViewMode()
+        {
+            _envRoot.gameObject.SetActive(!_flat);
+            _flatRoot.gameObject.SetActive(_flat);
+            if (_flat)
+            {
+                // Vùng cần thấy: x từ -7.2 (khay bùa) tới 5.4, z từ -4.8 tới 5.4; chừa chỗ cho bảng bên trái.
+                _cam.orthographic = true;
+                _cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                float size = 5.5f;
+                float worldPerGui = 2f * size / (UnityEngine.Screen.height / Gui.Scale);
+                float panel = (PanelRect.xMax + 10f) * worldPerGui;
+                float halfW = size * _cam.aspect;
+                float left = -7.4f - panel;
+                if (left + 2f * halfW < 5.6f) size = Mathf.Max(size, (5.6f - left) / (2f * _cam.aspect)); // màn hẹp: lùi ra
+                halfW = size * _cam.aspect;
+                _cam.orthographicSize = size;
+                _cam.transform.position = new Vector3(left + halfW, 20f, 0.3f);
+                _cam.backgroundColor = FlatFelt;
+            }
+            else
+            {
+                _cam.orthographic = false;
+                _cam.transform.position = new Vector3(0, 10.2f, -9.6f);
+                _cam.transform.LookAt(new Vector3(0, 0, -0.9f));
+                _cam.fieldOfView = 50f;
+                if (_theme != null) _cam.backgroundColor = _theme.Sky;
+            }
+        }
+
+        private void ToggleViewMode()
+        {
+            _flat = !_flat;
+            PlayerPrefs.SetInt(KeyFlat, _flat ? 1 : 0);
+            Audio.Play(SoundCue.UiClick);
+            ApplyViewMode();
         }
 
         // =====================================================================
@@ -124,6 +190,7 @@ namespace DanGian.Game
             _builtVenue = venue;
             foreach (Transform c in _envRoot) Destroy(c.gameObject);
             _theme = Venues.Build(_envRoot, venue, _cam);
+            ApplyViewModeLater();
             Visuals.Prim(PrimitiveType.Cylinder, "Mâm", _envRoot, new Vector3(0, -0.07f, 0.1f), new Vector3(4.6f, 0.03f, 4.6f), _theme.Tray);
             Visuals.Prim(PrimitiveType.Cylinder, "Viền mâm", _envRoot, new Vector3(0, -0.08f, 0.1f), new Vector3(4.8f, 0.03f, 4.8f), _theme.TrayRim);
             for (int s = 0; s < 4; s++)
@@ -134,6 +201,11 @@ namespace DanGian.Game
             }
             if (RunMode)
                 Venues.Tray(_envRoot, "Khay bùa", BuaSlot(2) + new Vector3(0, -0.02f, 0), new Vector2(CardGap * TamCucRun.MaxBua + 0.3f, CardArt.Length + 0.3f), 0, _theme);
+        }
+
+        private void ApplyViewModeLater()
+        {
+            if (_flatRoot != null) ApplyViewMode();
         }
 
         private static (Vector3 center, Vector3 side, float yaw) SeatFrame(int seat)
@@ -320,7 +392,7 @@ namespace DanGian.Game
                 return;
             }
 
-            if (_hintTask == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition))
+            if (_hintTask == null && _shop == null && Input.GetMouseButtonDown(0) && !Gui.PointerOver(PanelRect, Input.mousePosition))
             {
                 var ray = _cam.ScreenPointToRay(Input.mousePosition);
                 if (Physics.Raycast(ray, out var hit))
@@ -460,6 +532,12 @@ namespace DanGian.Game
         private void OnGUI()
         {
             Gui.Begin();
+            if (_shop != null)
+            {
+                float sw = UnityEngine.Screen.width / Gui.Scale, sh = UnityEngine.Screen.height / Gui.Scale;
+                if (_shop.Draw(new Rect(20, 20, sw - 40, sh - 40))) _shop = null;
+                return;
+            }
             switch (_screen)
             {
                 case Screen.Map: DrawMap(); break;
@@ -526,7 +604,11 @@ namespace DanGian.Game
                     GUILayout.Label("• " + b.Name + ": " + b.Description, Small());
                 }
             }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(_flat ? "Xem 3D" : "Xem 2D", GUILayout.Height(34))) ToggleViewMode();
+            if (GUILayout.Button("Skin bài", GUILayout.Height(34))) _shop = new SkinShopPanel();
             if (GUILayout.Button("Về menu", GUILayout.Height(34))) BackToMenu();
+            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 

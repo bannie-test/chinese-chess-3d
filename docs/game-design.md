@@ -82,6 +82,36 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
   | Bùa kích hoạt | `BuaTrigger` |
   | Qua chặng / trượt chặng | `StageClear` / `StageFail` |
 
+### 2.5 Skin bài, chế độ 2D và vàng
+
+- **21 bộ skin** lấy từ trang thiết kế "Bộ bài Tam Cúc" (canvas): Gốc, 7 dòng tranh Việt Nam, 5 dòng tranh châu Á, 7 dòng phương Tây và Phẳng hiện đại.
+  Mỗi bộ có 14 mặt (7 quân × đỏ / xanh) và một mặt lưng.
+- **Chế độ 2D:** nút "Xem 2D / Xem 3D" trên bàn. 2D là camera nhìn thẳng xuống một chiếu phẳng màu `#17352f` (giống bàn thử skin),
+  ẩn khung cảnh. Cùng các lá, cùng hoạt ảnh, cùng thao tác chạm, nên không có luồng luật riêng. Lựa chọn được nhớ.
+  Skin áp dụng cho cả 2D và 3D.
+- **Mở khoá:**
+
+  | Nhóm | Bộ | Giá (vàng) |
+  |---|---|---|
+  | Mặc định | Gốc | Miễn phí |
+  | Tặng | Thủy mặc | Miễn phí |
+  | Tranh Việt Nam | Sơn mài, Đông Hồ, Hàng Trống, Kim Hoàng, Làng Sình, Tranh lụa, Tranh kính | 600 |
+  | Châu Á | Phù thế hội, Minhwa, Madhubani, Tiểu họa Ba Tư | 900 |
+  | Phương Tây | Kính màu Gothic, Ấn tượng, Điểm họa, Art Nouveau, Lập thể, De Stijl, Pop Art | 900 |
+  | Hiện đại | Phẳng hiện đại | 300 |
+
+- **Vàng** chỉ có hai nguồn cho người chơi: **nạp tiền** (gói 500 / 1 200 + 200 / 2 600 + 700) và **xem quảng cáo có thưởng**
+  (30 vàng mỗi lần, tối đa 8 lần một ngày UTC, cách nhau 30 giây, tức 240 vàng/ngày). Một bộ 600 vàng là khoảng 3 ngày xem quảng cáo.
+  Vàng chỉ mua đồ trang trí. Skin là `ViewerOnly`: đối thủ không thấy, luật không đọc.
+- **Bản demo:** `DemoBuild.UnlockAllSkins = true` (`unity/Assets/DanGian/Scripts/Common/PlayerProfile.cs`) mở khoá cả 21 bộ
+  mà không ghi gì vào danh sách đã mua. Trước khi phát hành, đặt `false`.
+- **Còn giả lập:** quảng cáo (cộng vàng ngay) và nạp tiền (biên nhận giả). Khi phát hành:
+  gắn SDK quảng cáo và Unity IAP; server giữ số dư, xác minh biên nhận với Apple / Google và xác minh quảng cáo phía máy chủ (SSV).
+  `TopUpProcessor` đã chặn cộng trùng một biên nhận; `RewardedAdTracker` đã có trần ngày và khoảng nghỉ.
+- **Ảnh:** `Resources/DanGian/TamCuc/Skins/<bộ>.jpg.bytes` (ghép 8 × 2 ô, 176 × 690 px mỗi ô; hàng trên 7 quân đỏ + lưng, hàng dưới 7 quân xanh;
+  cột Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt), `mask.png.bytes` (góc bo chung), `covers.jpg.bytes` (ảnh bìa cửa hàng, 7 × 3).
+  Chỉ bộ đang dùng nằm trong bộ nhớ (khoảng 10 MB kể cả mipmap).
+
 ## 3. Cờ tướng
 
 ### 3.1 Bản đồ (đã có bản dựng tạm)
@@ -126,6 +156,7 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 | 3 | Cờ tướng: hoạt ảnh chiến đấu theo loại quân, camera cận cảnh, VFX | Chưa làm |
 | 4 | Bản đồ "tiên đấu cờ" hoàn chỉnh: nhân vật tiên có hoạt ảnh tay điều quân | Chưa làm |
 | 5 | Thay đồ hoạ thật khi chốt concept: model quân, môi trường, UI | Chờ concept |
+| 2b | Tam cúc: 21 skin bài, chế độ 2D, cửa hàng vàng (quảng cáo / nạp tiền đang giả lập), cờ demo mở khoá tất cả | Xong (chưa thử trong Editor) |
 | 6 | Bot biết tận dụng lá bùa; thêm bùa, lệ làng, sự kiện ngẫu nhiên trên bản đồ | Chưa làm |
 
 ## 6. Nhật ký cân bằng
@@ -152,6 +183,10 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 6 | Nút Gợi ý cờ tướng chạy luồng nền đọc ván trong khi người chơi vẫn đi quân được | Review | Khi có tác vụ nền đọc trạng thái, khoá mọi thao tác ghi trạng thái |
 | 7 | Gọi `Piece.Kind` thay vì `Piece.Type`; thay chữ tự động tạo `Object.Visuals.FindAny` | Biên dịch kiểm tra | Luôn biên dịch kiểm tra script Unity sau mỗi đợt sửa; tránh thay chữ hàng loạt không có neo |
 | 8 | Nhạc lặp bị "bụp" ở điểm nối (đuôi nốt bị cắt, hoạ âm không tròn chu kỳ) | Kiểm tra tín hiệu | Cộng vòng phần tràn về đầu; tần số giữ âm làm tròn theo chu kỳ vòng lặp; có test |
+| 9 | Ảnh skin để PNG thì 21 bộ nặng 73 MB | Đo kích thước trước khi commit | Ảnh vẽ không cần trong suốt từng điểm: lưu JPG + một mặt nạ chung (14 MB), ghép lúc nạp; chỉ giữ bộ đang dùng trong RAM |
+| 10 | Thêm trường giá / miễn phí vào `CosmeticItem` làm hỏng test "chỉ có trường hiển thị" | Test kiến trúc công bằng | Test này cố ý bắt mọi trường mới; duyệt có chủ đích rồi mới thêm vào danh sách cho phép, kèm lý do |
+| 11 | `const bool` cờ demo sinh cảnh báo "mã không bao giờ chạy" (CS0162) | Biên dịch kiểm tra (cảnh báo là lỗi) | Cờ cấu hình bản build dùng `static readonly`, không dùng `const` |
+| 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
 **Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → biên dịch kiểm tra script Unity
 → cập nhật tài liệu này → commit. Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại) luôn ghi rõ.
@@ -160,6 +195,7 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 
 | Tài sản | Nguồn | Trạng thái |
 |---|---|---|
+| 21 skin bài Tam cúc | Trang thiết kế "Bộ bài Tam Cúc" của người dùng (claude.ai artifact) | Người dùng cung cấp; bộ Gốc phục dựng từ bản in dân gian nên **cần xác nhận quyền như dòng dưới** |
 | Mặt bài Tam cúc (14 ảnh) | Cắt từ ảnh mẫu người dùng cung cấp | **Cần xác nhận quyền sử dụng trước khi phát hành**; mẫu bài là dân gian nhưng bản scan / bản vẽ cụ thể có thể có chủ |
 | Âm thanh, nhạc | Tổng hợp bằng code | Tự tạo, dùng tự do |
 | Hình khối, bản đồ | Dựng bằng khối cơ bản | Tự tạo, dùng tự do |

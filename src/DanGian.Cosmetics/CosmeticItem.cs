@@ -79,6 +79,15 @@ namespace DanGian.Cosmetics
         /// <summary>Vật phẩm mặc định của loại này, ai cũng có.</summary>
         public bool IsDefault { get; init; }
 
+        /// <summary>Tặng miễn phí cho mọi người (không phải mặc định nhưng không cần mua).</summary>
+        public bool IsFree { get; init; }
+
+        /// <summary>Giá bằng vàng; 0 = không bán bằng vàng (mặc định, miễn phí, hoặc chỉ có qua sự kiện).</summary>
+        public int PriceGold { get; init; }
+
+        /// <summary>Mô tả ngắn hiển thị trong cửa hàng.</summary>
+        public string Description { get; init; } = "";
+
         public CosmeticVisibility Visibility => VisibilityOf(Category);
 
         public static bool IsValidId(string id) => !string.IsNullOrEmpty(id) && IdPattern.IsMatch(id);

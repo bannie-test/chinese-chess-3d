@@ -114,7 +114,9 @@ namespace DanGian.Tests
         public void CosmeticItem_HasOnlyPresentationFields()
         {
             // Thêm trường mới vào CosmeticItem phải được duyệt có chủ đích: không có chỉ số gameplay.
-            var allowed = new[] { "Id", "Category", "Scope", "Rarity", "DisplayName", "AssetKey", "AnimationDurationMs", "IsDefault", "Visibility" };
+            var allowed = new[] { "Id", "Category", "Scope", "Rarity", "DisplayName", "AssetKey", "AnimationDurationMs", "IsDefault", "Visibility",
+                // Dữ liệu cửa hàng (duyệt 2026-12): giá vàng, cờ miễn phí, mô tả. Không ảnh hưởng ván.
+                "IsFree", "PriceGold", "Description" };
             var actual = typeof(CosmeticItem).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray();
             Assert.Equal(allowed.OrderBy(n => n).ToArray(), actual);
         }

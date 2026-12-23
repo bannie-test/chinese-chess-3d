@@ -37,7 +37,8 @@ Giao diện tạm dùng IMGUI (`OnGUI`), co giãn theo chiều cao màn hình. K
 
 | Tài sản | Đặt ở |
 |---|---|
-| Mặt bài Tam cúc | `Assets/DanGian/Resources/DanGian/TamCuc/Faces/<hạng>_<màu>.png` (ví dụ `horse_red.png`) |
+| Skin bài Tam cúc (21 bộ) | `Assets/DanGian/Resources/DanGian/TamCuc/Skins/<bộ>.jpg.bytes`: ghép 8 × 2 ô 176 × 690 px; hàng trên Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt đỏ + lưng, hàng dưới quân xanh. Góc bo chung ở `mask.png.bytes` |
+| Mặt bài dự phòng (khi thiếu skin) | `Assets/DanGian/Resources/DanGian/TamCuc/Faces/<hạng>_<màu>.png` (ví dụ `horse_red.png`) |
 | Lưng bài | `Assets/DanGian/Resources/DanGian/TamCuc/back.png` |
 | Model quân cờ | `Assets/DanGian/Resources/DanGian/CoTuong/Pieces/<loại>_<bên>` prefab (ví dụ `chariot_red`) |
 | Hiệu ứng âm thanh | `Assets/DanGian/Resources/DanGian/Audio/<TínHiệu>` (tên theo enum `SoundCue`, ví dụ `CardSlam`) |
@@ -66,3 +67,11 @@ runtime CoreCLR là .NET 10 nhưng mức ngôn ngữ cho script chưa đổi. V�
 
 Project được dựng và các script được **biên dịch kiểm tra** với thư viện UnityEngine 2021.3, nhưng **chưa được mở trong Unity Editor**.
 Lần mở đầu, nếu Console báo lỗi, hãy gửi lại nội dung lỗi để sửa.
+
+## Skin, vàng và bản demo
+
+- Menu chính có nút **Skin bài Tam cúc**; trên bàn có **Skin bài** và **Xem 2D / Xem 3D**.
+- `DemoBuild.UnlockAllSkins` trong `Scripts/Common/PlayerProfile.cs` đang là `true` (bản demo mở khoá cả 21 bộ).
+  Đặt `false` thì chỉ bộ Gốc và Thủy mặc miễn phí, các bộ khác mua bằng vàng.
+- Xem quảng cáo và nạp vàng hiện **giả lập** (cộng vàng ngay). Chưa gắn SDK quảng cáo hay Unity IAP.
+- Xoá dữ liệu thử (vàng, đồ đã mua): menu Edit > Clear All PlayerPrefs.

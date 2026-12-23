@@ -35,6 +35,10 @@ namespace DanGian.Cosmetics
                 errors.Add(item.Id + ": vật phẩm không phải animation thì không có thời lượng.");
             }
 
+            if (item.PriceGold < 0) errors.Add(item.Id + ": giá không được âm.");
+            if ((item.IsDefault || item.IsFree) && item.PriceGold != 0)
+                errors.Add(item.Id + ": vật phẩm mặc định / miễn phí không có giá.");
+
             if (item.Scope == GameScope.CoTuong && (item.Category == CosmeticCategory.CardFace ||
                 item.Category == CosmeticCategory.CardBack || item.Category == CosmeticCategory.ComboAnimation ||
                 item.Category == CosmeticCategory.TrickWonAnimation))

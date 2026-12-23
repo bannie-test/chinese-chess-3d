@@ -15,6 +15,7 @@ namespace DanGian.Game
 
         private GameObject? _current;
         private int _level = 1;
+        private SkinShopPanel? _shop;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -55,7 +56,13 @@ namespace DanGian.Game
         {
             if (_current != null) return;
             Gui.Begin();
-            float w = 440f, h = 520f;
+            if (_shop != null)
+            {
+                float sw = Screen.width / Gui.Scale, sh = Screen.height / Gui.Scale;
+                if (_shop.Draw(new Rect(20, 20, sw - 40, sh - 40))) _shop = null;
+                return;
+            }
+            float w = 440f, h = 600f;
             float cx = Screen.width / Gui.Scale / 2f, cy = Screen.height / Gui.Scale / 2f;
             GUILayout.BeginArea(new Rect(cx - w / 2, cy - h / 2, w, h), GUI.skin.box);
             GUILayout.Label("DÂN GIAN 3D — bản chơi thử");
@@ -69,6 +76,12 @@ namespace DanGian.Game
             GUILayout.Space(10);
             if (GUILayout.Button("Tam cúc · Hành trình (bản đồ + lá bùa)", GUILayout.Height(60)))
                 OpenGame<TamCucController>("Tam cúc · Hành trình").RunMode = true;
+            GUILayout.Space(10);
+            if (GUILayout.Button("Skin bài Tam cúc  ·  " + PlayerProfile.Instance.Wallet.Balance + " vàng", GUILayout.Height(50)))
+            {
+                AudioDirector.Instance.Play(SoundCue.UiClick);
+                _shop = new SkinShopPanel();
+            }
             GUILayout.Space(16);
             var audio = AudioDirector.Instance;
             GUILayout.BeginHorizontal();

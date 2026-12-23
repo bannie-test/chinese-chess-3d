@@ -95,6 +95,7 @@ namespace DanGian.Game
     public sealed class CardView : MonoBehaviour
     {
         private Renderer _front = null!;
+        private Renderer _back = null!;
         private Transform _labels = null!;
         private Vector3 _targetPos;
         private Quaternion _targetRot;
@@ -121,8 +122,8 @@ namespace DanGian.Game
             body.GetComponent<Renderer>().material.color = new Color(0.93f, 0.9f, 0.82f);
 
             view._front = Quad(root.transform, "Mặt", 0.0065f, 90f);
-            var back = Quad(root.transform, "Lưng", -0.0065f, -90f);
-            back.material.mainTexture = CardArt.Back;
+            view._back = Quad(root.transform, "Lưng", -0.0065f, -90f);
+            view.ApplyBack();
             view._labels = new GameObject("Chữ").transform;
             view._labels.SetParent(root.transform, false);
 
@@ -146,6 +147,34 @@ namespace DanGian.Game
             return r;
         }
 
+        private void OnEnable() => PlayerProfile.Instance.SkinChanged += RefreshSkin;
+        private void OnDisable() => PlayerProfile.Instance.SkinChanged -= RefreshSkin;
+
+        /// <summary>Vẽ lại mặt và lưng theo skin đang dùng (gọi khi người chơi đổi skin).</summary>
+        public void RefreshSkin()
+        {
+            ApplyBack();
+            if (IsBua || !Card.HasValue) return;
+            var card = Card;
+            Card = null;
+            SetCard(card);
+        }
+
+        private void ApplyBack()
+        {
+            var skin = CardSkins.Current;
+            if (skin != null) SetUv(_back, skin, CardSkins.BackUv);
+            else SetUv(_back, CardArt.Back, new Rect(0, 0, 1, 1));
+        }
+
+        private static void SetUv(Renderer r, Texture tex, Rect uv)
+        {
+            var m = r.material;
+            m.mainTexture = tex;
+            m.mainTextureScale = uv.size;
+            m.mainTextureOffset = uv.position;
+        }
+
         /// <summary>Gán mặt bài (null = chưa biết, chỉ thấy lưng).</summary>
         public void SetCard(Card? card)
         {
@@ -154,6 +183,13 @@ namespace DanGian.Game
             IsBua = false;
             foreach (Transform c in _labels) Destroy(c.gameObject);
             if (!card.HasValue) return;
+            var skin = CardSkins.Current;
+            if (skin != null)
+            {
+                SetUv(_front, skin, CardSkins.FaceUv(card.Value.Rank, card.Value.Color));
+                return;
+            }
+            SetUv(_front, Texture2D.whiteTexture, new Rect(0, 0, 1, 1));
             var tex = CardArt.Face(card.Value);
             if (tex != null)
             {
@@ -176,7 +212,7 @@ namespace DanGian.Game
             Card = null;
             IsBua = true;
             foreach (Transform c in _labels) Destroy(c.gameObject);
-            _front.material.mainTexture = CardArt.BuaFace;
+            SetUv(_front, CardArt.BuaFace, new Rect(0, 0, 1, 1));
             _front.material.color = Color.Lerp(Color.white, CardArt.BuaColor(bua.Rarity), 0.35f);
             string vertical = bua.Name.Replace(' ', '\n');
             Visuals.Label(_labels, vertical, new Vector3(0, 0.01f, 0.1f), 0.028f, new Color(0.6f, 0.08f, 0.06f));
