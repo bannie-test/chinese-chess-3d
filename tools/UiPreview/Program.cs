@@ -59,9 +59,9 @@ foreach (var (sw, sh, sname) in screens)
         ops.Add(Op("art", card.Art, "", 0, ArtKey(g)));
         ops.Add(Op("display", card.Name, UiLayout.GameName(g), UiLayout.GameNameFont));
         ops.Add(Op("tagline", card.Tagline, UiLayout.GameTagline(g), 17));
-        ops.Add(Op(g == UiLayout.Game.TamCuc ? "button_hover" : "button", card.Play, "Vào chơi", 20));
+        ops.Add(Op("button", card.Play, "Vào chơi", 20));
     }
-    ops.Add(Op("ghost_hover", m.Collection, "Bộ sưu tập")); ops.Add(Op("ghost", m.Settings, "Cài đặt"));
+    ops.Add(Op("ghost", m.Collection, "Bộ sưu tập")); ops.Add(Op("ghost", m.Settings, "Cài đặt"));
     ops.Add(Op("ghost", m.Intro, "Giới thiệu"));
     ops.Add(Op("muted_center", m.Footer, "Sức bot: Cao thủ  ·  đổi trong Cài đặt", 15));
     Page("menu");
@@ -93,7 +93,7 @@ foreach (var (sw, sh, sname) in screens)
     ops.Add(Op("frame", s.Panel));
     ops.Add(Op("big", s.BotHeader, "Sức bot", 22));
     string[] lv = { "Dễ", "Vừa", "Khó", "Cao thủ" };
-    for (int i = 0; i < 4; i++) ops.Add(Op(i == 3 ? "button" : i == 1 ? "toggle_hover" : "toggle_off", s.BotLevels[i], lv[i]));
+    for (int i = 0; i < 4; i++) ops.Add(Op(i == 3 ? "button" : "toggle_off", s.BotLevels[i], lv[i]));
     ops.Add(Op("big", s.SoundHeader, "Âm thanh", 22));
     ops.Add(Op("label_mid", s.SfxLabel, "Hiệu ứng")); ops.Add(Op("slider", s.Sfx, "", 0, "0.8"));
     ops.Add(Op("label_mid", s.MusicLabel, "Nhạc nền")); ops.Add(Op("slider", s.Music, "", 0, "0.5"));

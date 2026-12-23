@@ -47,7 +47,7 @@ namespace DanGian.Tests
         }
 
         [Fact]
-        public void TamCucCues_FullGame_StartsWithDealAndEndsWithResult()
+        public void TamCucCues_FullGame_StartsSilentAndEndsWithResult()
         {
             for (ulong seed = 1; seed <= 30; seed++)
             {
@@ -56,7 +56,8 @@ namespace DanGian.Tests
                 while (game.Phase == GamePhase.Playing) TamCucBots.PlayTurn(game, bots[game.ToAct]);
                 var tracker = new TamCucCueTracker(0);
                 var all = game.GetEventsFor(0).Select(e => tracker.For(e)).ToList();
-                Assert.Equal(SoundCue.CardDeal, all[0].Single());
+                Assert.Empty(all[0]); // tiếng chia bài do cảnh chia bài phát theo từng lá
+                Assert.DoesNotContain(SoundCue.CardDeal, all.SelectMany(c => c));
                 var last = all.Last();
                 Assert.Contains(last.Single(), new[] { SoundCue.DealWin, SoundCue.DealLose, SoundCue.Mom });
                 var flat = all.SelectMany(c => c).ToList();
@@ -98,6 +99,30 @@ namespace DanGian.Tests
                 for (int i = 1; i < s.Length; i++) maxStep = System.Math.Max(maxStep, System.Math.Abs(s[i] - s[i - 1]));
                 Assert.True(System.Math.Abs(s[s.Length - 1] - s[0]) <= maxStep, t + ": nối vòng lặp bị giật");
             }
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void DealScript_DealsEightEachInSeatOrderStartingWithLeader(int leader)
+        {
+            var d = new TamCucDealScript(leader);
+            Assert.Equal((leader + 3) % 4, d.Dealer);
+            Assert.Equal(32, d.Steps.Count);
+            Assert.Equal(leader, d.Steps[0].Seat);                     // lá đầu tới người dẫn
+            Assert.True(d.Steps[0].Time >= TamCucDealScript.ShuffleSeconds); // xào xong mới chia
+            for (int i = 0; i < 32; i++)
+            {
+                Assert.Equal((leader + i) % 4, d.Steps[i].Seat);        // vòng theo chiều ghế tăng dần
+                Assert.Equal(i / 4, d.Steps[i].Round);
+                if (i > 0) Assert.True(d.Steps[i].Time > d.Steps[i - 1].Time);
+            }
+            foreach (int seat in Enumerable.Range(0, 4))
+                Assert.Equal(Enumerable.Range(0, 8), d.Steps.Where(x => x.Seat == seat).Select(x => x.Round));
+            Assert.True(d.Duration > d.Steps[31].Time + TamCucDealScript.CardFlight);
+            Assert.InRange(d.Duration, 2.5f, 5f); // đủ thấy cảnh chia, không bắt người chơi chờ lâu
         }
 
         [Fact]

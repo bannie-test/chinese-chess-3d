@@ -16,7 +16,7 @@ namespace DanGian.Game
         public static readonly string[] UiNames =
         {
             "paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade",
-            "button", "button_hover", "button_active", "button_ghost", "button_ghost_hover", "button_ghost_active",
+            "button", "button_active", "button_ghost", "button_ghost_active",
             "button_unsel", "button_off", "icon_back", "icon_close", "coin", "track", "scroll_track", "scroll_thumb",
         };
 

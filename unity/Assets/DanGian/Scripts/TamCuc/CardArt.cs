@@ -104,6 +104,7 @@ namespace DanGian.Game
         private Vector3 _from;
         private float _travel = 1f;
         private float _pulse;
+        private float _scale = 1f, _targetScale = 1f;
 
         public Card? Card { get; private set; }
         public bool IsBua { get; private set; }
@@ -219,13 +220,20 @@ namespace DanGian.Game
         }
 
         /// <summary>Đặt đích; <paramref name="faceUp"/> quyết định lật mặt. Có thể trễ và bay theo đường vòng cung.</summary>
-        public void MoveTo(Vector3 position, float yaw, bool faceUp, float delay = 0f, float arc = 0f)
+        public void MoveTo(Vector3 position, float yaw, bool faceUp, float delay = 0f, float arc = 0f) =>
+            MoveTo(position, Quaternion.Euler(0, yaw, faceUp ? 0f : 180f), 1f, delay, arc);
+
+        /// <summary>
+        /// Đặt đích với hướng tuỳ ý và cỡ (lá cầm trên tay nhân vật thì dựng đứng và nhỏ lại).
+        /// Mặt trước của lá là trục +y cục bộ; chiều dài lá là trục z cục bộ.
+        /// </summary>
+        public void MoveTo(Vector3 position, Quaternion rot, float scale, float delay = 0f, float arc = 0f)
         {
-            var rot = Quaternion.Euler(0, yaw, faceUp ? 0f : 180f);
-            if ((position - _targetPos).sqrMagnitude < 1e-6f && Quaternion.Angle(rot, _targetRot) < 0.1f) return;
+            if ((position - _targetPos).sqrMagnitude < 1e-6f && Quaternion.Angle(rot, _targetRot) < 0.1f && Mathf.Abs(scale - _targetScale) < 1e-4f) return;
             _from = transform.localPosition;
             _targetPos = position;
             _targetRot = rot;
+            _targetScale = scale;
             _delay = delay;
             _arc = arc;
             _travel = 0f;
@@ -235,6 +243,8 @@ namespace DanGian.Game
         {
             transform.localPosition = _targetPos;
             transform.localRotation = _targetRot;
+            _scale = _targetScale;
+            transform.localScale = Vector3.one * _scale;
             _travel = 1f;
         }
 
@@ -260,12 +270,14 @@ namespace DanGian.Game
                 transform.localPosition = p;
             }
             transform.localRotation = Quaternion.Slerp(transform.localRotation, _targetRot, 1f - Mathf.Exp(-Time.deltaTime * 14f));
+            _scale = Mathf.Lerp(_scale, _targetScale, 1f - Mathf.Exp(-Time.deltaTime * 12f));
+            float k = 1f;
             if (_pulse > 0f)
             {
                 _pulse = Mathf.Max(0f, _pulse - Time.deltaTime * 1.5f);
-                float s = 1f + 0.25f * Mathf.Sin(_pulse * Mathf.PI);
-                transform.localScale = new Vector3(s, 1f, s);
+                k = 1f + 0.25f * Mathf.Sin(_pulse * Mathf.PI);
             }
+            transform.localScale = new Vector3(_scale * k, _scale, _scale * k);
         }
     }
 }

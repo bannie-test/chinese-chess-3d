@@ -60,14 +60,15 @@ và cộng điểm qua `ScoreBonus`. Thêm lá mới chỉ cần một dòng tro
 ### 2.4 Hình ảnh và âm thanh
 - **Lá bài:** dọc, tỉ lệ khoảng 1 : 4, ảnh mặt bài nằm ở `unity/Assets/DanGian/Resources/DanGian/TamCuc/Faces/` (14 file, cắt từ ảnh mẫu).
   Thiếu ảnh thì game tự vẽ mặt tạm. Lưng bài: đỏ son, mắt cáo vàng (thay bằng `Resources/DanGian/TamCuc/back.png`).
-- **Khay sơn mài** cho từng người, **mâm** giữa chiếu, **khay bùa** riêng. Bài đã ăn chồng úp cạnh khay.
-- **Hoạt ảnh:** chia bài bay từ mâm, ra bài bay vòng cung, lá của nhà khác lật mặt khi bay; lượt xong giữ 1,1 giây rồi gom về người thắng. Lá bùa nháy khi kích hoạt.
+- **Khay gỗ** cho mình, ba người chơi máy cầm bài trên tay, **khay bùa** riêng. Bài đã ăn chồng úp cạnh khay hoặc cạnh người ngồi (xem 3c).
+- **Hoạt ảnh:** xào và chia từng lá (xem 3c), ra bài bay vòng cung, lá của nhà khác lật mặt khi bay; lượt xong giữ 1,1 giây rồi gom về người thắng. Lá bùa nháy khi kích hoạt.
 - **Địa danh** đổi khung cảnh theo chặng: Sân đình, Chợ phiên, Bến đò, Làng gốm, Phủ quan.
 - **Âm thanh:**
 
   | Sự kiện | Tín hiệu |
   |---|---|
-  | Chia bài | `CardDeal` |
+  | Xào bài | `CardShuffle` |
+  | Chia một lá (32 lần mỗi ván) | `CardDeal` |
   | Chọn lá | `CardPick` |
   | Dẫn bài | `CardPlace` |
   | Chặn được | `CardSlam` |
@@ -169,9 +170,11 @@ di chuột không đổi gì, trống đồng nền vừa xoay vừa rung, băng
 Bản 3 sửa theo từng ý:
 - **Bảng màu dịu:** nền giấy `#F4ECDA`, bảng `#FAF5E9`, chữ mực `#2E2824`, chàm dịu `#3F586E` cho nút chính,
   chỉ vàng `#B89658`, chữ phụ xám nâu `#82786C`. Đỏ son dịu `#A8543E` chỉ còn là điểm nhấn (chiếu tướng, bên Đỏ).
-- **Nút có đủ trạng thái** (`FolkUi`):
-  - Nút chính: chàm, chữ giấy; di chuột thì nền sáng hơn và **chữ đổi sang vàng nhạt**; bấm thì sẫm.
-  - Nút phụ (`Secondary`): giấy viền mực, chữ mực; di chuột thì nền chàm nhạt, chữ chàm.
+- **Trạng thái nút** (`FolkUi`): **không có hiệu ứng di chuột** (cập nhật 23/12, người chơi yêu cầu bỏ hết đổi màu chữ và
+  làm sáng khi rê chuột). Trạng thái hover luôn giống trạng thái thường; bấm thì nền sẫm hơn một chút, chữ giữ nguyên màu.
+  Ảnh `button_hover`, `button_ghost_hover` đã bỏ.
+  - Nút chính: chàm, chữ giấy.
+  - Nút phụ (`Secondary`): giấy viền mực, chữ mực.
   - Bật/tắt (`Toggle`: tab, mức bot): **đang chọn = nút chàm; không chọn = nút giấy mờ, chữ xám nhạt**. Không còn hai màu
     đậm ngang nhau.
   - Nút "Trở lại" có mũi tên, nút đóng có dấu ×. Mọi màn phụ có nút Trở lại ở góc trên trái; bảng menu trong ván có nút đóng.
@@ -215,7 +218,29 @@ Bản 3 sửa theo từng ý:
 ## 3c. Khung cảnh bàn Tam cúc 3D: gian nhà ngày Tết
 - **Chiếu hoa cói** (kiểu chiếu Nga Sơn): nền cói vàng rơm dệt sợi ngang, viền hai dải nhuộm nâu đỏ với dải răng cưa xanh rêu,
   bốn góc có hoa nhỏ, giữa là vòng hoa thị. Giữa chiếu để trống: lá ra giữa nằm thẳng trên chiếu như chơi thật.
-- **Sàn ván** nâu trầm, ít tương phản. Khay của mỗi người là gỗ mộc (trước đây sơn mài đỏ thẫm viền vàng, mâm đỏ giữa chiếu).
+- **Sàn ván** nâu trầm, ít tương phản. Chỉ mình có khay gỗ mộc đặt bài; ba người kia cầm bài trên tay.
+- **Camera gần, bài to** (23/12): camera ở (0; 5,6; −7) nhìn về (0; 0,85; −0,5). Góc nhìn ngang cố định 84° để ba người
+  ngồi luôn lọt khung; góc dọc suy ra theo tỉ lệ màn rồi kẹp trong 55–72°. Tay bài của mình kéo vào gần giữa chiếu
+  (cách tâm 3,1 thay vì 3,75) và **nghiêng 16° về phía camera** cho mặt lá to và rõ. Lá ra giữa nằm cách tâm 1,35, để mép
+  tay bài nghiêng không che lá mình vừa đánh. So với camera cũ (10,2 cao, cách 9,6, FOV 50), lá trên tay to gần gấp đôi.
+- **Ba người chơi máy ngồi quanh chiếu** (`TableFolk`): ngồi xếp bằng, hai tay cầm **quạt bài** trước ngực. Mặt bài quay
+  về phía người cầm, người chơi chỉ thấy lưng bài. Ba vai: **ông đồ** (khăn xếp, áo the, râu bạc) bên phải, **cô gái**
+  (khăn mỏ quạ, áo tứ thân, yếm) ngồi trên, **bà cụ** (khăn vấn, áo nâu) bên trái.
+  - Cử động nhỏ: thở, quay đầu nhìn người đang đánh, cúi nhìn bài khi tới lượt mình, vươn tay khi ra bài, nhịp tay khi chia.
+  - Người được phóng ×1,7 cho cân với lá bài (lá trong game to hơn thật nhiều lần để đọc được). Lá trên tay thu còn 0,62.
+    Quạt xoè 50°, ngả 15° về người cầm. Người ngồi trên ngồi gần hơn (3,9 so với 4,3) để đầu không lọt vào thanh trên ở màn 20:9.
+  - Bài đã ăn của bot chồng úp cạnh hông người ngồi. Bùa (Hành trình) nằm ở góc trái phía trước.
+  - Chế độ 2D (nhìn từ trên) không có người; bài bot vẫn nằm úp trên khay như cũ.
+  - Dựng bằng khối cơ bản; thay bằng mô hình thật khi có. Bố cục kiểm bằng ảnh chiếu phối cảnh ở 4:3, 16:9 và 20:9
+    (`tools/scene_perspective.py` → `docs/scene-check/`; số liệu trong script phải khớp controller).
+- **Cảnh chia bài** (`TamCucDealScript`, thuần C#, có test):
+  - Người chia là người ngồi ngay trước người dẫn lượt đầu. Cỗ bài nằm úp, ngang trước mặt người đó.
+  - **Xào bài** (1,1 giây): tách đôi cỗ bài, thả đan xen từng lá về giữa, gõ cho đều. Âm `CardShuffle`.
+  - **Chia từng lá**, 75 ms một lá, vòng theo chiều ghế bắt đầu từ người dẫn, mỗi người 8 lá. Mỗi lá một tiếng `CardDeal` ngắn
+    (phẩy giấy rồi chạm chiếu, cao độ lệch ngẫu nhiên). Lá rơi úp thành chồng trước gối mỗi người; lá của mình rơi vào khay.
+  - Chia xong mọi người **nhặt bài lên tay** (`CardPick`): bot xoè quạt, bài mình lật ngửa rồi tự sắp theo luật.
+  - Cả cảnh dài khoảng 4,1 giây. Ván lẻ thì cảnh chạy sau khi cả chiếu sẵn sàng; trước đó cỗ bài nằm chờ trước người chia.
+  - Trước đây lá bay thẳng từ giữa mâm, lẫn dưới màn sẵn sàng, và chỉ có một tiếng `CardDeal` dài cho cả ván.
 - **Đồ Tết, đặt ở góc chiếu và quanh chiếu, không chạm vùng bài:**
   - ấm trà men trắng vẽ lam và bốn chén;
   - khay trầu cau ("miếng trầu là đầu câu chuyện");
@@ -297,6 +322,9 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 26 | Thanh trên Tam cúc dùng khung lớn có góc hoa thị: góc đè lên điểm số; lời nhắn tí hon | Người dùng | Thanh mỏng dùng tấm bo góc không có góc trang trí. Giao diện trong ván cũng tính ở `UiLayout` và có test |
 | 27 | Câu đối treo tường bị thanh trên che gần hết | Ảnh chiếu phối cảnh từ đúng camera, trước khi đưa vào Unity | Đặt đồ vật 3D thì dựng ảnh chiếu phối cảnh thô để kiểm vùng nhìn thấy, chừa vùng bị giao diện che |
 | 28 | Gợi ý vuốt chữ màu giấy nằm trên mặt bàn: đổi sang chiếu màu cói thì không đọc được | Đọc lại mã khi đổi màu bàn | Chữ không đặt thẳng lên cảnh 3D; luôn nằm trên tấm giấy của giao diện |
+| 29 | Cảnh chia bài cũ chạy lẫn dưới màn sẵn sàng nên người chơi không thấy; một tiếng chia dài phát một lần, không khớp lá bay | Người dùng | Cảnh có thời gian (chia bài, gom bài) chỉ chạy khi không có lớp phủ che. Tiếng gắn với từng lá, theo kịch bản thuần C# có test, không phát theo sự kiện luật |
+| 30 | Nhân vật dựng đúng tỉ lệ người thì bé như búp bê cạnh lá bài; tay bài nghiêng che lá mình vừa đánh; đầu người ngồi trên lọt vào thanh trên ở màn 20:9 | Ảnh chiếu phối cảnh (ba tỉ lệ màn) trước khi đưa vào Unity | Mỗi lần đổi camera hay vật trong cảnh thì dựng lại ảnh chiếu ở 4:3, 16:9 và 20:9, có vẽ khung thanh trên |
+| 31 | Hiệu ứng di chuột (đổi màu chữ, nền sáng) gây rối mắt | Người dùng | Không dùng hiệu ứng hover. Trạng thái hover gán bằng trạng thái thường ngay trong `SetButton`, nên kiểu nút mới không thể quên |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
@@ -310,8 +338,8 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 4. Kiểm số đo phông khớp file phông, và mọi ký tự trong chuỗi giao diện đều có trong phông.
 5. Vẽ ảnh xem trước giao diện (kể cả giao diện trong ván) và báo chữ tràn khung.
 
-Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại, cảnh 3D) luôn ghi rõ. Cảnh 3D (bàn cờ tướng, khung cảnh Tam cúc)
-chỉ được kiểm bằng biên dịch và ảnh chiếu phối cảnh thô, chưa xem trong Unity.
+Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại, cảnh 3D) luôn ghi rõ. Cảnh 3D (bàn cờ tướng, khung cảnh Tam cúc,
+người ngồi cầm bài, cảnh chia bài) chỉ được kiểm bằng biên dịch, test kịch bản chia bài và ảnh chiếu phối cảnh thô, chưa xem trong Unity.
 
 ## 8. Tài sản và bản quyền
 

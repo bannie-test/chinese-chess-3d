@@ -10,7 +10,8 @@ namespace DanGian.Game
     /// Ảnh sinh bằng tools/build_folk_ui.py, ở Resources/DanGian/UI/; phông ở Resources/DanGian/Fonts/.
     /// Thiếu ảnh thì rơi về giao diện mặc định của Unity, game vẫn chạy (và ResourceCheck báo đỏ).
     ///
-    /// Trạng thái nút: thường / di chuột (nền sáng hơn, chữ đổi màu) / bấm (nền sẫm).
+    /// Trạng thái nút: thường / bấm (nền sẫm hơn một chút). KHÔNG có hiệu ứng di chuột: người chơi không muốn
+    /// chữ đổi màu hay nút sáng lên khi rê chuột (23/12), nên trạng thái hover luôn giống hệt trạng thái thường.
     /// Bật-tắt (<see cref="Toggle"/>): đang chọn là nút chàm chữ giấy; không chọn là nút giấy mờ, chữ nhạt.
     /// </summary>
     public static class FolkUi
@@ -24,8 +25,6 @@ namespace DanGian.Game
         /// <summary>Đỏ son dịu: chỉ dùng làm điểm nhấn (bên Đỏ của cờ tướng, cảnh báo).</summary>
         public static readonly Color Son = new Color32(168, 84, 62, 255);
         public static readonly Color Hoe = new Color32(184, 150, 88, 255);
-        /// <summary>Màu chữ nút chính khi di chuột qua.</summary>
-        public static readonly Color HoeLight = new Color32(244, 216, 154, 255);
         public static readonly Color Luc = new Color32(96, 124, 92, 255);
         public static readonly Color Muted = new Color32(130, 120, 108, 255);
         public static readonly Color Dong = new Color32(150, 102, 52, 255);
@@ -45,7 +44,7 @@ namespace DanGian.Game
         private static GUISkin? _skin;
         private static bool _loaded;
         private static Texture2D? _paper, _drum, _disc, _frame, _banner, _corner, _shade, _divider, _iconBack, _iconClose;
-        private static Texture2D? _btn, _btnHover, _btnActive, _ghost, _ghostHover, _ghostActive, _unsel, _btnOff, _coin, _track, _scrollTrack, _scrollThumb;
+        private static Texture2D? _btn, _btnActive, _ghost, _ghostActive, _unsel, _btnOff, _coin, _track, _scrollTrack, _scrollThumb;
         private static GUIStyle? _title, _secondary, _toggle, _big, _small, _caption, _paperBox, _iconStyle;
 
         private static void Load()
@@ -61,10 +60,8 @@ namespace DanGian.Game
             _corner = Tex("corner");
             _shade = Tex("shade");
             _btn = Tex("button");
-            _btnHover = Tex("button_hover");
             _btnActive = Tex("button_active");
             _ghost = Tex("button_ghost");
-            _ghostHover = Tex("button_ghost_hover");
             _ghostActive = Tex("button_ghost_active");
             _unsel = Tex("button_unsel");
             _btnOff = Tex("button_off");
@@ -123,12 +120,10 @@ namespace DanGian.Game
                 }
                 if (_btn != null)
                 {
-                    SetButton(s.button, _btn, _btnHover, _btnActive, Panel, HoeLight, Panel);
-                    s.button.onNormal.background = _btn;
-                    s.button.onHover.background = _btnHover;
+                    SetButton(s.button, _btn, _btnActive, Panel);
+                    s.button.onNormal.background = s.button.onHover.background = _btn;
                     s.button.onActive.background = _btnActive;
-                    s.button.onNormal.textColor = s.button.onActive.textColor = Panel;
-                    s.button.onHover.textColor = HoeLight;
+                    s.button.onNormal.textColor = s.button.onHover.textColor = s.button.onActive.textColor = Panel;
                 }
                 s.label.normal.textColor = Than;
                 s.label.wordWrap = true;
@@ -168,36 +163,35 @@ namespace DanGian.Game
             }
         }
 
-        private static void SetButton(GUIStyle st, Texture2D normal, Texture2D? hover, Texture2D? active, Color text, Color hoverText, Color activeText)
+        /// <summary>Nút: hover giống hệt thường; bấm chỉ sẫm nền, chữ giữ nguyên màu.</summary>
+        private static void SetButton(GUIStyle st, Texture2D normal, Texture2D? active, Color text)
         {
             st.normal.background = normal;
-            st.hover.background = hover ?? normal;
+            st.hover.background = normal;
             st.active.background = active ?? normal;
             st.focused.background = normal;
             st.border = new RectOffset(14, 14, 14, 14);
             st.padding = new RectOffset(14, 14, 6, 8);
-            st.normal.textColor = st.focused.textColor = text;
-            st.hover.textColor = hoverText;
-            st.active.textColor = activeText;
+            st.normal.textColor = st.focused.textColor = st.hover.textColor = st.active.textColor = text;
             st.fontStyle = FontStyle.Bold;
             st.alignment = TextAnchor.MiddleCenter;
             st.wordWrap = true;
         }
 
-        /// <summary>Nút phụ: giấy viền mực, chữ mực; di chuột thì nền chàm nhạt, chữ chàm.</summary>
+        /// <summary>Nút phụ: giấy viền mực, chữ mực.</summary>
         public static GUIStyle Secondary
         {
             get
             {
                 if (_secondary != null) return _secondary;
                 _secondary = new GUIStyle(Skin.button);
-                if (_ghost != null) SetButton(_secondary, _ghost, _ghostHover, _ghostActive, Than, Cham, Cham);
+                if (_ghost != null) SetButton(_secondary, _ghost, _ghostActive, Than);
                 _secondary.imagePosition = ImagePosition.ImageLeft;
                 return WithFont(_secondary, _bold);
             }
         }
 
-        /// <summary>Nút bật-tắt (tab, mức bot): đang chọn = nút chàm; không chọn = nút giấy mờ chữ nhạt, di chuột thì rõ lên.</summary>
+        /// <summary>Nút bật-tắt (tab, mức bot): đang chọn = nút chàm; không chọn = nút giấy mờ chữ nhạt.</summary>
         public static GUIStyle Toggle
         {
             get
@@ -206,11 +200,9 @@ namespace DanGian.Game
                 _toggle = new GUIStyle(Skin.button);
                 if (_unsel != null)
                 {
-                    _toggle.normal.background = _unsel;
-                    _toggle.hover.background = _ghostHover ?? _unsel;
+                    _toggle.normal.background = _toggle.hover.background = _unsel;
                     _toggle.active.background = _ghostActive ?? _unsel;
-                    _toggle.normal.textColor = Muted;
-                    _toggle.hover.textColor = _toggle.active.textColor = Cham;
+                    _toggle.normal.textColor = _toggle.hover.textColor = _toggle.active.textColor = Muted;
                 }
                 return WithFont(_toggle, _bold);
             }

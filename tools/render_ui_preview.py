@@ -25,7 +25,6 @@ PANEL = (250, 245, 233)
 THAN = (46, 40, 36)
 CHAM = (63, 88, 110)
 SON = (168, 84, 62)
-HOE_LIGHT = (244, 216, 154)
 LUC = (96, 124, 92)
 MUTED = (130, 120, 108)
 DONG = (150, 102, 52)
@@ -39,8 +38,8 @@ def res(path):
     return Image.open(full).convert("RGBA")
 
 
-UI_NAMES = ["paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade", "button", "button_hover", "button_active",
-            "button_ghost", "button_ghost_hover", "button_ghost_active", "button_unsel", "button_off", "icon_back", "icon_close",
+UI_NAMES = ["paper", "drum", "disc", "frame", "banner", "divider", "corner", "shade", "button", "button_active",
+            "button_ghost", "button_ghost_active", "button_unsel", "button_off", "icon_back", "icon_close",
             "coin", "track", "scroll_track", "scroll_thumb"]
 UI = {n: res("UI/" + n) for n in UI_NAMES}
 COVERS = res("TamCuc/Skins/covers")
@@ -152,9 +151,7 @@ def paste_clip(img, layer, box):
 
 # Kiểu nút như FolkUi: (ảnh nền, màu chữ)
 BUTTONS = {
-    "button": ("button", PANEL), "button_hover": ("button_hover", HOE_LIGHT),
-    "ghost": ("button_ghost", THAN), "ghost_hover": ("button_ghost_hover", CHAM),
-    "toggle_off": ("button_unsel", MUTED), "toggle_hover": ("button_ghost_hover", CHAM),
+    "button": ("button", PANEL), "ghost": ("button_ghost", THAN), "toggle_off": ("button_unsel", MUTED),
     "button_on": ("button", PANEL), "button_off": ("button_off", MUTED),
 }
 

@@ -22,7 +22,7 @@ namespace DanGian.Presentation
                 case GameStartedEvent _:
                     _chungCaller = -1;
                     _lastTrick = -1;
-                    cues.Add(SoundCue.CardDeal);
+                    // Không phát gì: tiếng xào và chia từng lá do cảnh chia bài phát, khớp với lá bay (TamCucDealScript).
                     break;
 
                 case CardsPlayedEvent p:

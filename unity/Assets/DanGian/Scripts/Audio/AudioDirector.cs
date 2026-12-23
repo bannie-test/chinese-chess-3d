@@ -121,7 +121,7 @@ namespace DanGian.Game
         }
 
         private static bool IsRepetitive(SoundCue cue) =>
-            cue == SoundCue.CardPlace || cue == SoundCue.CardPick || cue == SoundCue.CardFaceDown ||
+            cue == SoundCue.CardPlace || cue == SoundCue.CardPick || cue == SoundCue.CardDeal || cue == SoundCue.CardFaceDown ||
             cue == SoundCue.PieceMove || cue == SoundCue.UiClick;
     }
 }

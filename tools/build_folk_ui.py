@@ -421,10 +421,8 @@ def main():
     # Nút chính (chàm dịu): thường / di chuột / bấm. Nút phụ (giấy viền mực). Bật-tắt: đang chọn dùng nút chính,
     # không chọn là nút giấy mờ chữ nhạt (trước đây hai màu đỏ / chàm, dễ nhầm cái nào đang chọn).
     save(button(CHAM2, CHAM2_A), "button.png")
-    save(button(CHAM2_H, CHAM2_A), "button_hover.png")
     save(button(CHAM2_A, INK), "button_active.png")
     save(button(PANEL, (120, 110, 100)), "button_ghost.png")
-    save(button((232, 236, 236), CHAM2), "button_ghost_hover.png")
     save(button((222, 226, 226), CHAM2_A), "button_ghost_active.png")
     save(button(PAPER, (190, 180, 165), alpha=200), "button_unsel.png")
     save(button((214, 206, 190), (190, 180, 165)), "button_off.png")

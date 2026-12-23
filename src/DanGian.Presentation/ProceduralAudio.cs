@@ -173,8 +173,20 @@ namespace DanGian.Presentation
             {
                 case SoundCue.UiClick: b = new Buf(0.08f); b.Add(0, Wood(1600f, 0.08f, 70f), 0.5f); break;
                 case SoundCue.CardDeal:
-                    b = new Buf(0.9f);
-                    for (int i = 0; i < 6; i++) b.Add(i * 0.12f, Swish(0.12f, 2500f, 0.01f, 30f), 0.6f);
+                    // Một lá: tiếng phẩy giấy ngắn rồi chạm chiếu nhẹ.
+                    b = new Buf(0.14f);
+                    b.Add(0, Swish(0.09f, 3200f, 0.004f, 40f), 0.55f);
+                    b.Add(0.07f, Wood(420f, 0.06f, 70f), 0.25f);
+                    break;
+                case SoundCue.CardShuffle:
+                    // Xào: hai nửa cỗ bài đan vào nhau, chuỗi tiếng lách tách dày dần rồi thưa, kết bằng tiếng gõ cỗ bài cho đều.
+                    b = new Buf(1.1f);
+                    for (int i = 0; i < 26; i++)
+                    {
+                        float t = 0.1f + 0.75f * i / 25f + (float)_rng.NextDouble() * 0.012f;
+                        b.Add(t, Swish(0.03f, 5200f, 0.001f, 120f), 0.35f + 0.2f * (float)_rng.NextDouble());
+                    }
+                    b.Add(0.95f, Wood(380f, 0.1f, 45f), 0.5f);
                     break;
                 case SoundCue.CardPick: b = new Buf(0.1f); b.Add(0, Swish(0.1f, 4000f, 0.005f, 45f), 0.5f); break;
                 case SoundCue.CardPlace:

@@ -10,8 +10,10 @@ namespace DanGian.Presentation
         UiClick,
 
         // ---- Tam cúc ----
-        /// <summary>Chia bài / rút bài lên tay.</summary>
+        /// <summary>Chia một lá (cảnh chia bài phát mỗi lá một lần, xem <see cref="TamCucDealScript"/>).</summary>
         CardDeal,
+        /// <summary>Xào bài trước khi chia.</summary>
+        CardShuffle,
         /// <summary>Chạm chọn một lá trên tay (nhấc lá lên).</summary>
         CardPick,
         /// <summary>Dẫn bài: đặt bài xuống khay.</summary>

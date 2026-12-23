@@ -27,7 +27,19 @@ namespace DanGian.Game
         private const float BotDelay = 0.5f;
         private const float TopBarH = 64f;
         private static readonly Vector3[] SeatDir = { new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0) };
-        private static readonly float[] TrayDist = { 3.75f, 4.4f, 4.4f, 4.4f };
+        // Tay bài của mình gần giữa chiếu để lá to, rõ (camera 3D đặt gần); khay của bot chỉ còn ở chế độ 2D.
+        private static readonly float[] TrayDist = { 3.1f, 4.4f, 4.4f, 4.4f };
+        /// <summary>3D: chỗ ngồi của ba nhân vật (cầm quạt bài trên tay), tính từ tâm chiếu.</summary>
+        private static readonly float[] FolkDist = { 0f, 4.3f, 3.9f, 4.3f };
+        private static readonly TableFolk.Look[] FolkLook = { TableFolk.Look.OngDo, TableFolk.Look.OngDo, TableFolk.Look.CoGai, TableFolk.Look.BaCu };
+        /// <summary>Lá ra giữa chiếu nằm cách tâm chừng này về phía người đánh.</summary>
+        private const float TableDist = 1.35f;
+        /// <summary>3D: tay bài của mình nghiêng về phía camera để mặt lá to, rõ.</summary>
+        private const float HandTilt = 16f;
+        // Camera 3D: gần, hơi cao, nhìn chếch xuống. Góc ngang cố định để ba người ngồi luôn lọt khung trên mọi tỉ lệ màn hình;
+        // góc dọc suy ra từ đó rồi kẹp lại (màn rất dài thì góc ngang rộng hơn, màn vuông thì hẹp lại).
+        private static readonly Vector3 CamPos = new Vector3(0, 5.6f, -7.0f), CamLook = new Vector3(0, 0.85f, -0.5f);
+        private const float CamHFov = 84f, CamVFovMin = 55f, CamVFovMax = 72f;
         private static readonly string[] SeatName = { "Bạn", "Bot phải", "Bot trên", "Bot trái" };
 
         /// <summary>Đặt trước khi Start: true = chế độ Hành trình.</summary>
@@ -60,6 +72,13 @@ namespace DanGian.Game
         private const float SwipeMin = 70f;
         private Venue? _builtVenue;
         private Venues.Theme _theme = null!;
+        private readonly TableFolk?[] _folk = new TableFolk?[4];
+
+        // Cảnh chia bài: cỗ bài úp trước mặt người chia, xào rồi chia từng lá (TamCucDealScript).
+        private TamCucDealScript? _deal;
+        private float _dealT0 = -1f;
+        private int _dealNext;
+        private readonly List<CardView> _deck = new List<CardView>();
 
         // Hình lá bài theo vị trí
         private readonly List<CardView>[] _hand = { new List<CardView>(), new List<CardView>(), new List<CardView>(), new List<CardView>() };
@@ -164,10 +183,10 @@ namespace DanGian.Game
             _flatRoot.gameObject.SetActive(_flat);
             if (_flat)
             {
-                // Vùng cần thấy: x từ -7.4 (khay bùa, chỉ Hành trình) tới 5.6, z từ -4.8 tới 5.4, chừa thanh trên.
+                // Vùng cần thấy: x từ -5.6 tới 5.6 (khay bùa nằm trong đó), z từ -4.8 tới 5.4, chừa thanh trên.
                 _cam.orthographic = true;
                 _cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                float left = RunMode ? -7.4f : -5.6f, right = 5.6f;
+                float left = -5.6f, right = 5.6f;
                 float size = 5.7f;
                 if (2f * size * _cam.aspect < right - left) size = (right - left) / (2f * _cam.aspect); // màn hẹp: lùi ra
                 _cam.orthographicSize = size;
@@ -177,9 +196,11 @@ namespace DanGian.Game
             else
             {
                 _cam.orthographic = false;
-                _cam.transform.position = new Vector3(0, 10.2f, -9.6f);
-                _cam.transform.LookAt(new Vector3(0, 0, -0.9f));
-                _cam.fieldOfView = 50f;
+                _cam.transform.position = CamPos;
+                _cam.transform.LookAt(CamLook);
+                float aspect = Mathf.Max(0.5f, _cam.aspect);
+                float vfov = 2f * Mathf.Atan(Mathf.Tan(CamHFov * 0.5f * Mathf.Deg2Rad) / aspect) * Mathf.Rad2Deg;
+                _cam.fieldOfView = Mathf.Clamp(vfov, CamVFovMin, CamVFovMax);
                 if (_theme != null) _cam.backgroundColor = _theme.Sky;
             }
         }
@@ -190,6 +211,7 @@ namespace DanGian.Game
             PlayerPrefs.SetInt(KeyFlat, _flat ? 1 : 0);
             Audio.Play(SoundCue.UiClick);
             ApplyViewMode();
+            if (_deal == null) Layout(); // bài bot: quạt trên tay (3D) hay hàng úp trên khay (2D)
         }
 
         // =====================================================================
@@ -204,12 +226,11 @@ namespace DanGian.Game
             _theme = Venues.Build(_envRoot, venue, _cam);
             ApplyViewModeLater();
             // Giữa chiếu để trống (lộ vòng hoa thị của chiếu): lá ra giữa nằm thẳng trên chiếu như chơi thật.
-            for (int s = 0; s < 4; s++)
-            {
-                var (center, side, yaw) = SeatFrame(s);
-                float w = (s == Me ? CardGap * 8 : 0.5f * 8) + 0.4f;
-                Venues.Tray(_envRoot, "Khay " + SeatName[s], center, new Vector2(w, CardArt.Length + 0.35f), yaw, _theme);
-            }
+            // Ba người chơi máy ngồi quanh chiếu, cầm bài trên tay; chỉ mình có khay đặt bài.
+            var (meCenter, _, meYaw) = SeatFrame(Me);
+            Venues.Tray(_envRoot, "Khay " + SeatName[Me], meCenter, new Vector2(CardGap * 8 + 0.4f, CardArt.Length + 0.35f), meYaw, _theme);
+            for (int s = 1; s < 4; s++)
+                _folk[s] = TableFolk.Build(_envRoot, SeatDir[s] * FolkDist[s] + Vector3.down * 0.08f, -SeatDir[s], FolkLook[s]);
             if (RunMode)
                 Venues.Tray(_envRoot, "Khay bùa", BuaSlot(2) + new Vector3(0, -0.02f, 0), new Vector2(CardGap * TamCucRun.MaxBua + 0.3f, CardArt.Length + 0.3f), 0, _theme);
         }
@@ -227,7 +248,37 @@ namespace DanGian.Game
             return (dir * TrayDist[seat], side, yaw);
         }
 
-        private static Vector3 BuaSlot(int i) => new Vector3(-6.9f + i * CardGap, 0.03f, -3.75f);
+        // Bùa (Hành trình): hàng ngửa ở góc trái phía trước, giữa tay bài của mình và người ngồi bên trái.
+        private static Vector3 BuaSlot(int i) => new Vector3(-4.9f + i * 0.52f, 0.03f, -1.9f);
+
+        /// <summary>3D: gốc quạt bài trên tay nhân vật ở ghế <paramref name="seat"/>.</summary>
+        private static Vector3 FanPivot(int seat) =>
+            SeatDir[seat] * (FolkDist[seat] - TableFolk.HandForward) + Vector3.up * (TableFolk.HandHeight - 0.08f);
+
+        /// <summary>3D: vị trí và hướng lá thứ <paramref name="i"/>/<paramref name="n"/> trong quạt bài, lưng quay ra giữa chiếu.</summary>
+        private static (Vector3 pos, Quaternion rot) FanSlot(int seat, int i, int n)
+        {
+            var dir = SeatDir[seat];
+            float lean = TableFolk.FanLean * Mathf.Deg2Rad;
+            var up = Vector3.up * Mathf.Cos(lean) + dir * Mathf.Sin(lean);         // dọc lá, ngả về người cầm
+            var baseRot = Quaternion.LookRotation(up, dir);                         // mặt lá (+y cục bộ) hướng về người cầm
+            float a = n <= 1 ? 0f : (i - (n - 1) / 2f) * (TableFolk.FanSpread / (n - 1));
+            var rot = Quaternion.AngleAxis(a, dir) * baseRot;
+            float len = CardArt.Length * TableFolk.HeldScale;
+            var pos = FanPivot(seat) + rot * Vector3.forward * (len * 0.42f) - dir * (i * 0.006f);
+            return (pos, rot);
+        }
+
+        /// <summary>3D: tay bài của mình nằm nghiêng về camera; 2D: nằm phẳng.</summary>
+        private Quaternion MyHandRot(bool faceUp) =>
+            Quaternion.Euler(_flat ? 0f : -HandTilt, SeatFrame(Me).yaw, faceUp ? 0f : 180f);
+
+        /// <summary>Mép xa của tay bài mình (để đặt bảng hành động ngay trên tay bài).</summary>
+        private Vector3 HandTopWorld()
+        {
+            float tilt = _flat ? 0f : HandTilt * Mathf.Deg2Rad;
+            return new Vector3(0, 0.03f + CardArt.Length * Mathf.Sin(tilt), -TrayDist[Me] + CardArt.Length / 2f * (1f + Mathf.Cos(tilt)) / 2f + 0.35f);
+        }
 
         // =====================================================================
         // Ván bài
@@ -268,10 +319,12 @@ namespace DanGian.Game
             _screen = Screen.Table;
             DealCards();
             RebuildBua();
-            _busyUntil = Time.time + 1.4f; // chờ hoạt ảnh chia bài
         }
 
-        /// <summary>Tạo 32 lá ở giữa mâm rồi chia lần lượt về các khay.</summary>
+        /// <summary>
+        /// Xếp 32 lá thành cỗ bài úp trước mặt người chia (ghế ngồi ngay trước người dẫn lượt đầu). Cảnh xào và chia
+        /// chạy trong <see cref="TickDeal"/> khi cả chiếu đã sẵn sàng (ván lẻ) hoặc ngay (Hành trình).
+        /// </summary>
         private void DealCards()
         {
             foreach (Transform c in _cardsRoot) Destroy(c.gameObject);
@@ -281,23 +334,108 @@ namespace DanGian.Game
                 _pile[s].Clear();
             }
             _table.Clear();
+            _deck.Clear();
+            foreach (var f in _folk) if (f != null) f.Dealing = false;
+            _deal = new TamCucDealScript(_game.ToAct);
+            _dealT0 = -1f;
+            _dealNext = 0;
             var myHand = _game.GetView(Me).Hand;
-            int counter = 0;
-            for (int round = 0; round < 8; round++)
-                for (int s = 0; s < 4; s++)
+            var (deckPos, yaw) = DeckSpot();
+            int count = _deal.Steps.Count;
+            for (int n = 0; n < count; n++)
+            {
+                var step = _deal.Steps[n];
+                // Lá chia trước nằm trên cùng cỗ bài.
+                var v = CardView.Create(_cardsRoot, deckPos + Vector3.up * (0.03f + (count - 1 - n) * 0.006f));
+                v.MoveTo(v.transform.localPosition, Quaternion.Euler(0, yaw, 180f), 1f);
+                v.Snap();
+                if (step.Seat == Me) v.SetCard(myHand[step.Round]);
+                _hand[step.Seat].Add(v); // thêm theo vòng chia, nên _hand[s][r] là lá thứ r của ghế s
+                _deck.Add(v);
+            }
+        }
+
+        private (Vector3 pos, float yaw) DeckSpot()
+        {
+            // Cỗ bài nằm ngang trước mặt người chia, phía trong chỗ bài chia cho chính người đó.
+            int dealer = _deal!.Dealer;
+            float dist = dealer == Me ? 1.95f : FolkDist[dealer] - 2.3f;
+            return (SeatDir[dealer] * dist, SeatFrame(dealer).yaw + 90f);
+        }
+
+        /// <summary>Chỗ lá thứ <paramref name="round"/> rơi xuống khi được chia (úp, chưa nhặt lên tay).</summary>
+        private (Vector3 pos, float yaw) DealTarget(int seat, int round)
+        {
+            var (center, side, yaw) = SeatFrame(seat);
+            if (seat == Me || _flat)
+            {
+                float gap = seat == Me ? CardGap : 0.5f;
+                return (center + side * ((round - 3.5f) * gap) + Vector3.up * 0.03f, yaw);
+            }
+            // Bot 3D: một chồng úp nằm ngang trước gối người ngồi, hơi lệch cho giống bài chia tay.
+            float jitter = ((round * 37 + seat * 11) % 13 - 6) * 1.2f;
+            return (SeatDir[seat] * (FolkDist[seat] - 1.6f) + Vector3.up * (0.03f + round * 0.01f), yaw + 90f + jitter);
+        }
+
+        /// <summary>Chạy cảnh chia bài; trả về true khi cảnh còn đang chạy (chưa được đánh).</summary>
+        private bool TickDeal()
+        {
+            if (_deal == null) return false;
+            if (_dealT0 < 0f)
+            {
+                _dealT0 = Time.time;
+                Audio.Play(SoundCue.CardShuffle);
+                if (_folk[_deal.Dealer] is TableFolk dealerFolk) dealerFolk.Dealing = true;
+            }
+            float t = Time.time - _dealT0;
+            var (deckPos, _) = DeckSpot();
+            var side = SeatDir[_deal.Dealer]; // cỗ nằm ngang: tách đôi theo bề rộng lá (về phía người chia / ra giữa)
+
+            if (t < TamCucDealScript.ShuffleSeconds)
+            {
+                // Xào kiểu đan: tách đôi cỗ bài sang hai bên, thả đan xen từng lá về giữa, rồi gõ cho đều.
+                float split = Mathf.Clamp01(t / 0.3f);
+                split = 1f - (1f - split) * (1f - split);
+                int count = _deck.Count;
+                for (int n = 0; n < count; n++)
                 {
-                    var v = CardView.Create(_cardsRoot, new Vector3(0, 0.02f + counter * 0.004f, 0.1f));
-                    v.transform.localRotation = Quaternion.Euler(0, 0, 180f);
-                    if (s == Me) v.SetCard(myHand[round]);
-                    _hand[s].Add(v);
-                    counter++;
+                    int below = count - 1 - n;
+                    float drop = 0.3f + 0.6f * (1f - below / (float)(count - 1));
+                    bool back = t >= drop;
+                    float half = n % 2 == 0 ? -1f : 1f;
+                    var p = deckPos + Vector3.up * (0.03f + below * 0.006f);
+                    if (!back) p += side * (half * 0.36f * split) + Vector3.up * (0.05f * split);
+                    _deck[n].transform.localPosition = p;
                 }
-            Layout(dealing: true);
+                return true;
+            }
+
+            while (_dealNext < _deal.Steps.Count && t >= _deal.Steps[_dealNext].Time)
+            {
+                var step = _deal.Steps[_dealNext];
+                var (pos, y) = DealTarget(step.Seat, step.Round);
+                _deck[_dealNext].MoveTo(pos, y, false, 0f, 0.35f);
+                Audio.Play(SoundCue.CardDeal);
+                _dealNext++;
+            }
+            if (t < _deal.Duration) return true;
+
+            // Chia xong: mọi người nhặt bài lên tay (mình: lật ngửa, tự sắp theo luật).
+            if (_folk[_deal.Dealer] is TableFolk f) f.Dealing = false;
+            _deal = null;
+            _deck.Clear();
+            Audio.Play(SoundCue.CardPick);
+            Layout();
+            _busyUntil = Mathf.Max(_busyUntil, Time.time + 0.45f);
+            return false;
         }
 
         /// <summary>Đặt đích cho mọi lá theo trạng thái hiện tại.</summary>
-        private void Layout(bool dealing = false)
+        private void Layout()
         {
+            for (int i = 0; i < _buaViews.Count; i++) _buaViews[i].MoveTo(BuaSlot(i), 0f, true);
+            if (_deal != null) return; // đang chia: lá do TickDeal điều khiển
+
             for (int s = 0; s < 4; s++)
             {
                 var (center, side, yaw) = SeatFrame(s);
@@ -309,31 +447,40 @@ namespace DanGian.Game
                     list.Sort((a, b) => order.IndexOf(a.Card!.Value.Id).CompareTo(order.IndexOf(b.Card!.Value.Id)));
                 }
                 float gap = s == Me ? CardGap : 0.5f;
+                bool fan = s != Me && !_flat;
                 for (int i = 0; i < list.Count; i++)
                 {
                     var v = list[i];
+                    if (fan)
+                    {
+                        var (fp, fr) = FanSlot(s, i, list.Count);
+                        v.MoveTo(fp, fr, TableFolk.HeldScale, 0f, 0.15f);
+                        continue;
+                    }
                     bool sel = s == Me && v.Card.HasValue && _selected.Contains(v.Card.Value.Id);
                     var pos = center + side * ((i - (list.Count - 1) / 2f) * gap) + Vector3.up * 0.03f;
+                    if (s == Me && !_flat) pos += Vector3.up * (CardArt.Length / 2f * Mathf.Sin(HandTilt * Mathf.Deg2Rad));
                     if (sel) pos += -SeatDir[s] * 0.5f + Vector3.up * 0.12f;
-                    int dealIndex = i * 4 + s;
-                    v.MoveTo(pos, yaw, s == Me, dealing ? 0.1f + dealIndex * 0.035f : 0f, dealing ? 0.6f : 0f);
+                    if (s == Me) v.MoveTo(pos, MyHandRot(true), 1f);
+                    else v.MoveTo(pos, yaw, false);
                 }
 
-                // Bài đã ăn: chồng úp cạnh khay.
-                var pileBase = center + side * ((s == Me ? CardGap * 4 : 2f) + 1.3f);
+                // Bài đã ăn: chồng úp cạnh khay (mình, 2D) hoặc cạnh hông người ngồi (bot, 3D).
+                var pileBase = s == Me || _flat
+                    ? center + side * ((s == Me ? CardGap * 4 : 2f) + 1.3f)
+                    : SeatDir[s] * (FolkDist[s] - 0.6f) - side * 1.5f;
+                float pileYaw = s == Me || _flat ? yaw + 90f : yaw;
                 for (int i = 0; i < _pile[s].Count; i++)
-                    _pile[s][i].MoveTo(pileBase + Vector3.up * (0.02f + i * 0.013f), yaw + 90f, false, 0f, 0.8f);
+                    _pile[s][i].MoveTo(pileBase + Vector3.up * (0.02f + i * 0.013f), pileYaw, false, 0f, 0.8f);
             }
 
             foreach (var t in _table)
             {
                 var (_, side, yaw) = SeatFrame(t.seat);
                 int count = _table.Count(x => x.play == t.play);
-                var pos = SeatDir[t.seat] * 1.25f + side * ((t.index - (count - 1) / 2f) * 0.52f) + Vector3.up * (0.03f + t.play * 0.02f);
+                var pos = SeatDir[t.seat] * TableDist + side * ((t.index - (count - 1) / 2f) * 0.52f) + Vector3.up * (0.03f + t.play * 0.02f);
                 t.view.MoveTo(pos, yaw, t.faceUp, 0f, 0.5f);
             }
-
-            for (int i = 0; i < _buaViews.Count; i++) _buaViews[i].MoveTo(BuaSlot(i), 0f, true);
         }
 
         private void RebuildBua()
@@ -359,9 +506,11 @@ namespace DanGian.Game
             if (_ready != null)
             {
                 if (_ready.Tick()) _busyUntil = Mathf.Max(_busyUntil, Time.time + 0.3f);
-                if (!_ready.Started) return; // đang chờ sẵn sàng: bài đã chia nhưng chưa ai đánh
+                if (!_ready.Started) return; // đang chờ sẵn sàng: cỗ bài nằm úp trước người chia, chưa chia
             }
             if (_screen != Screen.Table || _game == null) return;
+            if (TickDeal()) return;
+            UpdateFolk();
 
             foreach (var e in _game.GetEventsFor(Me, _nextEvent).ToList())
             {
@@ -410,6 +559,21 @@ namespace DanGian.Game
             }
 
             HandlePointer();
+        }
+
+        /// <summary>Ba nhân vật nhìn về người đang đánh; người tới lượt cúi nhìn bài.</summary>
+        private void UpdateFolk()
+        {
+            if (_game == null) return;
+            bool playing = _game.Phase == GamePhase.Playing;
+            int toAct = playing ? _game.ToAct : -1;
+            var focus = toAct >= 0 ? SeatDir[toAct] * 2.6f : Vector3.zero + Vector3.forward * 0.01f;
+            for (int s = 1; s < 4; s++)
+            {
+                if (_folk[s] is not TableFolk f) continue;
+                f.LookAt(toAct == s ? SeatDir[s] * 0.5f : focus);
+                f.SetThinking(toAct == s);
+            }
         }
 
         /// <summary>
@@ -530,6 +694,7 @@ namespace DanGian.Game
             else
                 for (int i = 0; i < p.CardCount; i++)
                 {
+                    if (_folk[p.Seat] is TableFolk f && !_flat) f.Reach();
                     var v = hand[hand.Count - 1];
                     hand.RemoveAt(hand.Count - 1);
                     if (p.Cards != null && !p.FaceDown) v.SetCard(p.Cards[i]);
@@ -677,7 +842,7 @@ namespace DanGian.Game
         private void DrawActions(float w)
         {
             // Neo theo mép trên của tay bài trên màn hình, để không che bài.
-            var top = _cam.WorldToScreenPoint(new Vector3(0, 0, -TrayDist[Me] + CardArt.Length / 2f + 0.35f));
+            var top = _cam.WorldToScreenPoint(HandTopWorld());
             float y = Mathf.Clamp(Gui.ToGui(top).y - 70f, TopBarH + 70f, Gui.Height - 150f);
 
             var play = FindOption(false, false);
