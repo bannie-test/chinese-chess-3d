@@ -224,41 +224,83 @@ foreach (var (sw, sh, sname) in screens)
         Page("ingame-cotuong-" + variant);
     }
 
-    foreach (bool sheet in new[] { false, true })
+    // Chiếu Tam cúc 2D giữa ván: Ông đồ dẫn đôi Xe đen, Cô Ba chặn đôi Xe đỏ, Bà cụ úp, tới lượt mình (đang chọn đôi Sĩ đỏ).
+    foreach (var variant in new[] { "classic", "run", "menu" })
     {
+        bool run = variant == "run";
         var th = UiLayout.TamCucHud(w, h);
-        ops.Add(Op("table", new Box(0, 0, w, h)));
-        ops.Add(Op("plate", th.Bar));
-        ops.Add(Op(sheet ? "button" : "ghost", th.Menu, "Menu"));
-        ops.Add(Op("status", th.Status, "Phủ quan · 120/150 điểm · ván 3/3 · mạng 3\nLượt bạn: ra 3 lá (chặn hoặc úp)", 16, "cham"));
-        ops.Add(Op("score", th.Score, UiLayout.TamCucScoreSample, 16));
-        ops.Add(Op("message", th.Message, "Ông đồ ăn lượt 2 (Đôi Xe đỏ).", 17));
-        if (!sheet)
+        var t = UiLayout.TamCucTable(w, h);
+        string C(int col, int row) => cardKey + ":" + col + ":" + row;
+        string back = cardKey + ":7:0";
+        ops.Add(Op("table2d", new Box(0, 0, w, h), "", 0, t.Trick.X + "," + t.Trick.Y + "," + t.Trick.W + "," + (t.Hand.Bottom - t.Trick.Y)));
+        // ghế máy
+        int[] face = { 0, 2, 3, 5 };
+        string[] seatName = { "Bạn", "Ông đồ", "Cô Ba", "Bà cụ" };
+        int[] won = { 0, 0, 1, 0 };
+        for (int s2 = 0; s2 < 4; s2++)
         {
-            // Ô thoại của ba người máy, đầu ở chỗ ước chừng như bàn 3D (docs/scene-check); tránh thanh trên, lời nhắn, tay bài.
-            var avoid = new List<Box> { new Box(0, 0, w, th.Bar.Bottom + 6), th.Message, new Box(w * 0.22f, h * 0.6f, w * 0.56f, h * 0.4f) };
-            foreach (var (hx, hy, line, call) in new[] { (w * 0.2f, h * 0.4f, "Thôi, úp vậy…", false), (w * 0.5f, h * 0.2f, "Chưng!", true), (w * 0.8f, h * 0.4f, "Ối giời, thật à?", false) })
-            {
-                var bb = UiLayout.PlaceBubble(w, h, hx, hy, line, call, avoid);
-                ops.Add(Op("dot", new Box(hx - 5, hy - 5, 10, 10)));
-                ops.Add(Op(call ? "bubble_call" : "bubble", bb.Box, line, call ? UiLayout.BubbleCallFont : UiLayout.BubbleFont,
-                    string.Join(",", new[] { bb.BaseX, bb.BaseY, bb.TipX, bb.TipY }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
-                avoid.Add(bb.Box);
-            }
-            ops.Add(Op("gold", new Box(w / 2 + 90, h * 0.6f - 70, 170, 46), "Đánh →"));
-            ops.Add(Op("call", new Box(w - 190, h * 0.6f - 80, 170, 80), "Chưng!", 22));
+            var st = t.Seats[s2];
+            ops.Add(Op("plate", st.Plate));
+            if (s2 != 0) ops.Add(Op("face", st.Face, "", 0, face[s2].ToString()));
+            ops.Add(s2 == 0 ? Op("clock", st.Name, seatName[s2], UiLayout.SeatNameFont, "cham") : Op("big", st.Name, seatName[s2], UiLayout.SeatNameFont));
+            ops.Add(Op("note", st.Count, "ăn " + won[s2], UiLayout.SeatCountFont));
+            if (s2 != 0) for (int i = 0; i < 5; i++) ops.Add(Op("tcard", UiLayout.TamCucBackSlot(t, s2, i, 5), "", 0, back));
+            if (won[s2] > 0) for (int i = 0; i < 4; i++) ops.Add(Op("tcard_h", UiLayout.TamCucPileSlot(t, s2, i), "", 0, back));
         }
-        if (sheet)
+        // giữa chiếu
+        var plays = new[] { ("Ông đồ", new[] { C(3, 1), C(3, 1) }), ("Cô Ba", new[] { C(3, 0), C(3, 0) }), ("Bà cụ", new[] { back, back }) };
+        for (int pl = 0; pl < plays.Length; pl++)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var (card, group) = UiLayout.TamCucTrickSlot(t, 2, pl, i);
+                ops.Add(Op("tcard", card, "", 0, plays[pl].Item2[i]));
+                if (i == 0)
+                {
+                    var lb = UiLayout.TamCucTrickLabel(group, plays[pl].Item1);
+                    ops.Add(Op("plate", lb));
+                    ops.Add(Op("muted_center", lb, plays[pl].Item1, UiLayout.TrickLabelFont));
+                }
+            }
+        }
+        // tay bài: 7 lá, đôi Sĩ đỏ đang chọn
+        var hand = new[] { C(0, 1), C(1, 0), C(1, 0), C(2, 1), C(4, 0), C(5, 0), C(6, 1) };
+        for (int i = 0; i < hand.Length; i++)
+            ops.Add(Op("tcard", UiLayout.TamCucHandSlot(t, i, hand.Length, i == 1 || i == 2), "", 0, hand[i]));
+        // thanh trên
+        ops.Add(Op("plate", th.Bar));
+        ops.Add(Op(variant == "menu" ? "button" : "ghost", th.Menu, "Menu"));
+        ops.Add(Op("status", th.Status, run ? "Phủ quan · 120/150 điểm · ván 3/3 · mạng 3\nLượt bạn: ra 2 lá (chặn hoặc úp)" : "Lượt bạn: ra 2 lá (chặn hoặc úp)", run ? 16 : 19, "cham"));
+        ops.Add(Op("score", th.Score, "Lượt ăn   Bạn 0   Ông đồ 0   Cô Ba 1   Bà cụ 0", 16));
+        ops.Add(Op("message", t.Message, run ? "Lệ làng: Lá Tốt đỏ được tính như Tốt đen khi so bài trong cả chặng này." : "Cô Ba ăn lượt 1 (Tướng đỏ).", 17));
+        // nút
+        ops.Add(Op("plate", t.Actions));
+        ops.Add(Op("gold", t.Play, "Đánh →"));
+        ops.Add(Op("ghost", t.Hide, "← Úp"));
+        ops.Add(Op("ghost", t.Clear, "Bỏ chọn"));
+        ops.Add(Op("muted_center", t.Hint, UiLayout.TamCucActionHint, UiLayout.ActionHintFont));
+        ops.Add(Op("call", t.Chung, "Chưng!", 22));
+        if (run)
+            for (int i = 0; i < 3; i++) ops.Add(Op("bua", UiLayout.TamCucBuaSlot(t, i), new[] { "Bùa Táo quân", "Bùa Thần tài", "Bùa Ông Địa" }[i]));
+        if (variant != "menu")
+        {
+            var avoid = new List<Box> { new Box(0, 0, w, th.Bar.Bottom + 6), t.HandTouch, t.Actions, t.Chung, t.Message };
+            for (int s2 = 1; s2 < 4; s2++) avoid.Add(t.Seats[s2].Plate);
+            var f = t.Seats[2].Face;
+            var bb = UiLayout.PlaceBubble(w, h, f.X + f.W / 2, f.Bottom, "Cao hơn một bậc!", false, avoid);
+            ops.Add(Op("bubble", bb.Box, "Cao hơn một bậc!", UiLayout.BubbleFont,
+                string.Join(",", new[] { bb.BaseX, bb.BaseY, bb.TipX, bb.TipY }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+        }
+        else
         {
             ops.Add(Op("frame", th.Sheet));
             var inner = th.Sheet.Inset(UiLayout.FramePadX, UiLayout.FramePadY);
             ops.Add(Op("big", new Box(inner.X, inner.Y, 200, 48), "Tuỳ chọn", 22));
             ops.Add(Op("close", new Box(inner.Right - 48, inner.Y, 48, 48)));
             ops.Add(Op("button", new Box(inner.X, inner.Y + 56, inner.W, 46), "Gợi ý nước bài"));
-            ops.Add(Op("ghost", new Box(inner.X, inner.Y + 110, inner.W, 46), "Xem 2D (nhìn từ trên)"));
             Back(new Box(inner.X, inner.Bottom - 48, 160, 48), "Về menu");
         }
-        Page(sheet ? "ingame-tamcuc-menu" : "ingame-tamcuc");
+        Page(variant == "classic" ? "ingame-tamcuc" : "ingame-tamcuc-" + variant);
     }
 }
 static string PieceCode(DanGian.CoTuong.SeenPiece p) =>

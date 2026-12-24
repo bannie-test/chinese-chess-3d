@@ -47,6 +47,8 @@ namespace DanGian.Tests
                 }
                 if (p.Text.Length > 0)
                 {
+                    // Chữ phải có cỡ: cỡ 0 thì không đo được bề rộng, phần tử tràn chữ vẫn lọt test (lỗi #37).
+                    Assert.True(p.FontSize > 0, $"{page}: {p.Name} có chữ nhưng không ghi cỡ chữ");
                     float padX = p.Touch ? UiLayout.ButtonPadX : 0, padY = p.Touch ? UiLayout.ButtonPadY : 0;
                     int lines = UiLayout.EstimateLines(p.Text, p.FontSize, p.Box.W - padX, p.Font);
                     float need = lines * UiLayout.LineHeight(p.FontSize, p.Font);
@@ -276,6 +278,55 @@ namespace DanGian.Tests
             foreach (bool run in new[] { false, true })
                 CheckPage("Tam cúc trong ván", w, h, p.Parts(run), null);
             Assert.True(p.Sheet.Bottom <= h && p.Sheet.Y >= p.Bar.Bottom);
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void TamCucTable2DFits(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var hud = UiLayout.TamCucHud(w, h);
+            var t = UiLayout.TamCucTable(w, h);
+            foreach (bool run in new[] { false, true })
+            {
+                // Thanh trên của bàn cũ, bỏ lời nhắn (bàn 2D đặt lời nhắn ở cột trái).
+                var parts = hud.Parts(run).Where(p => p.Name != "message").Concat(t.Parts(run));
+                CheckPage("Chiếu Tam cúc 2D", w, h, parts, null);
+            }
+            // Lá bài là phần chính: tay bài cao ít nhất 30% màn, lá giữa chiếu (mỗi người một lá) cao ít nhất 180.
+            Assert.True(t.HandCardH >= h * 0.3f - 0.5f, $"{sw}x{sh}: lá trên tay thấp {t.HandCardH}");
+            Assert.True(UiLayout.TamCucTrickCardW(t, 1) / UiLayout.CardRatio >= 180f, $"{sw}x{sh}: lá giữa chiếu nhỏ");
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.True(UiLayout.TamCucHandSlot(t, i, 8, true).Inside(t.HandTouch), $"lá {i} nhô ra ngoài vùng chạm");
+                Assert.True(UiLayout.TamCucHandSlot(t, i, 8).Inside(new Box(0, 0, w, h)));
+            }
+            for (int s = 1; s < 4; s++)
+                for (int i = 0; i < 8; i++) Assert.True(UiLayout.TamCucBackSlot(t, s, i, 8).Inside(t.Seats[s].Backs), $"ghế {s} lưng bài {i} tràn");
+            for (int s = 0; s < 4; s++)
+                for (int i = 0; i < 32; i++) Assert.True(UiLayout.TamCucPileSlot(t, s, i).Inside(t.Seats[s].Pile), $"ghế {s} chồng bài {i} tràn");
+            for (int i = 0; i < 5; i++) Assert.True(UiLayout.TamCucBuaSlot(t, i).Inside(t.Bua), $"bùa {i} tràn");
+            // Giao diện vẽ đè lên lá: không vùng lá nào được nằm dưới thẻ tên hay bảng nút.
+            var cardAreas = new List<Box> { t.HandTouch, t.Trick, t.Bua };
+            for (int s = 0; s < 4; s++) { cardAreas.Add(t.Seats[s].Pile); if (s != 0) cardAreas.Add(t.Seats[s].Backs); }
+            var panels = new List<Box> { t.Actions, t.Chung, t.Message, hud.Bar };
+            for (int s = 0; s < 4; s++) panels.Add(t.Seats[s].Plate);
+            foreach (var c in cardAreas)
+                foreach (var pn in panels) Assert.False(c.Overlaps(pn), $"{sw}x{sh}: vùng lá {c} nằm dưới {pn}");
+            Assert.True(t.Deck.Inside(t.Trick));
+            // Mọi cỡ lượt (1 tới 5 lá mỗi người): bốn nhóm nằm trong vùng giữa, không chồng nhau.
+            for (int n = 1; n <= 5; n++)
+            {
+                var cards = new List<Box>();
+                for (int play = 0; play < UiLayout.TrickPlays; play++)
+                    for (int i = 0; i < n; i++)
+                    {
+                        var (card, group) = UiLayout.TamCucTrickSlot(t, n, play, i);
+                        Assert.True(card.Inside(t.Trick), $"{sw}x{sh}: lượt {n} lá, nhóm {play} lá {i} tràn {card}");
+                        Assert.True(group.Inside(t.TrickLabels));
+                        Assert.DoesNotContain(cards, c => c.Overlaps(card));
+                        cards.Add(card);
+                    }
+            }
         }
 
         [Theory, MemberData(nameof(Screens))]

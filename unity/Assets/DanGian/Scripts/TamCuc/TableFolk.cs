@@ -127,6 +127,9 @@ namespace DanGian.Game
             return go.AddComponent<SpriteRenderer>();
         }
 
+        /// <summary>Ảnh nét mặt (bàn 2D vẽ trên thẻ tên của ghế).</summary>
+        public static Texture2D? FaceTexture(FolkMood mood) => Face((int)mood)?.texture;
+
         private static Sprite? Face(int i)
         {
             if (_faces == null)

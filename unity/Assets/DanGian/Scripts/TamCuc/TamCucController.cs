@@ -64,6 +64,13 @@ namespace DanGian.Game
         private bool _flat;
         private MatchReady? _ready;
 
+        // Bàn 2D (bản phát hành): vị trí mọi lá theo UiLayout.TamCucTable (có test). Lá vẫn là CardView, camera nhìn thẳng
+        // xuống (orthographic) nên một điểm trên màn đổi thẳng ra một điểm trên chiếu; hoạt ảnh trượt, lật giữ nguyên.
+        private const float FlatOrtho = 5.7f;
+        private UiLayout.TamCucTablePage? _tp;
+        private Vector2 _tpSize;
+        private readonly FolkMood[] _mood = new FolkMood[4];
+
         // Giao diện tập trung vào sàn bài: thanh trên mỏng, hành động hiện khi đã chọn lá, menu ẩn sau nút.
         private bool _menuOpen;
         private readonly List<Rect> _uiRects = new List<Rect>();   // vùng giao diện khung hình trước, để chạm không xuyên xuống bàn
@@ -168,21 +175,48 @@ namespace DanGian.Game
         // Cùng một bàn, cùng các lá, chỉ đổi camera và nền, nên luật, hoạt ảnh và chạm bài giữ nguyên.
         // =====================================================================
 
+        /// <summary>Bố cục bàn 2D theo cỡ màn hiện tại (tính lại khi đổi cỡ cửa sổ hay xoay máy).</summary>
+        private UiLayout.TamCucTablePage TablePage
+        {
+            get
+            {
+                var size = new Vector2(Gui.Width, Gui.Height);
+                if (_tp == null || size != _tpSize)
+                {
+                    _tpSize = size;
+                    _tp = UiLayout.TamCucTable(size.x, size.y);
+                }
+                return _tp;
+            }
+        }
+
+        private static float PxPerUnit => Gui.Height / (2f * FlatOrtho);
+
+        /// <summary>Điểm giao diện (gốc trên trái) sang điểm trên chiếu, ở độ cao <paramref name="y"/> (lá cao hơn vẽ đè lên).</summary>
+        private static Vector3 FlatPos(float gx, float gy, float y) =>
+            new Vector3((gx - Gui.Width / 2f) / PxPerUnit, y, (Gui.Height / 2f - gy) / PxPerUnit);
+
+        /// <summary>Đặt lá vào ô <paramref name="b"/> của bố cục: dựng dọc, hoặc nằm ngang (chồng bài đã ăn).</summary>
+        private static void FlatPlace(CardView v, Box b, bool faceUp, float y, bool horizontal = false, float delay = 0f, float arc = 0.3f, bool snap = false)
+        {
+            float len = horizontal ? b.W : b.H;
+            v.MoveTo(FlatPos(b.X + b.W / 2, b.Y + b.H / 2, y), Quaternion.Euler(0, horizontal ? 90f : 0f, faceUp ? 0f : 180f),
+                len / (CardArt.Length * PxPerUnit), delay, arc);
+            if (snap) v.Snap();
+        }
+
+        /// <summary>Nền bàn 2D: sàn gỗ phủ kín màn, chiếu hoa vuông dưới vùng giữa và tay bài.</summary>
         private void BuildFlatTable()
         {
-            Visuals.Prim(PrimitiveType.Cube, "Nền chiếu", _flatRoot, new Vector3(0, -0.06f, 0), new Vector3(60f, 0.02f, 60f), FlatFelt);
-            for (int s = 0; s < 4; s++)
-            {
-                var (center, side, yaw) = SeatFrame(s);
-                float w = (s == Me ? CardGap * 8 : 0.5f * 8) + 0.4f;
-                var tray = Visuals.Prim(PrimitiveType.Cube, "Ô " + SeatName[s], _flatRoot, center + Vector3.down * 0.04f,
-                    new Vector3(w, 0.02f, CardArt.Length + 0.35f), FlatTray);
-                tray.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            }
-            Visuals.Prim(PrimitiveType.Cylinder, "Ô giữa", _flatRoot, new Vector3(0, -0.045f, 0), new Vector3(4.2f, 0.01f, 4.2f), FlatTray);
-            if (RunMode)
-                Visuals.Prim(PrimitiveType.Cube, "Ô bùa", _flatRoot, BuaSlot(2) + Vector3.down * 0.07f,
-                    new Vector3(CardGap * TamCucRun.MaxBua + 0.3f, 0.02f, CardArt.Length + 0.3f), FlatTray);
+            foreach (Transform c in _flatRoot) Destroy(c.gameObject);
+            var p = TablePage;
+            float u = PxPerUnit, w = Gui.Width, h = Gui.Height;
+            var floor = new Vector2(w / u + 2f, h / u + 2f);
+            Venues.FlatQuad(_flatRoot, "Sàn", new Vector3(0, -0.16f, 0), floor, Color.white, "floor", floor * u / 256f);
+            float tx = p.Trick.X, tw = p.Trick.W, ty = p.Trick.Y, th = p.Hand.Bottom - p.Trick.Y;
+            float ms = Mathf.Max(tw * 1.25f, th * 1.05f);
+            Venues.FlatQuad(_flatRoot, "Chiếu hoa", FlatPos(tx + tw / 2, ty + th / 2, -0.1f), new Vector2(ms / u, ms / u),
+                new Color32(255, 250, 240, 255), "mat", Vector2.one);
         }
 
         private void ApplyViewMode()
@@ -192,13 +226,11 @@ namespace DanGian.Game
             if (_flat)
             {
                 // Vùng cần thấy: x từ -5.6 tới 5.6 (khay bùa nằm trong đó), z từ -4.8 tới 5.4, chừa thanh trên.
+                // Camera nhìn thẳng xuống tâm màn; cỡ cố định, mọi vị trí đổi từ bố cục giao diện (FlatPos).
                 _cam.orthographic = true;
                 _cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                float left = -5.6f, right = 5.6f;
-                float size = 5.7f;
-                if (2f * size * _cam.aspect < right - left) size = (right - left) / (2f * _cam.aspect); // màn hẹp: lùi ra
-                _cam.orthographicSize = size;
-                _cam.transform.position = new Vector3((left + right) / 2f, 20f, 0.55f);
+                _cam.orthographicSize = FlatOrtho;
+                _cam.transform.position = new Vector3(0f, 20f, 0f);
                 _cam.backgroundColor = FlatFelt;
             }
             else
@@ -219,6 +251,7 @@ namespace DanGian.Game
             PlayerPrefs.SetInt(KeyFlat, _flat ? 1 : 0);
             Audio.Play(SoundCue.UiClick);
             ApplyViewMode();
+            if (_flat) BuildFlatTable();
             if (_deal == null) Layout(); // bài bot: quạt trên tay (3D) hay hàng úp trên khay (2D)
         }
 
@@ -302,7 +335,7 @@ namespace DanGian.Game
         {
             _cues = new TamCucCueTracker(Me);
             _banter = new TamCucBanter(Me, (int)(_seed % int.MaxValue) + _gamesPlayed * 7);
-            for (int s = 0; s < 4; s++) { _speech[s] = default; _moodUntil[s] = 0f; _nextWhim[s] = 0f; }
+            for (int s = 0; s < 4; s++) { _speech[s] = default; _moodUntil[s] = 0f; _nextWhim[s] = 0f; _mood[s] = FolkMood.Vui; }
             if (_run != null)
             {
                 _game = _run.StartDeal();
@@ -356,14 +389,14 @@ namespace DanGian.Game
             _dealT0 = -1f;
             _dealNext = 0;
             var myHand = _game.GetView(Me).Hand;
-            var (deckPos, yaw) = DeckSpot();
+            var (deckPos, yaw, deckScale) = DeckSpot();
             int count = _deal.Steps.Count;
             for (int n = 0; n < count; n++)
             {
                 var step = _deal.Steps[n];
                 // Lá chia trước nằm trên cùng cỗ bài.
                 var v = CardView.Create(_cardsRoot, deckPos + Vector3.up * (0.03f + (count - 1 - n) * 0.006f));
-                v.MoveTo(v.transform.localPosition, Quaternion.Euler(0, yaw, 180f), 1f);
+                v.MoveTo(v.transform.localPosition, Quaternion.Euler(0, yaw, 180f), deckScale);
                 v.Snap();
                 if (step.Seat == Me) v.SetCard(myHand[step.Round]);
                 _hand[step.Seat].Add(v); // thêm theo vòng chia, nên _hand[s][r] là lá thứ r của ghế s
@@ -371,26 +404,36 @@ namespace DanGian.Game
             }
         }
 
-        private (Vector3 pos, float yaw) DeckSpot()
+        private (Vector3 pos, float yaw, float scale) DeckSpot()
         {
+            if (_flat)
+            {
+                // 2D: cỗ bài úp giữa chiếu.
+                var d = TablePage.Deck;
+                return (FlatPos(d.X + d.W / 2, d.Y + d.H / 2, 0f), 0f, d.H / (CardArt.Length * PxPerUnit));
+            }
             // Cỗ bài nằm ngang trước mặt người chia, phía trong chỗ bài chia cho chính người đó.
             int dealer = _deal!.Dealer;
             float dist = dealer == Me ? 1.95f : FolkDist[dealer] - 2.3f;
-            return (SeatDir[dealer] * dist, SeatFrame(dealer).yaw + 90f);
+            return (SeatDir[dealer] * dist, SeatFrame(dealer).yaw + 90f, 1f);
         }
 
         /// <summary>Chỗ lá thứ <paramref name="round"/> rơi xuống khi được chia (úp, chưa nhặt lên tay).</summary>
-        private (Vector3 pos, float yaw) DealTarget(int seat, int round)
+        private (Vector3 pos, Quaternion rot, float scale) DealTarget(int seat, int round)
         {
-            var (center, side, yaw) = SeatFrame(seat);
-            if (seat == Me || _flat)
+            if (_flat)
             {
-                float gap = seat == Me ? CardGap : 0.5f;
-                return (center + side * ((round - 3.5f) * gap) + Vector3.up * 0.03f, yaw);
+                // 2D: lá úp rơi thẳng vào chỗ trên tay (mình) hoặc vào hàng lưng bài của ghế máy.
+                var p = TablePage;
+                var b = seat == Me ? UiLayout.TamCucHandSlot(p, round, 8) : UiLayout.TamCucBackSlot(p, seat, round, 8);
+                return (FlatPos(b.X + b.W / 2, b.Y + b.H / 2, 0.03f + round * 0.004f), Quaternion.Euler(0, 0, 180f), b.H / (CardArt.Length * PxPerUnit));
             }
+            var (center, side, yaw) = SeatFrame(seat);
+            if (seat == Me)
+                return (center + side * ((round - 3.5f) * CardGap) + Vector3.up * 0.03f, Quaternion.Euler(0, yaw, 180f), 1f);
             // Bot 3D: một chồng úp nằm ngang trước gối người ngồi, hơi lệch cho giống bài chia tay.
             float jitter = ((round * 37 + seat * 11) % 13 - 6) * 1.2f;
-            return (SeatDir[seat] * (FolkDist[seat] - 1.6f) + Vector3.up * (0.03f + round * 0.01f), yaw + 90f + jitter);
+            return (SeatDir[seat] * (FolkDist[seat] - 1.6f) + Vector3.up * (0.03f + round * 0.01f), Quaternion.Euler(0, yaw + 90f + jitter, 180f), 1f);
         }
 
         /// <summary>Chạy cảnh chia bài; trả về true khi cảnh còn đang chạy (chưa được đánh).</summary>
@@ -404,8 +447,9 @@ namespace DanGian.Game
                 if (_folk[_deal.Dealer] is TableFolk dealerFolk) dealerFolk.Dealing = true;
             }
             float t = Time.time - _dealT0;
-            var (deckPos, _) = DeckSpot();
-            var side = SeatDir[_deal.Dealer]; // cỗ nằm ngang: tách đôi theo bề rộng lá (về phía người chia / ra giữa)
+            var (deckPos, _, _) = DeckSpot();
+            // Cỗ nằm ngang: tách đôi theo bề rộng lá (về phía người chia / ra giữa). 2D: cỗ dựng dọc, tách sang hai bên.
+            var side = _flat ? Vector3.right * 0.5f : SeatDir[_deal.Dealer];
 
             if (t < TamCucDealScript.ShuffleSeconds)
             {
@@ -429,8 +473,8 @@ namespace DanGian.Game
             while (_dealNext < _deal.Steps.Count && t >= _deal.Steps[_dealNext].Time)
             {
                 var step = _deal.Steps[_dealNext];
-                var (pos, y) = DealTarget(step.Seat, step.Round);
-                _deck[_dealNext].MoveTo(pos, y, false, 0f, 0.35f);
+                var (pos, rot, scale) = DealTarget(step.Seat, step.Round);
+                _deck[_dealNext].MoveTo(pos, rot, scale, 0f, 0.35f);
                 Audio.Play(SoundCue.CardDeal);
                 _dealNext++;
             }
@@ -449,6 +493,11 @@ namespace DanGian.Game
         /// <summary>Đặt đích cho mọi lá theo trạng thái hiện tại.</summary>
         private void Layout()
         {
+            if (_flat)
+            {
+                LayoutFlat();
+                return;
+            }
             for (int i = 0; i < _buaViews.Count; i++) _buaViews[i].MoveTo(BuaSlot(i), 0f, true);
             if (_deal != null) return; // đang chia: lá do TickDeal điều khiển
 
@@ -499,6 +548,37 @@ namespace DanGian.Game
             }
         }
 
+        /// <summary>Bàn 2D: đặt đích cho mọi lá theo bố cục UiLayout.TamCucTable.</summary>
+        private void LayoutFlat()
+        {
+            var p = TablePage;
+            for (int i = 0; i < _buaViews.Count; i++) FlatPlace(_buaViews[i], UiLayout.TamCucBuaSlot(p, i), true, 0.03f);
+            if (_deal != null) return; // đang chia: lá do TickDeal điều khiển
+
+            var order = _game.GetView(Me).Hand.Select(c => (int)c.Id).ToList();
+            var mine = _hand[Me];
+            mine.Sort((a, b) => order.IndexOf(a.Card!.Value.Id).CompareTo(order.IndexOf(b.Card!.Value.Id)));
+            for (int i = 0; i < mine.Count; i++)
+            {
+                bool sel = mine[i].Card.HasValue && _selected.Contains(mine[i].Card!.Value.Id);
+                FlatPlace(mine[i], UiLayout.TamCucHandSlot(p, i, mine.Count, sel), true, 0.05f + i * 0.004f, arc: 0.15f);
+            }
+            for (int s = 1; s < 4; s++)
+                for (int i = 0; i < _hand[s].Count; i++)
+                    FlatPlace(_hand[s][i], UiLayout.TamCucBackSlot(p, s, i, _hand[s].Count), false, 0.03f + i * 0.004f, arc: 0.15f);
+            for (int s = 0; s < 4; s++)
+                for (int i = 0; i < _pile[s].Count; i++)
+                    FlatPlace(_pile[s][i], UiLayout.TamCucPileSlot(p, s, i), false, 0.02f + i * 0.003f, horizontal: true, arc: 0.8f);
+
+            // Giữa chiếu: mọi nhóm của một lượt có cùng số lá với nhóm dẫn.
+            int perPlay = Mathf.Max(1, _table.Count(x => x.play == 0));
+            foreach (var t in _table)
+            {
+                var (card, _) = UiLayout.TamCucTrickSlot(p, perPlay, t.play, t.index);
+                FlatPlace(t.view, card, t.faceUp, 0.1f + t.play * 0.02f + t.index * 0.004f, arc: 0.5f);
+            }
+        }
+
         private void RebuildBua()
         {
             foreach (var v in _buaViews) Destroy(v.gameObject);
@@ -523,6 +603,13 @@ namespace DanGian.Game
             {
                 if (_ready.Tick()) _busyUntil = Mathf.Max(_busyUntil, Time.time + 0.3f);
                 if (!_ready.Started) return; // đang chờ sẵn sàng: cỗ bài nằm úp trước người chia, chưa chia
+            }
+            if (_flat && new Vector2(Gui.Width, Gui.Height) != _tpSize)
+            {
+                // Đổi cỡ màn (xoay máy, kéo cửa sổ): tính lại bố cục, dựng lại nền và đặt lại lá.
+                _tp = null;
+                BuildFlatTable();
+                if (_game != null && _deal == null) Layout();
             }
             if (_screen != Screen.Table || _game == null) return;
             if (TickDeal()) return;
@@ -586,15 +673,16 @@ namespace DanGian.Game
             var focus = toAct >= 0 ? SeatDir[toAct] * 2.6f : Vector3.zero + Vector3.forward * 0.01f;
             for (int s = 1; s < 4; s++)
             {
+                // Nét mặt tuỳ hứng lúc không nói gì (2D: vẽ trên thẻ tên; 3D: mặt nhân vật).
+                if (Time.time >= _moodUntil[s] && Time.time >= _nextWhim[s])
+                {
+                    _mood[s] = _banter.IdleMood(s);
+                    _folk[s]?.SetMood(_mood[s]);
+                    _nextWhim[s] = Time.time + Random.Range(3.5f, 7.5f);
+                }
                 if (_folk[s] is not TableFolk f) continue;
                 f.LookAt(toAct == s ? SeatDir[s] * 0.5f : focus);
                 f.SetThinking(toAct == s);
-                // Nét mặt tuỳ hứng lúc không nói gì.
-                if (Time.time >= _moodUntil[s] && Time.time >= _nextWhim[s])
-                {
-                    f.SetMood(_banter.IdleMood(s));
-                    _nextWhim[s] = Time.time + Random.Range(3.5f, 7.5f);
-                }
             }
         }
 
@@ -604,6 +692,7 @@ namespace DanGian.Game
             int s = line.Seat;
             if (s <= 0 || s >= 4) return;
             _folk[s]?.SetMood(line.Mood);
+            _mood[s] = line.Mood;
             _moodUntil[s] = Time.time + line.Seconds + 0.6f;
             if (line.HasText) _speech[s] = (line.Text, line.IsCall, Time.time, Time.time + line.Seconds);
         }
@@ -617,22 +706,37 @@ namespace DanGian.Game
             if (_cam == null) return;
             float w = Gui.Width, h = Gui.Height;
             var avoid = new List<Box> { new Box(0, 0, w, hud.Bar.Bottom + 6) };
-            if (_message.Length > 0 && Time.time - _messageAt < 4.5f) avoid.Add(hud.Message);
-            float handTop = Gui.ToGui(_cam.WorldToScreenPoint(HandTopWorld())).y - 84f;
-            avoid.Add(new Box(w * 0.22f, handTop, w * 0.56f, h - handTop));
+            if (_flat)
+            {
+                var tp = TablePage;
+                avoid.AddRange(new[] { tp.HandTouch, tp.Actions, tp.Chung, tp.Message });
+                for (int s = 0; s < 4; s++) avoid.Add(tp.Seats[s].Plate);
+            }
+            else
+            {
+                if (_message.Length > 0 && Time.time - _messageAt < 4.5f) avoid.Add(hud.Message);
+                float handTop = Gui.ToGui(_cam.WorldToScreenPoint(HandTopWorld())).y - 84f;
+                avoid.Add(new Box(w * 0.22f, handTop, w * 0.56f, h - handTop));
+            }
             foreach (var r in _uiRects) avoid.Add(new Box(r.x, r.y, r.width, r.height));
             for (int s = 1; s < 4; s++)
             {
                 var sp = _speech[s];
                 if (sp.Text == null || Time.time >= sp.Until) continue;
-                // 3D: cạnh đầu người nói. 2D: cạnh khay bài của ghế đó.
-                Vector3 anchor;
-                if (_flat) anchor = SeatFrame(s).center;
-                else if (_folk[s] is TableFolk f) anchor = f.HeadTop;
+                // 3D: cạnh đầu người nói. 2D: dưới nét mặt trên thẻ tên của ghế đó.
+                Vector2 g;
+                if (_flat)
+                {
+                    var face = TablePage.Seats[s].Face;
+                    g = new Vector2(face.X + face.W / 2, face.Bottom);
+                }
+                else if (_folk[s] is TableFolk f)
+                {
+                    var head = _cam.WorldToScreenPoint(f.HeadTop);
+                    if (head.z <= 0f) continue;
+                    g = Gui.ToGui(head);
+                }
                 else continue;
-                var head = _cam.WorldToScreenPoint(anchor);
-                if (head.z <= 0f) continue;
-                var g = Gui.ToGui(head);
                 var b = UiLayout.PlaceBubble(w, h, g.x, g.y, sp.Text, sp.Call, avoid);
                 float alpha = Mathf.Clamp01((sp.Until - Time.time) / 0.4f) * Mathf.Clamp01((Time.time - sp.Start) / 0.12f);
                 FolkUi.Bubble(b, sp.Text, sp.Call, alpha);
@@ -876,8 +980,18 @@ namespace DanGian.Game
                 "Lượt ăn   " + string.Join("   ", Enumerable.Range(0, 4).Select(s => ShortName(s) + " " + view.TricksWon[s])),
                 new GUIStyle(FolkUi.Small) { fontSize = 16, alignment = TextAnchor.MiddleRight, wordWrap = false });
 
-            // Lời nhắn ngắn (ai ăn lượt, chưng, lệ làng) hiện vài giây dưới thanh trên; dài thì xuống dòng (tối đa 2 dòng).
-            if (_message.Length > 0 && Time.time - _messageAt < 4.5f)
+            if (_flat) DrawTable2D(view);
+
+            // Lời nhắn ngắn (ai ăn lượt, chưng, lệ làng) hiện vài giây: 2D ở cột trái, 3D dưới thanh trên (tối đa 2 dòng).
+            if (_flat && _message.Length > 0 && Time.time - _messageAt < 4.5f)
+            {
+                var box = Gui.R(TablePage.Message);
+                float textH = MessageStyle.CalcHeight(new GUIContent(_message), box.width - 36);
+                var r = new Rect(box.x, box.y, box.width, Mathf.Min(box.height, textH + 20));
+                GUI.Box(r, GUIContent.none, FolkUi.Plate);
+                GUI.Label(new Rect(r.x + 18, r.y + 6, r.width - 36, r.height - 12), _message, MessageStyle);
+            }
+            else if (_message.Length > 0 && Time.time - _messageAt < 4.5f)
             {
                 var box = Gui.R(p.Message);
                 float textW = MessageStyle.CalcSize(new GUIContent(_message)).x;
@@ -888,7 +1002,11 @@ namespace DanGian.Game
             }
 
             if (_menuOpen) DrawMenuSheet(h);
-            else if (_game.Phase == GamePhase.Playing && view.ToAct == Me && CanAct) DrawActions(w);
+            else if (_game.Phase == GamePhase.Playing && view.ToAct == Me && CanAct)
+            {
+                if (_flat) DrawActions2D();
+                else DrawActions(w);
+            }
             if (!_menuOpen) DrawBubbles(p);
         }
 
@@ -902,6 +1020,80 @@ namespace DanGian.Game
         {
             if (Event.current.type == EventType.Layout) _uiRects.Add(r);
             return r;
+        }
+
+        private static GUIStyle? _seatName, _seatCount, _trickLabel;
+
+        /// <summary>
+        /// Bàn 2D: thẻ tên bốn ghế (nét mặt người máy, tên, số lượt đã ăn; ghế tới lượt chữ chàm) và tên người ra
+        /// dưới mỗi nhóm lá giữa chiếu. Lá bài là CardView vẽ bên dưới giao diện.
+        /// </summary>
+        private void DrawTable2D(PlayerView view)
+        {
+            var p = TablePage;
+            _seatName ??= FolkUi.WithFont(new GUIStyle(FolkUi.Skin.label) { fontSize = (int)UiLayout.SeatNameFont, alignment = TextAnchor.MiddleLeft, wordWrap = false }, FolkUi.BoldFont);
+            _seatCount ??= new GUIStyle(FolkUi.Small) { fontSize = (int)UiLayout.SeatCountFont, alignment = TextAnchor.MiddleRight, wordWrap = false, normal = { textColor = FolkUi.Muted } };
+            _trickLabel ??= new GUIStyle(FolkUi.Small) { fontSize = (int)UiLayout.TrickLabelFont, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = FolkUi.Muted } };
+            bool playing = _game.Phase == GamePhase.Playing;
+            for (int s = 0; s < 4; s++)
+            {
+                var st = p.Seats[s];
+                GUI.Box(Ui(Gui.R(st.Plate)), GUIContent.none, FolkUi.Plate);
+                if (s != Me && TableFolk.FaceTexture(_mood[s]) is Texture2D face)
+                    GUI.DrawTexture(Gui.R(st.Face), face, ScaleMode.ScaleToFit);
+                var nameStyle = new GUIStyle(_seatName) { normal = { textColor = playing && view.ToAct == s ? FolkUi.Cham : FolkUi.Than } };
+                GUI.Label(Gui.R(st.Name), ShortName(s), nameStyle);
+                GUI.Label(Gui.R(st.Count), "ăn " + view.TricksWon[s], _seatCount);
+            }
+            int perPlay = Mathf.Max(1, _table.Count(x => x.play == 0));
+            foreach (var t in _table)
+            {
+                if (t.index != 0) continue;
+                var (_, group) = UiLayout.TamCucTrickSlot(p, perPlay, t.play, 0);
+                var lb = Gui.R(UiLayout.TamCucTrickLabel(group, ShortName(t.seat)));
+                GUI.Box(lb, GUIContent.none, FolkUi.Plate);
+                GUI.Label(lb, ShortName(t.seat), _trickLabel);
+            }
+        }
+
+        /// <summary>Bàn 2D: bảng Đánh / Úp / Bỏ chọn ở cột phải, nút Chưng ngay trên (chỉ khi có bộ chưng được).</summary>
+        private void DrawActions2D()
+        {
+            var p = TablePage;
+            var play = FindOption(false, false);
+            var hide = FindOption(true, false);
+            GUI.Box(Ui(Gui.R(p.Actions)), GUIContent.none, FolkUi.Plate);
+            GUI.enabled = play != null;
+            if (GUI.Button(Gui.R(p.Play), "Đánh →", FolkUi.Gold)) PlaySelected(false, false);
+            GUI.enabled = hide != null;
+            if (GUI.Button(Gui.R(p.Hide), "← Úp", FolkUi.Secondary)) PlaySelected(true, false);
+            GUI.enabled = _selected.Count > 0;
+            if (GUI.Button(Gui.R(p.Clear), "Bỏ chọn", FolkUi.Secondary))
+            {
+                _selected.Clear();
+                Layout();
+            }
+            GUI.enabled = true;
+            GUI.Label(Gui.R(p.Hint), UiLayout.TamCucActionHint, new GUIStyle(FolkUi.Caption) { fontSize = (int)UiLayout.ActionHintFont, normal = { textColor = FolkUi.Muted } });
+            DrawChung(Ui(Gui.R(p.Chung)));
+        }
+
+        /// <summary>Nút Chưng: bấm khi chưa chọn đúng bộ thì chọn sẵn bộ chưng đầu tiên, bấm lần nữa để chưng.</summary>
+        private void DrawChung(Rect cr)
+        {
+            var chungOptions = Legal.Where(o => o.CallChung).ToList();
+            if (chungOptions.Count == 0) return;
+            if (!GUI.Button(cr, "Chưng!", FolkUi.Call)) return;
+            var chosen = FindOption(false, true);
+            if (chosen != null) PlaySelected(false, true);
+            else
+            {
+                _selected.Clear();
+                foreach (var c in chungOptions[0].Cards) _selected.Add(c.Id);
+                Say("Đã chọn bộ chưng " + chungOptions[0] + ". Bấm Chưng! lần nữa để chưng.");
+                Audio.Play(SoundCue.CardPick);
+                Layout();
+            }
         }
 
         /// <summary>Hành động hiện ngay trên tay bài khi đã chọn lá; nút Chưng riêng ở bên phải.</summary>
@@ -933,25 +1125,7 @@ namespace DanGian.Game
             }
 
             // Nút Chưng riêng: chỉ hiện khi tay bài có bộ chưng được.
-            var chungOptions = Legal.Where(o => o.CallChung).ToList();
-            if (chungOptions.Count > 0)
-            {
-                var cr = Ui(new Rect(w - 190, y - 10, 170, 80));
-                if (GUI.Button(cr, "Chưng!", FolkUi.Call))
-                {
-                    var chosen = FindOption(false, true);
-                    if (chosen != null) PlaySelected(false, true);
-                    else
-                    {
-                        // Chưa chọn đúng bộ: chọn sẵn bộ chưng đầu tiên, bấm lần nữa để chưng.
-                        _selected.Clear();
-                        foreach (var c in chungOptions[0].Cards) _selected.Add(c.Id);
-                        Say("Đã chọn bộ chưng " + chungOptions[0] + ". Bấm Chưng! lần nữa để chưng.");
-                        Audio.Play(SoundCue.CardPick);
-                        Layout();
-                    }
-                }
-            }
+            DrawChung(Ui(new Rect(w - 190, y - 10, 170, 80)));
         }
 
         /// <summary>Menu ẩn: gợi ý, góc nhìn, lá bùa, âm lượng, về menu.</summary>

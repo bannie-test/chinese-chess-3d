@@ -71,6 +71,16 @@ def tinted(tex, color, size, alpha=1.0):
 
 
 BOARD_KEY = [None]
+_tc = {}
+
+
+def tc_cell(key, col, row):
+    """Một ô của tấm ghép bài Tam cúc 8 x 2 (hàng trên đỏ + lưng ở cột 8, hàng dưới đen), đã bo góc theo mặt nạ."""
+    if key not in _tc:
+        _tc[key] = apply_mask(res("TamCuc/Skins/" + key))
+    a = _tc[key]
+    cw, ch = a.width / 8, a.height / 2
+    return a.crop((round(col * cw), round(row * ch), round((col + 1) * cw), round((row + 1) * ch)))
 COVERS = res("TamCuc/Skins/covers")
 _fonts = {}
 
@@ -286,6 +296,36 @@ def render(page, out):
             text(target, (mb[0] + 18, mb[1] + 6, mb[2] - 36, mb[3] - 12), op["text"], op["font"], THAN, "body", "center", "middle", name="message")
         elif kind == "art":
             draw_art(target, box, op["extra"])
+        elif kind == "table2d":
+            fl = res("TamCuc/Scene/floor").resize((256, 256))
+            for yy in range(0, h, 256):
+                for xx in range(0, w, 256):
+                    img.alpha_composite(fl, (xx, yy))
+            tx, ty, tw, tht = [float(v) for v in op["extra"].split(",")]
+            m = res("TamCuc/Scene/mat")
+            ms = round(max(tw * 1.25, tht * 1.05))
+            img.alpha_composite(m.resize((ms, ms), Image.LANCZOS), (round(tx + tw / 2 - ms / 2), round(ty + tht / 2 - ms / 2)))
+        elif kind in ("tcard", "tcard_h"):
+            key, col, row = op["extra"].split(":")
+            cell = tc_cell(key, int(col), int(row))
+            bw, bh = round(box[2]), round(box[3])
+            if kind == "tcard_h":
+                cell = cell.resize((bh, bw), Image.LANCZOS).rotate(90, expand=True)
+            else:
+                cell = cell.resize((bw, bh), Image.LANCZOS)
+            sh = UI["mark_shadow"].resize((round(bw * 1.25), round(bh * 1.04)))
+            sh.putalpha(sh.getchannel("A").point(lambda v: int(v * 0.55)))
+            target.alpha_composite(sh, (round(box[0] - bw * 0.125 + 2), round(box[1] + 3)))
+            target.alpha_composite(cell, (round(box[0]), round(box[1])))
+        elif kind == "face":
+            fimg = res("TamCuc/Folk/face_" + op["extra"]).resize((round(box[2]), round(box[3])), Image.LANCZOS)
+            target.alpha_composite(fimg, (round(box[0]), round(box[1])))
+        elif kind == "bua":
+            bx = [round(v) for v in box]
+            d = ImageDraw.Draw(target)
+            d.rounded_rectangle((bx[0], bx[1], bx[0] + bx[2], bx[1] + bx[3]), radius=5, fill=(245, 209, 92, 255), outline=SON, width=3)
+            letters = op["text"].replace("Bùa ", "").split(" ")
+            text(target, (box[0] + 2, box[1] + 8, box[2] - 4, box[3] - 16), "\n".join(letters), 9, SON, "bold", "center", "middle", name="bua")
         elif kind == "table":
             img.paste(Image.new("RGBA", (w, h), (110, 82, 60, 255)))
             m = res("TamCuc/Scene/mat")

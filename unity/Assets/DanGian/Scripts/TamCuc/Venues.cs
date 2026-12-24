@@ -79,7 +79,7 @@ namespace DanGian.Game
         }
 
         /// <summary>Tấm phẳng nằm ngang (quad xoay 90 độ) có ảnh.</summary>
-        private static GameObject FlatQuad(Transform root, string name, Vector3 at, Vector2 size, Color tint, string tex, Vector2 tiling)
+        public static GameObject FlatQuad(Transform root, string name, Vector3 at, Vector2 size, Color tint, string tex, Vector2 tiling)
         {
             var q = Visuals.Prim(PrimitiveType.Quad, name, root, at, new Vector3(size.x, size.y, 1f), tint);
             q.transform.localRotation = Quaternion.Euler(90f, 0, 0);
