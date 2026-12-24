@@ -25,6 +25,7 @@ src/
   DanGian.Cosmetics/  Catalog + CosmeticPolicy, Inventory, Loadout, PublicSnapshot, EmoteThrottle
   DanGian.Presentation/  Chọn âm thanh theo sự kiện và âm thanh tổng hợp; chỉ đọc luật, luật không biết lớp này
 unity/                Project Unity chơi thử (dùng src/ làm local package), xem unity/README.md
+web/DanGian.Web/      Bản web (Blazor WebAssembly) dùng lại src/; ảnh độ phân giải cao trong wwwroot/art/
 tests/
   DanGian.Tests/      96 test: perft cờ tướng, ván Tam cúc mô phỏng, sức mạnh bot, lá bùa, hành trình, âm thanh, kiến trúc công bằng
 docs/
@@ -39,8 +40,18 @@ docs/
 
 ```bash
 dotnet test          # chỉ test
-./tools/check.sh     # test + biên dịch thử mã Unity + kiểm tài nguyên + ảnh xem trước giao diện (chạy trước khi đẩy code)
+./tools/check.sh     # test + biên dịch thử mã Unity + kiểm tài nguyên + ảnh xem trước giao diện + bấm thử bản web (chạy trước khi đẩy code)
 ```
+
+## Bản web
+
+```bash
+dotnet run --project web/DanGian.Web                        # chạy thử, mở địa chỉ in ra
+dotnet publish web/DanGian.Web -c Release -o out            # bản phát hành (AOT), chép out/wwwroot lên máy chủ tĩnh
+```
+
+Vẽ lại ảnh: `python3 tools/build_web_assets.py` (cần Node.js + Playwright để vẽ SVG). Sinh lại âm thanh:
+`dotnet run --project tools/WebAudioGen -- web/DanGian.Web/wwwroot/audio`. Xem `docs/game-design.md` mục 3d.
 
 ## Dùng trong Unity
 

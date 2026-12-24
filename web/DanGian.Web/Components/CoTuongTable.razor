@@ -1,0 +1,504 @@
+@* Bàn cờ tướng 2D (như CoTuongController của Unity): cờ thường và Cờ úp, người cầm Đỏ ở dưới, máy cầm Đen.
+   Chạm quân để nhấc (hiện chấm các ô đi được), chạm ô để đặt. Bố cục: UiLayout.CoTuongTable (có test). *@
+@using DanGian.CoTuong
+@using DanGian.CoTuong.Bots
+@implements IDisposable
+@{
+    float w = App.W, h = App.H;
+    var p = UiLayout.CoTuongTable(w, h);
+    string skin = Profile.Instance.PieceSkinKey;
+    bool ready = _ready;
+    bool overlay = _menuOpen || (_match.Status != GameStatus.Ongoing && _resultShown);
+    float size = UiLayout.PieceSize(p.Board);
+    float now = Platform.Time;
+    var last = _played.Count > 0 ? _played[^1] : (PlayedMove?)null;
+}
+<div class="full" style="background:#D6CCB6"></div>
+<Backdrop W="w" H="h" Alpha="0f" CornerSize="0f" />
+
+@* Bàn và quân *@
+<img class="stretch" src='@Ui.Img("mark_shadow")' style="@(Ui.Pos(p.Board.X - 18, p.Board.Y - 10, p.Board.W + 36, p.Board.H + 34))" alt="" />
+<div class="a" style="@(Ui.Pos(p.Board))background:url(@(Ui.BoardUrl(skin))) center/100% 100%;cursor:pointer" @onpointerdown="e => BoardDown(e, p)"></div>
+
+@if (last.HasValue)
+{
+    @Mark("mark_ring", At(p.Board, last.Value.Move.From, size, 0.55f), Ui.Cham, 0.55f)
+    @Mark("mark_glow", At(p.Board, last.Value.Move.To, size, 1.35f), Ui.Hoe, 0.9f)
+}
+@if (_match.Status == GameStatus.Ongoing && _match.IsInCheck)
+{
+    int g = GeneralSquare(_match.SideToMove);
+    if (g >= 0) { @Mark("mark_glow", At(p.Board, g, size, 1.55f), Ui.Son, 1f, "pulse") }
+}
+@if (_hint.HasValue)
+{
+    @Mark("mark_glow", At(p.Board, _hint.Value.From, size, 1.4f), Ui.Luc, 0.9f)
+    @Mark("mark_ring", At(p.Board, _hint.Value.To, size, 0.8f), Ui.Luc, 0.95f)
+}
+@if (last.HasValue && last.Value.IsCapture && now - _moveAt < 0.7f)
+{
+    @Piece(At(p.Board, last.Value.Move.To, size), SeenPiece.Of(last.Value.Captured), skin, "cap" + _played.Count, "fadeout")
+}
+@for (int sq = 0; sq < Square.Count; sq++)
+{
+    var piece = _match.See(sq);
+    if (piece.IsNone || sq == _selected) continue;
+    if (last.HasValue && sq == last.Value.Move.To)
+    {
+        var a = At(p.Board, last.Value.Move.From, size);
+        var b = At(p.Board, sq, size);
+        @Piece(b, piece, skin, "mv" + _played.Count, "slide", $"--dx:{Ui.F(a.X - b.X)}px;--dy:{Ui.F(a.Y - b.Y)}px;")
+        continue;
+    }
+    @Piece(At(p.Board, sq, size), piece, skin, "s" + sq)
+}
+@if (_selected >= 0)
+{
+    foreach (var m in _match.LegalMoves.Where(x => x.From == _selected))
+    {
+        if (_match.See(m.To).IsNone) { @Mark("mark_dot", At(p.Board, m.To, size, 0.32f), Ui.Luc, 0.95f) }
+        else { @Mark("mark_ring", At(p.Board, m.To, size, 1.08f), Ui.Son, 0.95f) }
+    }
+    @Piece(Grow(At(p.Board, _selected, size), 0.1f), _match.See(_selected), skin, "sel" + _selected, "", "", true)
+}
+@if (now - _checkAt < 1.3f && _match.Status == GameStatus.Ongoing)
+{
+    <div class="btn call stamp" @key='@("chk" + _checkAt)' style="@(Ui.Pos(p.Board.X + p.Board.W / 2 - 110, p.Board.Y + p.Board.H / 2 - 48, 220, 96))pointer-events:none;font-family:Charmonman;font-size:44px"><span class="t">Chiếu!</span></div>
+}
+
+@* Hai thẻ người chơi, trạng thái, nút *@
+@Card(p.Opponent, "Máy · " + LevelName(App.BotLevel), Bot, skin)
+@Card(p.Me, "Bạn", Human, skin)
+<div class="plate" style="@(Ui.Pos(p.Status))"></div>
+<Lbl B="@(new Box(p.Status.X + 14, p.Status.Y + 10, p.Status.W - 28, p.Status.H - 20))" Text='@(TurnText() + "\n" + ModeLine)' Size="18" Kind="FontKind.Bold"
+     Color="@(TurnColor())" A="Align.MiddleLeft" Extra="white-space:pre-line;" />
+<Btn B="p.Hint" Text='@(_thinkingHint ? "Đang nghĩ..." : "Gợi ý")' Kind="BtnKind.Secondary"
+     Enabled="@(!ready && !overlay && _match.Status == GameStatus.Ongoing && _match.SideToMove == Human && !_thinkingHint)" OnClick="StartHint" />
+<Btn B="p.Menu" Text="Tuỳ chọn" Kind="BtnKind.Secondary" Enabled="@(!ready && !overlay)" OnClick="OpenMenu" />
+
+@if (_toast.Length > 0 && now - _toastAt < 2.6f)
+{
+    float tw = Math.Min(p.Board.W - 40, UiLayout.TextWidth(_toast, 18, FontKind.Body) + 48);
+    var tr = new Box(p.Board.X + p.Board.W / 2 - tw / 2, p.Board.Y + p.Board.H / 2 - 28, tw, 56);
+    <div class="plate pop" @key='@("toast" + _toastAt)' style="@(Ui.Pos(tr))"></div>
+    <Lbl B="tr" Text="@(_toast)" Size="18" A="Align.MiddleCenter" />
+}
+
+@if (_menuOpen)
+{
+    <div class="shade full" style="opacity:0.45"></div>
+    <div class="frame" style="@(Ui.Pos(p.Sheet))"></div>
+    <Lbl B="p.SheetTitle" Text='@(_confirmResign ? "Xin thua ván này?" : "Tuỳ chọn ván")' Size="24" Kind="FontKind.Display" Color="@(Ui.SonDark)" A="Align.MiddleLeft" />
+    <IconBtn B="p.SheetClose" Text="" Icon="close" OnClick="() => { _menuOpen = false; }" />
+    bool ongoing = _match.Status == GameStatus.Ongoing;
+    for (int i = 0; i < p.SheetButtons.Length; i++)
+    {
+        var r = p.SheetButtons[i];
+        if (_confirmResign)
+        {
+            if (i == 0) { <Btn B="r" Text="Xin thua" Kind="BtnKind.Call" OnClick="Resign" /> }
+            if (i == 1) { <Btn B="r" Text="Chơi tiếp" Kind="BtnKind.Secondary" OnClick="() => { _confirmResign = false; }" /> }
+            continue;
+        }
+        string label = UiLayout.CoTuongMenuItems[i];
+        switch (i)
+        {
+            case 0: <Btn B="r" Text="@(label)" Kind="BtnKind.Secondary" Enabled="@(ongoing && _played.Count > 0)" OnClick="() => { Undo(); _menuOpen = false; }" /> break;
+            case 1: <Btn B="r" Text="@(label)" Kind="BtnKind.Secondary" Enabled="ongoing" OnClick="() => { OfferDraw(); _menuOpen = false; }" /> break;
+            case 2: <Btn B="r" Text="@(label)" Kind="BtnKind.Secondary" Enabled="ongoing" OnClick="() => { _confirmResign = true; }" /> break;
+            case 3: <Btn B="r" Text="@(label)" OnClick="NewGame" /> break;
+            default: <Btn B="r" Text="@(label)" Kind="BtnKind.Secondary" OnClick="Leave" /> break;
+        }
+    }
+}
+else if (_match.Status != GameStatus.Ongoing && _resultShown)
+{
+    var st = _match.Status;
+    string title = st == GameStatus.Draw ? "Hoà cờ" : (st == GameStatus.RedWins) == (Human == Side.Red) ? "Bạn thắng!" : "Máy thắng";
+    <div class="shade full" style="opacity:0.35"></div>
+    <div class="frame pop" style="@(Ui.Pos(p.Result))"></div>
+    <Lbl B="p.ResultTitle" Text="@(title)" Size="40" Kind="FontKind.Display" A="Align.MiddleCenter" />
+    <Lbl B="p.ResultReason" Text="@(ReasonText(_match.EndReason, st))" Size="18" Wrap="true" A="Align.UpperCenter" />
+    <Btn B="p.ResultAgain" Text="Ván mới" Size="20" OnClick="NewGame" />
+    <Btn B="p.ResultLeave" Text="Về menu" Kind="BtnKind.Secondary" Size="20" OnClick="Leave" />
+}
+
+@if (_ready)
+{
+    <ReadyOverlay @key="_readyKey" Game="SkinGame.CoTuong" Title='@(CoUp ? "Sẵn sàng ván cờ úp · chọn bộ quân" : "Sẵn sàng ván cờ · chọn bộ quân")'
+                  Bots='@(new[] { "Máy" })' Leave="Leave" Begin="ReadyStarted" />
+}
+
+@code {
+    public const string KeyClock = "cotuong.clock";
+    private const Side Human = Side.Red, Bot = Side.Black;
+    private const float SlideTime = 0.22f;
+
+    [CascadingParameter] public App App { get; set; } = null!;
+    [Parameter] public bool CoUp { get; set; }
+
+    private ICoTuongMatch _match = null!;
+    private CoTuongGame? _classic;
+    private CoUpGame? _coUp;
+    private CoTuongBot? _bot;
+    private CoUpBot? _coUpBot;
+    private ulong _seed = (ulong)DateTime.Now.Ticks;
+    private int _selected = -1;
+    private Move? _hint;
+    private readonly List<PlayedMove> _played = new();
+    private TurnClock? _clock;
+    private int _lastTickSecond = -1;
+    private bool _ready, _menuOpen, _confirmResign, _resultShown, _thinking, _thinkingHint, _alive = true;
+    private int _readyKey;
+    private string _toast = "";
+    private float _toastAt = -10f, _checkAt = -10f, _moveAt = -10f, _lastTick;
+
+    protected override void OnInitialized()
+    {
+        NewGame();
+        Sound.PlayMusic(MusicTrack.CoTuongBattle);
+        _ = Loop();
+    }
+
+    public void Dispose() => _alive = false;
+
+    private void NewGame()
+    {
+        _seed++;
+        if (CoUp)
+        {
+            _coUp = new CoUpGame(_seed, MatchMode.Solo);
+            _classic = null;
+            _coUpBot = new CoUpBot(App.BotLevel, _seed);
+            _match = _coUp;
+        }
+        else
+        {
+            _classic = new CoTuongGame(mode: MatchMode.Solo);
+            _coUp = null;
+            _bot = CoTuongBots.Create(App.BotLevel, _seed);
+            _match = _classic;
+        }
+        _selected = -1;
+        _hint = null;
+        _played.Clear();
+        _menuOpen = _confirmResign = _resultShown = false;
+        _clock = Platform.GetInt(KeyClock, 1) == 1 ? new TurnClock() : null;
+        _lastTickSecond = -1;
+        // Đầu ván: tối đa 60 giây chọn bộ quân, cả hai bên sẵn sàng là đi luôn; sau đó khoá đến hết ván.
+        _ready = true;
+        _readyKey++;
+    }
+
+    private void ReadyStarted()
+    {
+        _ready = false;
+        _lastTick = Platform.Time;
+        StateHasChanged();
+    }
+
+    private string ModeLine => (CoUp ? "Cờ úp" : "Cờ tướng") + (_clock != null ? " · 10 phút" : " · không tính giờ");
+
+    // ---------------- Vòng lặp: đồng hồ, lượt máy, hoạt ảnh ----------------
+
+    private async Task Loop()
+    {
+        _lastTick = Platform.Time;
+        while (_alive)
+        {
+            await Task.Delay(100);
+            if (!_alive) break;
+            await Update();
+            StateHasChanged();
+        }
+    }
+
+    private async Task Update()
+    {
+        float now = Platform.Time, dt = now - _lastTick;
+        _lastTick = now;
+        if (_ready) return;
+        if (_match.Status != GameStatus.Ongoing)
+        {
+            if (!_resultShown && now - _moveAt > 0.9f) _resultShown = true;
+            return;
+        }
+        if (_clock != null)
+        {
+            _clock.Running = true;
+            if (_clock.Tick(dt))
+            {
+                _match.Timeout(_clock.Flagged == 0 ? Side.Red : Side.Black);
+                Sound.Play(_clock.Flagged == 0 ? SoundCue.GameLose : SoundCue.GameWin);
+                _moveAt = now;
+                return;
+            }
+            if (_clock.IsLow && _match.SideToMove == Human)
+            {
+                int sec = (int)Math.Ceiling(_clock.ActiveLeft);
+                if (sec != _lastTickSecond) { _lastTickSecond = sec; Sound.Play(SoundCue.ClockTick); }
+            }
+        }
+        if (_match.SideToMove == Bot && !_thinking && now - _moveAt > SlideTime + 0.15f) await BotMove();
+    }
+
+    /// <summary>
+    /// Nước của máy. Trình duyệt chạy WebAssembly trên một luồng: vẽ "Máy đang nghĩ..." trước, rồi mới tính
+    /// (bot có giới hạn thời gian như bản Unity; giờ nghĩ trừ vào đồng hồ của máy).
+    /// </summary>
+    private async Task BotMove()
+    {
+        _thinking = true;
+        StateHasChanged();
+        await Task.Delay(40);
+        try
+        {
+            var match = _match;
+            Move move;
+            if (_classic != null) move = _bot!.Think(_classic.Position, _classic.RecentPositionHashes).BestMove;
+            else
+            {
+                var (b, hr, hb) = CoUpBot.InputFrom(_coUp!);
+                move = _coUpBot!.Choose(b, hr, hb);
+            }
+            if (_alive && ReferenceEquals(match, _match) && _match.SideToMove == Bot && _match.Status == GameStatus.Ongoing) Apply(move);
+        }
+        finally { _thinking = false; }
+    }
+
+    private void Apply(Move move)
+    {
+        var r = _match.Play(move);
+        _played.Add(r);
+        _moveAt = Platform.Time;
+        _selected = -1;
+        _hint = null;
+        _clock?.Switch();
+        _lastTickSecond = -1;
+        Sound.Play(CoTuongCues.ForPlayed(r, Human, _match.Status).ToList(), 0.16f);
+        if (r.GivesCheck && _match.Status == GameStatus.Ongoing) _checkAt = Platform.Time;
+        else if (_match.Status == GameStatus.Ongoing && r.Mover == Bot && !r.IsCapture) Sound.Play(SoundCue.TurnStart, 0.3f);
+    }
+
+    // ---------------- Chạm bàn cờ ----------------
+
+    private void BoardDown(PointerEventArgs e, UiLayout.CoTuongTablePage p)
+    {
+        if (_ready || _menuOpen || (_match.Status != GameStatus.Ongoing && _resultShown)) return;
+        int sq = UiLayout.BoardSquareAt(p.Board, (float)e.ClientX / App.S, (float)e.ClientY / App.S);
+        if (sq >= 0) OnBoardTap(sq);
+        else _selected = -1;
+    }
+
+    private void OnBoardTap(int sq)
+    {
+        if (_match.Status != GameStatus.Ongoing || _match.SideToMove != Human || _thinkingHint || _thinking) return;
+        var seen = _match.See(sq);
+        if (_selected >= 0)
+        {
+            var move = _match.LegalMoves.FirstOrDefault(m => m.From == _selected && m.To == sq);
+            if (move.From == _selected && move.To == sq) { Apply(move); return; }
+            if (seen.IsNone || seen.Side != Human)
+            {
+                Sound.Play(SoundCue.InvalidMove);
+                if (_match.IsInCheck) Toast("Đang bị chiếu: phải đỡ chiếu trước.");
+                return;
+            }
+        }
+        if (!seen.IsNone && seen.Side == Human && sq != _selected)
+        {
+            _selected = sq;
+            Sound.Play(SoundCue.PiecePick);
+            if (!_match.LegalMoves.Any(m => m.From == sq)) Toast("Quân này chưa đi được.");
+        }
+        else _selected = -1;
+    }
+
+    private void Toast(string text)
+    {
+        _toast = text;
+        _toastAt = Platform.Time;
+    }
+
+    // ---------------- Tuỳ chọn ván ----------------
+
+    private void OpenMenu()
+    {
+        _menuOpen = true;
+        _confirmResign = false;
+        Sound.Play(SoundCue.UiClick);
+    }
+
+    private async Task StartHint()
+    {
+        _thinkingHint = true;
+        StateHasChanged();
+        await Task.Delay(40);
+        try
+        {
+            Move m;
+            if (_classic != null) m = CoTuongBots.Hint(_classic);
+            else
+            {
+                var (b, hr, hb) = CoUpBot.InputFrom(_coUp!);
+                m = new CoUpBot(BotLevel.Hard, 7).Choose(b, hr, hb);
+            }
+            if (_match.SideToMove == Human) _hint = m;
+        }
+        finally { _thinkingHint = false; }
+    }
+
+    private void Undo()
+    {
+        if (_played.Count == 0) { Toast("Chưa có nước nào để đi lại."); return; }
+        do
+        {
+            _match.Undo();
+            _played.RemoveAt(_played.Count - 1);
+        } while (_played.Count > 0 && _match.SideToMove != Human);
+        if (_match.SideToMove != Human) { NewGame(); return; }
+        _clock?.GiveTurn(0);
+        _selected = -1;
+        _hint = null;
+        _resultShown = false;
+        _moveAt = Platform.Time - 1f;
+        Sound.Play(SoundCue.PieceMove);
+    }
+
+    private void OfferDraw()
+    {
+        int adv = _classic != null
+            ? (_classic.SideToMove == Bot ? 1 : -1) * Evaluator.Evaluate(_classic.Position)
+            : CoUpBot.Material(_coUp!, Bot);
+        if (DrawOffer.BotAccepts(adv, _match.Ply))
+        {
+            _match.AgreeDraw();
+            _moveAt = Platform.Time;
+            Sound.Play(SoundCue.GameDraw);
+        }
+        else Toast(_match.Ply < DrawOffer.MinPlies ? "Máy chưa nhận hoà: ván còn sớm." : "Máy không nhận hoà.");
+    }
+
+    private void Resign()
+    {
+        _match.Resign(Human);
+        Sound.Play(SoundCue.GameLose);
+        _menuOpen = false;
+        _moveAt = Platform.Time;
+    }
+
+    private void Leave()
+    {
+        _alive = false;
+        App.BackFromMatch();
+    }
+
+    // ---------------- Vẽ ----------------
+
+    private static Box At(Box board, int sq, float size, float scale = 1f)
+    {
+        var (x, y) = UiLayout.BoardPoint(board, Square.File(sq), Square.Rank(sq));
+        float s = size * scale;
+        return new Box(x - s / 2, y - s / 2, s, s);
+    }
+
+    private static Box Grow(Box r, float k) => new Box(r.X - r.W * k / 2, r.Y - r.H * k / 2, r.W * (1 + k), r.H * (1 + k));
+
+    private int GeneralSquare(Side side)
+    {
+        for (int sq = 0; sq < Square.Count; sq++)
+        {
+            var s = _match.See(sq);
+            if (!s.IsNone && !s.Hidden && s.Side == side && s.Type == PieceType.General) return sq;
+        }
+        return -1;
+    }
+
+    /// <summary>Dấu trên bàn (ảnh trắng tô màu, như GUI.color của Unity).</summary>
+    private static RenderFragment Mark(string name, Box b, string color, float alpha, string cls = "") => __builder =>
+    {
+        <div class="mark @(cls)" style="@(Ui.Pos(b))background:@(color);opacity:@(Ui.F(alpha));-webkit-mask:url(@(Ui.Img(name))) center/100% 100% no-repeat;mask:url(@(Ui.Img(name))) center/100% 100% no-repeat"></div>
+    };
+
+    /// <summary>Một quân: bóng đổ, rồi mặt quân của bộ đang dùng (hoặc mặt lưng nếu đang úp).</summary>
+    private static RenderFragment Piece(Box r, SeenPiece piece, string skin, string key, string cls = "", string extra = "", bool lifted = false) => __builder =>
+    {
+        float off = r.W * (lifted ? 0.12f : 0.05f);
+        <div class="piece @(cls)" @key="key" style="@(Ui.Pos(r)) @(extra)">
+            <img class="stretch" src='@Ui.Img("mark_shadow")' style='left:@(Ui.F(off * 0.6f))px;top:@(Ui.F(off))px;width:106%;height:106%;opacity:@(lifted ? "0.75" : "0.6")' alt="" />
+            @if (piece.Hidden)
+            {
+                <img class="stretch" src='@Ui.Img(piece.Side == Side.Red ? "piece_back_red" : "piece_back_black")' style="left:0;top:0;width:100%;height:100%" alt="" />
+            }
+            else
+            {
+                <div class="face" style="@(Ui.PieceFace(skin, piece.Type, piece.Side))"></div>
+            }
+        </div>
+    };
+
+    private RenderFragment Card(UiLayout.PlayerCard c, string name, Side side, string skin) => __builder =>
+    {
+        bool turn = _match.Status == GameStatus.Ongoing && _match.SideToMove == side;
+        <div class='@(turn ? "frame" : "plate")' style="@(Ui.Pos(c.Card))"></div>
+        @Mark("mark_dot", c.Dot, side == Side.Red ? Ui.Son : Ui.Than, 1f)
+        <Lbl B="c.Name" Text="@(name)" Size="UiLayout.PlayerCardFont" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+        if (_clock != null)
+        {
+            int idx = side == Side.Red ? 0 : 1;
+            bool low = turn && _clock.Active == idx && _clock.IsLow;
+            <Lbl B="c.Clock" Text="@(TurnClock.Format(_clock.MainLeft(idx)))" Size="UiLayout.ClockFont" Kind="FontKind.Bold" A="Align.MiddleLeft"
+                 Color="@(low ? Ui.Son : turn ? Ui.Cham : Ui.Muted)" />
+            if (turn && _clock.Active == idx)
+            {
+                <Lbl B="c.MoveClock" Text='@("nước " + TurnClock.Format(_clock.MoveLeft))' Size="UiLayout.MoveClockFont" A="Align.MiddleLeft" Color="@(low ? Ui.Son : Ui.Muted)" />
+            }
+        }
+        else
+        {
+            <Lbl B="c.Clock" Text="—" Size="UiLayout.ClockFont" Kind="FontKind.Bold" A="Align.MiddleLeft" Color="@(Ui.Muted)" />
+        }
+        int i = 0;
+        foreach (var pm in _played)
+        {
+            if (pm.Mover != side || !pm.IsCapture || i >= 16) continue;
+            @Piece(UiLayout.CapturedSlot(c.Captured, i), SeenPiece.Of(pm.Captured), skin, "c" + side + i)
+            i++;
+        }
+    };
+
+    private string TurnText()
+    {
+        if (_match.Status != GameStatus.Ongoing) return "Hết ván";
+        if (_match.SideToMove == Human) return _match.IsInCheck ? "Bạn bị chiếu!" : "Lượt bạn";
+        return "Máy đang nghĩ...";
+    }
+
+    private string TurnColor() =>
+        _match.Status != GameStatus.Ongoing ? Ui.Than : _match.SideToMove == Human && _match.IsInCheck ? Ui.Son : Ui.Cham;
+
+    private static string ReasonText(EndReason r, GameStatus st)
+    {
+        bool humanWon = (st == GameStatus.RedWins) == (Human == Side.Red);
+        return r switch
+        {
+            EndReason.Checkmate => humanWon ? "Chiếu bí Tướng máy." : "Tướng bạn bị chiếu bí.",
+            EndReason.NoLegalMoves => humanWon ? "Máy hết nước đi." : "Bạn hết nước đi.",
+            EndReason.PerpetualCheck => "Chiếu dai bị xử thua.",
+            EndReason.Repetition => "Lặp lại thế cờ ba lần.",
+            EndReason.MoveLimit => "Quá nhiều nước không ăn quân.",
+            EndReason.Resignation => humanWon ? "Máy xin thua." : "Bạn xin thua.",
+            EndReason.Timeout => humanWon ? "Máy hết giờ." : "Bạn hết giờ.",
+            EndReason.Agreement => "Hai bên đồng ý hoà.",
+            _ => "",
+        };
+    }
+
+    private static string LevelName(BotLevel l) => l switch
+    {
+        BotLevel.Easy => "Dễ",
+        BotLevel.Medium => "Vừa",
+        BotLevel.Hard => "Khó",
+        _ => "Cao thủ",
+    };
+}

@@ -1,0 +1,1002 @@
+@* Chiếu Tam cúc 2D (như TamCucController của Unity, chế độ 2D): bạn ngồi ghế 0 (dưới), Ông đồ phải, Cô Ba trên, Bà cụ trái.
+   Hai chế độ: ván lẻ, và Hành trình (bản đồ nhiều chặng, lá bùa, lệ làng). Mọi vị trí lá theo UiLayout.TamCucTable (có test);
+   lá trượt và lật bằng CSS. Hình chỉ dựng từ sự kiện đã che theo ghế 0, nên không lộ bài nhà khác. *@
+@using DanGian.TamCuc
+@using DanGian.TamCuc.Bots
+@using DanGian.TamCuc.Run
+@using DanGian.TamCuc.Scoring
+@implements IDisposable
+@{
+    float w = App.W, h = App.H;
+    var tp = UiLayout.TamCucTable(w, h);
+    var hud = UiLayout.TamCucHud(w, h);
+    float now = Platform.Time;
+    string skin = Profile.Instance.CardSkinKey;
+    float matSize = Math.Max(tp.Trick.W * 1.25f, (tp.Hand.Bottom - tp.Trick.Y) * 1.05f);
+    float matCx = tp.Trick.X + tp.Trick.W / 2, matCy = tp.Trick.Y + (tp.Hand.Bottom - tp.Trick.Y) / 2;
+}
+<div class="full" style="isolation:isolate;background:url(art/scene/floor.png) 0 0/256px 256px #CEB888" @onpointerdown="Down" @onpointerup="Up">
+    <div class="a" style='@(Ui.Pos(matCx - matSize / 2, matCy - matSize / 2, matSize, matSize))background:url(art/scene/mat.png) center/100% 100%;pointer-events:none'></div>
+
+    @* Thẻ tên bốn ghế (dưới lá: lá không bao giờ nằm dưới thẻ). *@
+    @if (_game != null)
+    {
+        var view = _game.GetView(Me);
+        bool playing = _game.Phase == GamePhase.Playing;
+        for (int s = 0; s < 4; s++)
+        {
+            var st = tp.Seats[s];
+            <div class="plate" style="@Ui.Pos(st.Plate)"></div>
+            if (s != Me)
+            {
+                <img class="img" src="@Ui.FaceUrl(_mood[s])" style="@Ui.Pos(st.Face)" alt="" />
+            }
+            <Lbl B="st.Name" Text="@ShortName(s)" Size="UiLayout.SeatNameFont" Kind="FontKind.Bold" A="Align.MiddleLeft"
+                 Color="@(playing && view.ToAct == s ? Ui.Cham : Ui.Than)" />
+            <Lbl B="st.Count" Text="@("ăn " + view.TricksWon[s])" Size="UiLayout.SeatCountFont" A="Align.MiddleRight" Color="@Ui.Muted" />
+        }
+    }
+
+    @* Lá bài *@
+    @foreach (var v in AllViews())
+    {
+        @CardEl(v, skin, now)
+    }
+</div>
+
+@if (_game != null && _screen == Screen.Table)
+{
+    var view = _game.GetView(Me);
+    <div class="plate" style="@Ui.Pos(hud.Bar)"></div>
+    <Btn B="hud.Menu" Text="Menu" Kind="@(_menuOpen ? BtnKind.Primary : BtnKind.Secondary)" OnClick="ToggleMenu" />
+    <Lbl B="hud.Status" Text="@StatusText(view)" Size="@(_run != null ? 16 : 19)" Kind="FontKind.Bold" A="Align.MiddleLeft"
+         Color="@(view.ToAct == Me ? Ui.Cham : Ui.Than)" Extra="white-space:pre;line-height:1.25;" />
+    <Lbl B="hud.Score" Text="@("Lượt ăn   " + string.Join("   ", Enumerable.Range(0, 4).Select(s => ShortName(s) + " " + view.TricksWon[s])))"
+         Size="16" A="Align.MiddleRight" Extra="white-space:pre;" />
+
+    @if (_message.Length > 0 && now - _messageAt < 4.5f)
+    {
+        var box = tp.Message;
+        float textH = LayoutExtras.WrappedHeight(_message, 17, FontKind.Body, box.W - 36);
+        var r = new Box(box.X, box.Y, box.W, Math.Min(box.H, textH + 20));
+        <div class="plate" style="@Ui.Pos(r)"></div>
+        <Lbl B="@(new Box(r.X + 18, r.Y + 6, r.W - 36, r.H - 12))" Text="@_message" Size="17" Wrap="true" A="Align.MiddleCenter" />
+    }
+
+    @if (_menuOpen)
+    {
+        @MenuSheet(hud)
+    }
+    else if (_game.Phase == GamePhase.Playing && view.ToAct == Me && CanAct)
+    {
+        var play = FindOption(false, false);
+        var hide = FindOption(true, false);
+        <div class="plate" style="@Ui.Pos(tp.Actions)"></div>
+        <Btn B="tp.Play" Text="Đánh →" Kind="BtnKind.Gold" Enabled="@(play != null)" OnClick="() => PlaySelected(false, false)" />
+        <Btn B="tp.Hide" Text="← Úp" Kind="BtnKind.Secondary" Enabled="@(hide != null)" OnClick="() => PlaySelected(true, false)" />
+        <Btn B="tp.Clear" Text="Bỏ chọn" Kind="BtnKind.Secondary" Enabled="@(_selected.Count > 0)" OnClick="ClearSelection" />
+        <Lbl B="tp.Hint" Text="@UiLayout.TamCucActionHint" Size="UiLayout.ActionHintFont" Color="@Ui.Muted" A="Align.MiddleCenter" />
+        @if (Legal.Any(o => o.CallChung))
+        {
+            <Btn B="tp.Chung" Kind="BtnKind.Call" OnClick="Chung">
+                <img class="img" src="@Ui.Img("icon_chung")" style='@(Ui.Pos(tp.ChungIcon.X - tp.Chung.X, tp.ChungIcon.Y - tp.Chung.Y, tp.ChungIcon.W, tp.ChungIcon.H))' alt="" />
+                <span class="a" style='@(Ui.Pos(tp.ChungText.X - tp.Chung.X, tp.ChungText.Y - tp.Chung.Y, tp.ChungText.W, tp.ChungText.H))font-family:Taviraj;font-weight:700;font-size:@(Ui.F(UiLayout.ChungFont))px;display:flex;align-items:center'>Chưng!</span>
+            </Btn>
+        }
+    }
+    @if (!_menuOpen)
+    {
+        @Bubbles(hud, tp, now)
+    }
+    @if (_sheet != null && _dealFinished && now >= _busyUntil)
+    {
+        @ScoreSheet(_sheet)
+    }
+}
+else if (_screen == Screen.Map) { @MapPopup() }
+else if (_screen == Screen.DealReport) { @ReportPopup() }
+else if (_screen == Screen.Reward) { @RewardPopup() }
+else if (_screen == Screen.RunEnd) { @RunEndPopup() }
+
+@if (_ready)
+{
+    <ReadyOverlay @key="_readyKey" Game="SkinGame.TamCuc" Title="@(RunMode ? "Sẵn sàng lên đường · chọn bộ bài" : "Sẵn sàng ván bài · chọn bộ bài")"
+                  Bots="@(new[] { SeatName[1], SeatName[2], SeatName[3] })" Leave="Leave" Begin="ReadyStarted" />
+}
+
+@code {
+    private enum Screen { Table, Map, DealReport, Reward, RunEnd }
+    private const int Me = 0;
+    private const float BotDelay = 0.5f, SwipeMin = 70f;
+    private static readonly string[] SeatName = { "Bạn", "Ông đồ", "Cô Ba", "Bà cụ" };
+
+    [CascadingParameter] public App App { get; set; } = null!;
+    [Parameter] public bool RunMode { get; set; }
+
+    private Screen _screen = Screen.Table;
+    private TamCucRun? _run;
+    private readonly List<int> _path = new();
+    private DealReport? _report;
+    private int _replaceSlot = -1;
+
+    private TamCucGame? _game;
+    private readonly ITamCucBot[] _bots = new ITamCucBot[4];
+    private bool _ready, _alive = true, _menuOpen, _thinking;
+    private int _readyKey;
+    private float _messageAt = -10f;
+    private string _message = "";
+    private (float X, float Y)? _pressAt;
+    private CardView? _pressCard;
+
+    private TamCucDealScript? _deal;
+    private float _dealT0 = -1f;
+    private int _dealNext;
+    private readonly List<CardView> _deck = new();
+
+    private readonly List<CardView>[] _hand = { new(), new(), new(), new() };
+    private readonly List<CardView>[] _pile = { new(), new(), new(), new() };
+    private readonly List<(CardView View, int Seat, int Play, int Index, bool FaceUp)> _table = new();
+    private readonly List<CardView> _buaViews = new();
+    private readonly Dictionary<string, int> _buaTriggerSeen = new();
+    private int _playsThisTrick;
+
+    private readonly Queue<TamCucEvent> _queue = new();
+    private int _nextEvent;
+    private float _busyUntil, _gatherAt = -1f, _reportAt = -1f;
+    private int _gatherTo = -1;
+    private TamCucCueTracker _cues = new(Me);
+    private bool _dealFinished;
+
+    private TamCucBanter _banter = new(Me, 1);
+    private readonly FolkMood[] _mood = new FolkMood[4];
+    private readonly (string? Text, bool Call, float Start, float Until)[] _speech = new (string?, bool, float, float)[4];
+    private readonly float[] _moodUntil = new float[4], _nextWhim = new float[4];
+    private readonly Random _rng = new();
+
+    private readonly HashSet<int> _selected = new();
+    private IReadOnlyList<PlayOption>? _legal;
+    private TamCucScoreSheet? _sheet;
+    private readonly int[] _session = new int[4];
+    private int _gamesPlayed;
+    private ulong _seed = (ulong)DateTime.Now.Ticks;
+
+    protected override void OnInitialized()
+    {
+        if (RunMode)
+        {
+            _run = new TamCucRun(_seed);
+            _screen = Screen.Map;
+            Sound.PlayMusic(MusicTrack.Menu);
+            NewReadyPhase(); // Hành trình là một trận: chọn bộ bài một lần ở đầu
+        }
+        else NewDeal();
+        _ = Loop();
+    }
+
+    public void Dispose() => _alive = false;
+
+    private void NewReadyPhase()
+    {
+        _ready = true;
+        _readyKey++;
+    }
+
+    private void ReadyStarted()
+    {
+        _ready = false;
+        _busyUntil = Math.Max(_busyUntil, Platform.Time + 0.3f);
+        StateHasChanged();
+    }
+
+    private void Leave()
+    {
+        _alive = false;
+        App.BackFromMatch();
+    }
+
+    // =====================================================================
+    // Ván bài
+    // =====================================================================
+
+    private void NewDeal()
+    {
+        _cues = new TamCucCueTracker(Me);
+        _banter = new TamCucBanter(Me, (int)(_seed % int.MaxValue) + _gamesPlayed * 7);
+        for (int s = 0; s < 4; s++) { _speech[s] = default; _moodUntil[s] = 0f; _nextWhim[s] = 0f; _mood[s] = FolkMood.Vui; }
+        if (_run != null)
+        {
+            _game = _run.StartDeal();
+            var node = _run.Current!;
+            for (int s = 1; s < 4; s++) _bots[s] = TamCucBots.Create(node.BotLevel, _seed + (ulong)(_run.DealsPlayed * 4 + s));
+            _buaTriggerSeen.Clear();
+            Sound.PlayMusic(node.Kind == NodeKind.Boss ? MusicTrack.TamCucBoss : MusicTrack.TamCucTable);
+            Say(node.LawId != null ? "Lệ làng: " + BuaCatalog.GetLaw(node.LawId).Description : "");
+        }
+        else
+        {
+            _seed = _seed * 6364136223846793005UL + 1442695040888963407UL;
+            _game = TamCucGame.Deal(RuleSet.Standard, _seed, _gamesPlayed % 4, MatchMode.Solo);
+            for (int s = 1; s < 4; s++) _bots[s] = TamCucBots.Create(App.BotLevel, _seed + (ulong)s);
+            Sound.PlayMusic(MusicTrack.TamCucTable);
+            Say("");
+            NewReadyPhase(); // mỗi ván lẻ là một trận: bài đã chia nằm úp, chờ cả chiếu sẵn sàng rồi mới chia
+        }
+        _nextEvent = 0;
+        _queue.Clear();
+        _selected.Clear();
+        _legal = null;
+        _sheet = null;
+        _dealFinished = false;
+        _gatherAt = -1f;
+        _reportAt = -1f;
+        _playsThisTrick = 0;
+        _screen = Screen.Table;
+        DealCards();
+        RebuildBua();
+    }
+
+    private UiLayout.TamCucTablePage Page => UiLayout.TamCucTable(App.W, App.H);
+
+    /// <summary>Xếp 32 lá thành cỗ bài úp giữa chiếu; cảnh xào và chia chạy trong <see cref="TickDeal"/>.</summary>
+    private void DealCards()
+    {
+        for (int s = 0; s < 4; s++) { _hand[s].Clear(); _pile[s].Clear(); }
+        _table.Clear();
+        _deck.Clear();
+        _deal = new TamCucDealScript(_game!.ToAct);
+        _dealT0 = -1f;
+        _dealNext = 0;
+        var myHand = _game.GetView(Me).Hand;
+        var d = Page.Deck;
+        int count = _deal.Steps.Count;
+        for (int n = 0; n < count; n++)
+        {
+            var step = _deal.Steps[n];
+            var v = new CardView();
+            v.Place(Offset(d, 0, -(count - 1 - n) * 0.35f), false, 0.03f + (count - 1 - n) * 0.006f);
+            if (step.Seat == Me) v.Card = myHand[step.Round];
+            _hand[step.Seat].Add(v); // thêm theo vòng chia, nên _hand[s][r] là lá thứ r của ghế s
+            _deck.Add(v);
+        }
+    }
+
+    private static Box Offset(Box b, float dx, float dy) => new Box(b.X + dx, b.Y + dy, b.W, b.H);
+
+    /// <summary>Chạy cảnh chia bài; trả về true khi cảnh còn đang chạy.</summary>
+    private bool TickDeal()
+    {
+        if (_deal == null) return false;
+        float now = Platform.Time;
+        if (_dealT0 < 0f)
+        {
+            _dealT0 = now;
+            Sound.Play(SoundCue.CardShuffle);
+        }
+        float t = now - _dealT0;
+        var p = Page;
+        var d = p.Deck;
+        int count = _deck.Count;
+        if (t < TamCucDealScript.ShuffleSeconds)
+        {
+            // Xào kiểu đan: tách đôi cỗ bài sang hai bên, thả đan xen từng lá về giữa.
+            float split = Math.Clamp(t / 0.3f, 0f, 1f);
+            split = 1f - (1f - split) * (1f - split);
+            for (int n = 0; n < count; n++)
+            {
+                int below = count - 1 - n;
+                float drop = 0.3f + 0.6f * (1f - below / (float)(count - 1));
+                float half = n % 2 == 0 ? -1f : 1f;
+                float dx = t >= drop ? 0 : half * d.W * 0.6f * split;
+                _deck[n].Place(Offset(d, dx, -below * 0.35f), false, 0.03f + below * 0.006f);
+            }
+            return true;
+        }
+        while (_dealNext < _deal.Steps.Count && t >= _deal.Steps[_dealNext].Time)
+        {
+            var step = _deal.Steps[_dealNext];
+            var b = step.Seat == Me ? UiLayout.TamCucHandSlot(p, step.Round, 8) : UiLayout.TamCucBackSlot(p, step.Seat, step.Round, 8);
+            _deck[_dealNext].Place(b, false, 0.3f + step.Round * 0.004f);
+            Sound.Play(SoundCue.CardDeal);
+            _dealNext++;
+        }
+        if (t < _deal.Duration) return true;
+        _deal = null;
+        _deck.Clear();
+        Sound.Play(SoundCue.CardPick);
+        Layout();
+        _busyUntil = Math.Max(_busyUntil, now + 0.45f);
+        return false;
+    }
+
+    /// <summary>Đặt đích cho mọi lá theo trạng thái hiện tại (bố cục UiLayout.TamCucTable).</summary>
+    private void Layout()
+    {
+        var p = Page;
+        for (int i = 0; i < _buaViews.Count; i++) _buaViews[i].Place(UiLayout.TamCucBuaSlot(p, i), true, 0.03f);
+        if (_deal != null || _game == null) return;
+        var order = _game.GetView(Me).Hand.Select(c => (int)c.Id).ToList();
+        var mine = _hand[Me];
+        mine.Sort((a, b) => order.IndexOf(a.Card!.Value.Id).CompareTo(order.IndexOf(b.Card!.Value.Id)));
+        for (int i = 0; i < mine.Count; i++)
+        {
+            bool sel = mine[i].Card.HasValue && _selected.Contains(mine[i].Card!.Value.Id);
+            mine[i].Selected = sel;
+            mine[i].Place(UiLayout.TamCucHandSlot(p, i, mine.Count, sel), true, 0.05f + i * 0.004f);
+        }
+        for (int s = 1; s < 4; s++)
+            for (int i = 0; i < _hand[s].Count; i++)
+                _hand[s][i].Place(UiLayout.TamCucBackSlot(p, s, i, _hand[s].Count), false, 0.03f + i * 0.004f);
+        for (int s = 0; s < 4; s++)
+            for (int i = 0; i < _pile[s].Count; i++)
+                _pile[s][i].Place(UiLayout.TamCucPileSlot(p, s, i), false, 0.02f + i * 0.003f, horizontal: true);
+        int perPlay = Math.Max(1, _table.Count(x => x.Play == 0));
+        foreach (var t in _table)
+        {
+            t.View.Selected = false;
+            t.View.Place(UiLayout.TamCucTrickSlot(p, perPlay, t.Seat, t.Index), t.FaceUp, 0.1f + t.Play * 0.02f + t.Index * 0.004f);
+        }
+    }
+
+    private void RebuildBua()
+    {
+        _buaViews.Clear();
+        if (_run == null) return;
+        foreach (var id in _run.Bua) _buaViews.Add(new CardView { Bua = BuaCatalog.Get(id), FaceUp = true });
+        Layout();
+    }
+
+    private IEnumerable<CardView> AllViews()
+    {
+        foreach (var v in _deck) yield return v;
+        if (_deal == null)
+        {
+            foreach (var l in _hand) foreach (var v in l) yield return v;
+            foreach (var l in _pile) foreach (var v in l) yield return v;
+            foreach (var t in _table) yield return t.View;
+        }
+        foreach (var v in _buaViews) yield return v;
+    }
+
+    // =====================================================================
+    // Vòng lặp
+    // =====================================================================
+
+    private float _lastW, _lastH;
+
+    private async Task Loop()
+    {
+        while (_alive)
+        {
+            await Task.Delay(50);
+            if (!_alive) break;
+            await Update();
+            StateHasChanged();
+        }
+    }
+
+    private async Task Update()
+    {
+        if (_ready) return;
+        float now = Platform.Time;
+        if (App.W != _lastW || App.H != _lastH)
+        {
+            // Đổi cỡ màn (xoay máy, kéo cửa sổ): đặt lại lá theo bố cục mới.
+            _lastW = App.W; _lastH = App.H;
+            Layout();
+        }
+        if (_reportAt > 0 && now >= _reportAt) { _reportAt = -1f; _screen = Screen.DealReport; }
+        if (_screen != Screen.Table || _game == null) return;
+        if (TickDeal()) return;
+        UpdateMoods(now);
+
+        foreach (var e in _game.GetEventsFor(Me, _nextEvent).ToList())
+        {
+            _nextEvent = e.Sequence + 1;
+            _queue.Enqueue(e);
+        }
+        if (_gatherAt > 0f && now >= _gatherAt) Gather();
+        while (_queue.Count > 0 && Platform.Time >= _busyUntil && _gatherAt < 0f) Process(_queue.Dequeue());
+
+        bool idle = _queue.Count == 0 && now >= _busyUntil && _gatherAt < 0f;
+        if (!idle || _game.Phase != GamePhase.Playing) return;
+        int toAct = _game.ToAct;
+        if (toAct != Me && !_thinking && now - _busyUntil >= BotDelay) await BotPlay(toAct);
+    }
+
+    /// <summary>Lượt người máy: WebAssembly chạy một luồng, nên vẽ "đang nghĩ" trước rồi mới tính (bot chỉ nhận thông tin của ghế mình).</summary>
+    private async Task BotPlay(int seat)
+    {
+        _thinking = true;
+        StateHasChanged();
+        await Task.Delay(20);
+        try
+        {
+            var game = _game!;
+            var input = TamCucBotInput.From(game, seat);
+            var choice = _bots[seat].Choose(input);
+            if (_alive && ReferenceEquals(game, _game) && game.ToAct == seat && game.Phase == GamePhase.Playing)
+                game.Play(seat, choice.Cards, choice.FaceDown, choice.CallChung);
+        }
+        finally { _thinking = false; }
+    }
+
+    private void UpdateMoods(float now)
+    {
+        for (int s = 1; s < 4; s++)
+        {
+            if (now >= _moodUntil[s] && now >= _nextWhim[s])
+            {
+                _mood[s] = _banter.IdleMood(s);
+                _nextWhim[s] = now + 3.5f + (float)_rng.NextDouble() * 4f;
+            }
+        }
+    }
+
+    private void Speak(BanterLine line)
+    {
+        int s = line.Seat;
+        if (s <= 0 || s >= 4) return;
+        float now = Platform.Time;
+        _mood[s] = line.Mood;
+        _moodUntil[s] = now + line.Seconds + 0.6f;
+        if (line.HasText) _speech[s] = (line.Text, line.IsCall, now, now + line.Seconds);
+    }
+
+    private void Say(string text)
+    {
+        _message = text;
+        _messageAt = Platform.Time;
+    }
+
+    private void Process(TamCucEvent e)
+    {
+        float now = Platform.Time;
+        Sound.Play(_cues.For(e));
+        foreach (var line in _banter.For(e)) Speak(line);
+        switch (e)
+        {
+            case CardsPlayedEvent p:
+                MoveToTable(p);
+                if (p.CalledChung) Say(SeatName[p.Seat] + " gọi CHƯNG " + p.Combo!.DisplayName + "!");
+                _legal = null;
+                _busyUntil = now + 0.35f;
+                break;
+            case TrickWonEvent tw:
+                if (!tw.IsLastTrick) Say(SeatName[tw.WinnerSeat] + " ăn lượt " + (tw.TrickIndex + 1) + " (" + tw.WinningCombo.DisplayName + ")");
+                _gatherAt = now + 1.1f;
+                _gatherTo = tw.WinnerSeat;
+                CheckBuaTriggers();
+                break;
+            case GameEndedEvent end:
+                _dealFinished = true;
+                _busyUntil = now + 1.2f;
+                if (_run != null)
+                {
+                    int hearts = _run.Hearts;
+                    _report = _run.FinishDeal();
+                    CheckBuaTriggers();
+                    if (_run.Phase == RunPhase.ChoosingReward || _run.Phase == RunPhase.Won) Sound.Play(SoundCue.StageClear, 1.2f);
+                    else if (_run.Hearts < hearts || _run.Phase == RunPhase.Lost) Sound.Play(SoundCue.StageFail, 1.2f);
+                    _reportAt = now + 1.6f;
+                }
+                else
+                {
+                    _sheet = TamCucScoring.Score(end.Result, _game!.Rules);
+                    for (int s = 0; s < 4; s++) _session[s] += _sheet.Totals[s];
+                    _gamesPlayed++;
+                }
+                break;
+        }
+    }
+
+    private void MoveToTable(CardsPlayedEvent p)
+    {
+        var hand = _hand[p.Seat];
+        var views = new List<CardView>();
+        if (p.Seat == Me && p.Cards != null)
+            foreach (var c in p.Cards)
+            {
+                var v = hand.First(x => x.Card.HasValue && x.Card.Value.Id == c.Id);
+                hand.Remove(v);
+                views.Add(v);
+            }
+        else
+            for (int i = 0; i < p.CardCount; i++)
+            {
+                var v = hand[^1];
+                hand.RemoveAt(hand.Count - 1);
+                if (p.Cards != null && !p.FaceDown) v.Card = p.Cards[i];
+                views.Add(v);
+            }
+        for (int i = 0; i < views.Count; i++) _table.Add((views[i], p.Seat, _playsThisTrick, i, !p.FaceDown));
+        _playsThisTrick++;
+        if (p.Seat == Me) _selected.Clear();
+        Layout();
+    }
+
+    private void Gather()
+    {
+        _gatherAt = -1f;
+        foreach (var t in _table) _pile[_gatherTo].Add(t.View);
+        _table.Clear();
+        _playsThisTrick = 0;
+        _busyUntil = Platform.Time + 0.45f;
+        Layout();
+    }
+
+    private void CheckBuaTriggers()
+    {
+        if (_run == null) return;
+        foreach (var effect in _run.ActiveEffects)
+        {
+            _buaTriggerSeen.TryGetValue(effect.SourceId, out int seen);
+            if (effect.Triggers <= seen) continue;
+            _buaTriggerSeen[effect.SourceId] = effect.Triggers;
+            int slot = _run.Bua.ToList().IndexOf(effect.SourceId);
+            if (slot >= 0 && slot < _buaViews.Count) _buaViews[slot].PulseAt = Platform.Time;
+            Sound.Play(SoundCue.BuaTrigger, 0.3f);
+        }
+    }
+
+    // =====================================================================
+    // Người chơi ra bài
+    // =====================================================================
+
+    private IReadOnlyList<PlayOption> Legal => _legal ??= _game!.GetLegalPlays(Me);
+
+    private List<Card> SelectedCards() => _game!.GetHand(Me).Where(c => _selected.Contains(c.Id)).ToList();
+
+    private bool CanAct => _screen == Screen.Table && _game != null && _deal == null && _game.Phase == GamePhase.Playing && _game.ToAct == Me &&
+                           _queue.Count == 0 && _gatherAt < 0f && Platform.Time >= _busyUntil && !_thinking;
+
+    private PlayOption? FindOption(bool faceDown, bool chung)
+    {
+        if (!CanAct || _selected.Count == 0) return null;
+        string sig = TamCucHeuristics.Signature(SelectedCards());
+        return Legal.FirstOrDefault(o => o.FaceDown == faceDown && o.CallChung == chung && TamCucHeuristics.Signature(o.Cards) == sig);
+    }
+
+    private void PlaySelected(bool faceDown, bool chung)
+    {
+        var option = FindOption(faceDown, chung);
+        if (option == null) return;
+        _game!.Play(Me, SelectedCards(), option.FaceDown, option.CallChung);
+    }
+
+    private void ClearSelection()
+    {
+        _selected.Clear();
+        Layout();
+    }
+
+    /// <summary>Nút Chưng: bấm khi chưa chọn đúng bộ thì chọn sẵn bộ chưng đầu tiên, bấm lần nữa để chưng.</summary>
+    private void Chung()
+    {
+        var options = Legal.Where(o => o.CallChung).ToList();
+        if (options.Count == 0) return;
+        if (FindOption(false, true) != null) { PlaySelected(false, true); return; }
+        _selected.Clear();
+        foreach (var c in options[0].Cards) _selected.Add(c.Id);
+        Say("Đã chọn bộ chưng " + options[0] + ". Bấm Chưng! lần nữa để chưng.");
+        Sound.Play(SoundCue.CardPick);
+        Layout();
+    }
+
+    /// <summary>Gợi ý: máy mức Khó chọn hộ, chọn sẵn những lá đó trên tay.</summary>
+    private async Task Hint()
+    {
+        if (!CanAct) return;
+        _menuOpen = false;
+        _thinking = true;
+        StateHasChanged();
+        await Task.Delay(20);
+        try
+        {
+            var input = TamCucBotInput.From(_game!, Me);
+            var choice = TamCucBots.Create(BotLevel.Hard, _seed + (ulong)_nextEvent).Choose(input);
+            if (_game!.ToAct == Me)
+            {
+                _selected.Clear();
+                foreach (var c in choice.Cards) _selected.Add(c.Id);
+                Say("Gợi ý: " + choice);
+                Layout();
+            }
+        }
+        finally { _thinking = false; }
+    }
+
+    private void ToggleMenu()
+    {
+        _menuOpen = !_menuOpen;
+        Sound.Play(SoundCue.UiClick);
+    }
+
+    // ---------------- Chạm, vuốt ----------------
+
+    /// <summary>
+    /// Chạm một lá để chọn / bỏ chọn. Vuốt ngang: sang phải để ĐÁNH, sang trái để ÚP những lá đang chọn
+    /// (vuốt bắt đầu từ một lá chưa chọn thì lá đó được chọn trước). Chạm lá bùa để xem tác dụng.
+    /// </summary>
+    private void Down(PointerEventArgs e)
+    {
+        _pressAt = null;
+        if (_ready || _menuOpen || _game == null || _screen != Screen.Table) return;
+        float x = (float)e.ClientX / App.S, y = (float)e.ClientY / App.S;
+        var hud = UiLayout.TamCucHud(App.W, App.H);
+        if (hud.Bar.Contains(x, y)) return;
+        var bua = _buaViews.LastOrDefault(v => v.Box.Contains(x, y));
+        if (bua != null)
+        {
+            Say(bua.Bua!.Name + ": " + bua.Bua.Description);
+            bua.PulseAt = Platform.Time;
+            Sound.Play(SoundCue.UiClick);
+            return;
+        }
+        if (!CanAct) return;
+        _pressAt = (x, y);
+        _pressCard = _hand[Me].LastOrDefault(v => v.Box.Contains(x, y));
+    }
+
+    private void Up(PointerEventArgs e)
+    {
+        if (_pressAt == null) return;
+        float dx = (float)e.ClientX / App.S - _pressAt.Value.X, dy = (float)e.ClientY / App.S - _pressAt.Value.Y;
+        _pressAt = null;
+        if (!CanAct) return;
+        if (Math.Abs(dx) >= SwipeMin && Math.Abs(dx) > Math.Abs(dy) * 1.3f)
+        {
+            if (_pressCard?.Card is Card pc && !_selected.Contains(pc.Id))
+            {
+                _selected.Clear();
+                _selected.Add(pc.Id);
+            }
+            if (_selected.Count == 0) return;
+            bool faceDown = dx < 0;
+            if (FindOption(faceDown, false) != null) PlaySelected(faceDown, false);
+            else
+            {
+                Say(faceDown ? "Không úp được những lá này (úp phải đúng số lá cần ra)." : "Bộ này không đánh được lúc này.");
+                Layout();
+            }
+            return;
+        }
+        if (_pressCard?.Card is Card c && Math.Sqrt(dx * dx + dy * dy) < SwipeMin)
+        {
+            if (!_selected.Remove(c.Id)) _selected.Add(c.Id);
+            Sound.Play(SoundCue.CardPick);
+            Layout();
+        }
+    }
+
+    // =====================================================================
+    // Vẽ
+    // =====================================================================
+
+    private string StatusText(PlayerView view)
+    {
+        string status;
+        if (_game!.Phase != GamePhase.Playing) status = "Hết ván";
+        else if (view.ToAct == Me) status = !CanAct ? "..." : view.CurrentTrick.Count == 0 ? "Lượt bạn dẫn: chọn một bộ" : "Lượt bạn: ra " + _game.RequiredCount + " lá (chặn hoặc úp)";
+        else status = SeatName[view.ToAct] + " đang nghĩ...";
+        if (_run?.Current != null)
+            status = _run.Current.Title + " · " + _run.StageScore + "/" + _run.Current.Target + " điểm · ván " + (_run.DealsPlayed + 1) + "/" + _run.Current.MaxDeals + " · mạng " + _run.Hearts + "\n" + status;
+        return status;
+    }
+
+    private static string ShortName(int seat) => SeatName[seat];
+
+    /// <summary>Một lá: khung trượt tới chỗ mới; bên trong lật quanh trục dọc (mặt / lưng). Lá ngang (chồng bài ăn) xoay 90°.</summary>
+    private static RenderFragment CardEl(CardView v, string skin, float now) => __builder =>
+    {
+        var b = v.Box;
+        string inner = v.Horizontal
+            ? $"inset:auto;left:50%;top:50%;width:{Ui.F(b.H)}px;height:{Ui.F(b.W)}px;transform:translate(-50%,-50%) rotate(90deg){(v.FaceUp ? "" : " rotateY(180deg)")}"
+            : $"transform:{(v.FaceUp ? "none" : "rotateY(180deg)")}";
+        string face = v.Bua != null
+            ? $"background:url({Ui.BuaUrl(v.Bua.Id)}) center/100% 100% no-repeat;border-radius:6px;"
+            : v.Card is Card c ? Ui.CardFace(skin, c.Rank, c.Color) : "";
+        string cls = "card" + (v.Selected ? " sel" : "") + (now - v.PulseAt < 0.7f ? " pulse-once" : "");
+        <div class="@cls" @key="v.Key" style='@(Ui.Pos(b))z-index:@((int)(v.Z * 1000))'>
+            <div class="in" style="@inner">
+                <div class="f" style="@face"></div>
+                <div class="b" style="@Ui.CardBack(skin)"></div>
+            </div>
+        </div>
+    };
+
+    /// <summary>Ô thoại của ba người máy, dưới nét mặt trên thẻ tên, tránh thanh trên, tay bài, bảng hành động và nhau.</summary>
+    private RenderFragment Bubbles(UiLayout.TamCucHudPage hud, UiLayout.TamCucTablePage tp, float now) => __builder =>
+    {
+        float w = App.W, h = App.H;
+        var avoid = new List<Box> { new Box(0, 0, w, hud.Bar.Bottom + 6), tp.HandTouch, tp.Actions, tp.Chung, tp.Message };
+        for (int s = 0; s < 4; s++) avoid.Add(tp.Seats[s].Plate);
+        for (int s = 1; s < 4; s++)
+        {
+            var sp = _speech[s];
+            if (sp.Text == null || now >= sp.Until) continue;
+            var face = tp.Seats[s].Face;
+            var b = UiLayout.PlaceBubble(w, h, face.X + face.W / 2, face.Bottom, sp.Text, sp.Call, avoid);
+            avoid.Add(b.Box);
+            float alpha = Math.Clamp((sp.Until - now) / 0.4f, 0f, 1f) * Math.Clamp((now - sp.Start) / 0.12f, 0f, 1f);
+            float dx = b.TipX - b.BaseX, dy = b.TipY - b.BaseY;
+            float ang = (float)(Math.Atan2(-dx, dy) * 180 / Math.PI);
+            float len = b.TailLength + 2f, tw = Math.Min(26f, 12f + len * 0.25f);
+            <div class="a" style='opacity:@(Ui.F(alpha));left:0;top:0;width:0;height:0;pointer-events:none'>
+                @if (b.TailLength > 4f)
+                {
+                    <img class="tail" src="@Ui.Img(sp.Call ? "tail_call" : "tail")" alt=""
+                         style='@(Ui.Pos(b.BaseX - tw / 2, b.BaseY - 6f, tw, len + 6f))transform:rotate(@(Ui.F(ang))deg)' />
+                }
+                <div class='bubble @(sp.Call ? "call" : "")' style="@Ui.Pos(b.Box)"></div>
+                <Lbl B="b.Box" Text="@sp.Text" Size="@(sp.Call ? UiLayout.BubbleCallFont : UiLayout.BubbleFont)"
+                     Kind="@(sp.Call ? FontKind.Display : FontKind.Bold)" Color="@(sp.Call ? Ui.Panel : Ui.Than)" A="Align.MiddleCenter" />
+            </div>
+        }
+    };
+
+    /// <summary>Menu ẩn: gợi ý, âm lượng, lá bùa, về menu.</summary>
+    private RenderFragment MenuSheet(UiLayout.TamCucHudPage hud) => __builder =>
+    {
+        var r = hud.Sheet;
+        float x = r.X + 18, iw = r.W - 36;
+        <div class="shade a" style='left:0;top:@(Ui.F(hud.Bar.Bottom))px;right:0;bottom:0;opacity:0.2' @onpointerdown="() => { _menuOpen = false; }"></div>
+        <div class="frame" style="@Ui.Pos(r)"></div>
+        <Lbl B="@(new Box(x, r.Y + 14, iw - 56, 48))" Text="Tuỳ chọn" Size="22" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+        <IconBtn B="@(new Box(r.Right - 18 - 48, r.Y + 14, 48, 48))" Text="" Icon="close" OnClick="ToggleMenu" />
+        float y = r.Y + 70, bottom = r.Bottom - 18 - 48 - 10;
+        var view = new Box(x, y, iw, bottom - y);
+        var buaList = _run?.Bua.Select(BuaCatalog.Get).ToList() ?? new List<BuaDefinition>();
+        float cy = 0;
+        <div class="scroll" style='@(Ui.Pos(view))overflow-y:auto'>
+            <div class="scroll-inner" style='position:relative;width:@(Ui.F(iw - UiLayout.ScrollBarW))px;height:@(Ui.F(ContentH(buaList, iw)))px'>
+                <Btn B="@(new Box(0, cy, iw - UiLayout.ScrollBarW, 46))" Text="@(_thinking && _game?.ToAct == Me ? "Đang nghĩ..." : "Gợi ý nước bài")" Enabled="CanAct" OnClick="Hint" />
+                @{ cy += 56; }
+                <Lbl B="@(new Box(0, cy, iw, 24))" Text="Hiệu ứng" Size="15" A="Align.MiddleLeft" />
+                @{ cy += 26; }
+                <Slider B="@(new Box(0, cy, iw - UiLayout.ScrollBarW, 32))" Value="Sound.SfxVolume" ValueChanged="v => { Sound.SfxVolume = v; }" />
+                @{ cy += 40; }
+                <Lbl B="@(new Box(0, cy, iw, 24))" Text="Nhạc nền" Size="15" A="Align.MiddleLeft" />
+                @{ cy += 26; }
+                <Slider B="@(new Box(0, cy, iw - UiLayout.ScrollBarW, 32))" Value="Sound.MusicVolume" ValueChanged="v => { Sound.MusicVolume = v; }" />
+                @{ cy += 44; }
+                @if (buaList.Count > 0)
+                {
+                    <Lbl B="@(new Box(0, cy, iw, 32))" Text="Lá bùa" Size="22" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+                    cy += 36;
+                    foreach (var b in buaList)
+                    {
+                        string text = "• " + b.Name + ": " + b.Description;
+                        float th = LayoutExtras.WrappedHeight(text, 15, FontKind.Body, iw - UiLayout.ScrollBarW);
+                        <Lbl B="@(new Box(0, cy, iw - UiLayout.ScrollBarW, th))" Text="@text" Size="15" Wrap="true" />
+                        cy += th + 4;
+                    }
+                }
+            </div>
+        </div>
+        <IconBtn B="@(new Box(x, r.Bottom - 18 - 48, 172, 48))" Text="Về menu" OnClick="Leave" />
+    };
+
+    private static float ContentH(List<BuaDefinition> bua, float iw)
+    {
+        float y = 56 + 26 + 40 + 26 + 44;
+        if (bua.Count > 0)
+        {
+            y += 36;
+            foreach (var b in bua) y += LayoutExtras.WrappedHeight("• " + b.Name + ": " + b.Description, 15, FontKind.Body, iw - UiLayout.ScrollBarW) + 4;
+        }
+        return y;
+    }
+
+    // ---------------- Bảng nổi ----------------
+
+    /// <summary>Bảng nổi giữa màn: cỡ mong muốn thu lại cho vừa khung (UiLayout.Popup), nội dung cuộn được.</summary>
+    private RenderFragment Popup(float pw, float ph, RenderFragment body) => __builder =>
+    {
+        <div class="shade full" style="opacity:0.35"></div>
+        <div class="popup pop" style="@Ui.Pos(UiLayout.Popup(App.W, App.H, pw, ph))">
+            <div class="scroll a" style="overflow-y:auto">@body</div>
+        </div>
+    };
+
+    private RenderFragment MapPopup() => Popup(640, 620, MapPopupBody);
+
+    private void MapPopupBody(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder)
+    {
+        var run = _run!;
+        <p class="title">HÀNH TRÌNH TAM CÚC   ·   Mạng @run.Hearts/@TamCucRun.StartingHearts   ·   Tổng điểm @run.TotalScore</p>
+        <p class="small">Chọn chặng tiếp theo. Đạt đủ điểm trong số ván cho phép để qua chặng và nhận lá bùa; trượt thì mất một mạng.</p>
+        for (int r = run.Map.Rows.Count - 1; r >= 0; r--)
+        {
+            var row = run.Map.Rows[r];
+            bool current = r == run.Row && run.Phase == RunPhase.ChoosingNode;
+            <div class="row">
+                <p style="width:24px;flex:none;align-self:center">@(r + 1)</p>
+                @for (int i = 0; i < row.Count; i++)
+                {
+                    var node = row[i];
+                    int idx = i;
+                    bool chosen = r < _path.Count && _path[r] == i;
+                    <Btn Kind="@(chosen ? BtnKind.Gold : BtnKind.Primary)" Multi="true" Enabled="current" Extra='@($"min-height:{Ui.F(UiLayout.MultiButtonH(2))}px;")'
+                         OnClick="() => ChooseNode(idx)">
+                        <span>@node.Title</span><span>@(node.Kind == NodeKind.Rest ? "nghỉ, chọn bùa" : "mục tiêu " + node.Target + " / " + node.MaxDeals + " ván")</span>
+                    </Btn>
+                }
+            </div>
+        }
+        <div class="spacer"></div>
+        <Btn Text="Về menu" Kind="BtnKind.Secondary" Extra="height:48px;" OnClick="Leave" />
+    }
+
+    private void ChooseNode(int i)
+    {
+        var run = _run!;
+        Sound.Play(SoundCue.UiClick);
+        _path.Add(i);
+        run.ChooseNode(i);
+        if (run.Phase == RunPhase.ChoosingReward) { _replaceSlot = -1; _screen = Screen.Reward; }
+        else NewDeal();
+    }
+
+    private RenderFragment ReportPopup() => Popup(520, 480, ReportPopupBody);
+
+    private void ReportPopupBody(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder)
+    {
+        var run = _run!;
+        var r = _report!;
+        var res = _game!.Result!;
+        <p class="title">KẾT QUẢ VÁN</p>
+        for (int s = 0; s < 4; s++)
+        {
+            <p>@(SeatName[s] + ": " + res.Seats[s].TricksWon + " lượt" + (res.Seats[s].IsMom ? " (MÓM)" : "") + "   " + Signed(r.Sheet.Totals[s]))</p>
+        }
+        if (res.Chung != null)
+        {
+            <p>@(SeatName[res.Chung.CallerSeat] + " chưng " + res.Chung.Combo.DisplayName + (res.Chung.Succeeded ? ": thành công" : ": bị " + SeatName[res.Chung.BeatenBySeat] + " bắt"))</p>
+        }
+        <p style="margin-top:6px">Điểm ván của bạn: @Signed(r.BaseScore)</p>
+        foreach (var b in r.Bonuses)
+        {
+            <p style="padding-left:16px">@(b.SourceName + ": " + Signed(b.Points))</p>
+        }
+        <p>Cộng vào chặng: @Signed(r.Total)   →   @run.StageScore / @run.Current!.Target</p>
+        <div class="spacer"></div>
+        string next = run.Phase == RunPhase.InStage ? "Ván tiếp" : run.Phase == RunPhase.ChoosingReward ? "QUA CHẶNG! Chọn lá bùa"
+            : run.Phase == RunPhase.Won ? "HOÀN THÀNH HÀNH TRÌNH!" : run.Phase == RunPhase.Lost ? "Hết mạng..." : "Trượt chặng, mất một mạng. Đi tiếp";
+        <Btn Text="@next" Extra="height:50px;" OnClick="AfterReport" />
+    }
+
+    private void AfterReport()
+    {
+        var run = _run!;
+        Sound.Play(SoundCue.UiClick);
+        switch (run.Phase)
+        {
+            case RunPhase.InStage: NewDeal(); break;
+            case RunPhase.ChoosingReward: _replaceSlot = -1; _screen = Screen.Reward; break;
+            case RunPhase.Won:
+            case RunPhase.Lost: _screen = Screen.RunEnd; break;
+            default: _screen = Screen.Map; Sound.PlayMusic(MusicTrack.Menu); break;
+        }
+    }
+
+    private RenderFragment RewardPopup() => Popup(620, 520, RewardPopupBody);
+
+    private void RewardPopupBody(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder)
+    {
+        var run = _run!;
+        bool full = run.Bua.Count >= TamCucRun.MaxBua;
+        <p class="title">@(run.Current!.Kind == NodeKind.Rest ? "QUÁN NƯỚC: nghỉ chân, chọn một lá bùa" : "PHẦN THƯỞNG: chọn một lá bùa")</p>
+        if (full)
+        {
+            <p class="small">Túi bùa đã đầy (@TamCucRun.MaxBua lá). Chọn lá muốn bỏ:</p>
+            <div class="row" style="flex-wrap:wrap">
+                @for (int i = 0; i < run.Bua.Count; i++)
+                {
+                    int k = i;
+                    <Btn Text="@BuaCatalog.Get(run.Bua[i]).Name" Kind="@(_replaceSlot == i ? BtnKind.Primary : BtnKind.Toggle)" Size="15"
+                         Extra="height:44px;flex:1 1 30%;" OnClick="() => { _replaceSlot = k; }" />
+                }
+            </div>
+        }
+        for (int i = 0; i < run.RewardOffer.Count; i++)
+        {
+            var b = run.RewardOffer[i];
+            int k = i;
+            string rarity = b.Rarity == BuaRarity.Legendary ? "Huyền thoại" : b.Rarity == BuaRarity.Rare ? "Hiếm" : "Thường";
+            string tint = b.Rarity == BuaRarity.Legendary ? "filter:hue-rotate(250deg) saturate(1.3);" : b.Rarity == BuaRarity.Rare ? "filter:hue-rotate(160deg);" : "";
+            <div class="row" style="align-items:center">
+                <img src="@Ui.BuaUrl(b.Id)" alt="" style="width:46px;height:auto;flex:none" />
+                <Btn Kind="BtnKind.Secondary" Multi="true" Enabled="@(!full || _replaceSlot >= 0)" Extra='@($"min-height:{Ui.F(UiLayout.MultiButtonH(2))}px;{tint}")'
+                     OnClick="() => ChooseReward(k, full)">
+                    <span><b>@b.Name</b>  (@rarity)</span><span>@b.Description</span>
+                </Btn>
+            </div>
+        }
+        <div class="spacer"></div>
+        <div class="row">
+            @if (run.CanHealInsteadOfReward)
+            {
+                <Btn Text="Hồi một mạng thay vì lấy bùa" Extra="height:44px;" OnClick="() => { run.SkipReward(heal: true); AfterReward(); }" />
+            }
+            <Btn Text="Bỏ qua" Kind="BtnKind.Secondary" Extra="height:44px;" OnClick="() => { run.SkipReward(); AfterReward(); }" />
+        </div>
+    }
+
+    private void ChooseReward(int i, bool full)
+    {
+        Sound.Play(SoundCue.BuaTrigger);
+        _run!.ChooseReward(i, full ? _replaceSlot : -1);
+        AfterReward();
+    }
+
+    private void AfterReward()
+    {
+        RebuildBua();
+        _screen = _run!.Phase == RunPhase.Won ? Screen.RunEnd : Screen.Map;
+        Sound.PlayMusic(MusicTrack.Menu);
+    }
+
+    private RenderFragment RunEndPopup() => Popup(480, 300, RunEndPopupBody);
+
+    private void RunEndPopupBody(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder)
+    {
+        var run = _run!;
+        <p class="title">@(run.Phase == RunPhase.Won ? "THẮNG HÀNH TRÌNH! Quan phủ cũng phải chịu." : "HÀNH TRÌNH KẾT THÚC")</p>
+        <p>Tổng điểm: @run.TotalScore   ·   Đi được @run.Row/@run.Map.Rows.Count chặng</p>
+        <p class="small">Lá bùa: @string.Join(", ", run.Bua.Select(id => BuaCatalog.Get(id).Name))</p>
+        <div class="spacer"></div>
+        <Btn Text="Hành trình mới" Extra="height:48px;" OnClick="NewRun" />
+        <Btn Text="Về menu" Kind="BtnKind.Secondary" Extra="height:48px;" OnClick="Leave" />
+    }
+
+    private void NewRun()
+    {
+        _seed = _seed * 6364136223846793005UL + 1442695040888963407UL;
+        _run = new TamCucRun(_seed);
+        _path.Clear();
+        _game = null;
+        for (int s = 0; s < 4; s++) { _hand[s].Clear(); _pile[s].Clear(); }
+        _table.Clear();
+        RebuildBua();
+        _screen = Screen.Map;
+        NewReadyPhase();
+    }
+
+    private RenderFragment ScoreSheet(TamCucScoreSheet sheet) => Popup(520, 460, b => ScoreSheetBody(b, sheet));
+
+    private void ScoreSheetBody(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, TamCucScoreSheet sheet)
+    {
+        var result = _game!.Result!;
+        <p class="title">KẾT THÚC VÁN @_gamesPlayed</p>
+        if (result.Chung != null)
+        {
+            <p>@(SeatName[result.Chung.CallerSeat] + " chưng " + result.Chung.Combo.DisplayName + (result.Chung.Succeeded ? ": THÀNH CÔNG" : ": bị " + SeatName[result.Chung.BeatenBySeat] + " bắt"))</p>
+        }
+        for (int s = 0; s < 4; s++)
+        {
+            var r = result.Seats[s];
+            <p>@(SeatName[s] + ": " + r.TricksWon + " lượt" + (r.IsMom ? " (MÓM)" : "") + "   điểm ván " + Signed(sheet.Totals[s]) + "   cả buổi " + Signed(_session[s]))</p>
+        }
+        <p style="margin-top:6px">Sổ điểm:</p>
+        foreach (var t in sheet.Transfers.Where(t => t.Reason != ScoreReason.Tricks).Take(8))
+        {
+            <p style="padding-left:16px">@(SeatName[t.From] + " → " + SeatName[t.To] + ": " + t.Amount + " (" + ReasonText(t.Reason) + ")")</p>
+        }
+        <p class="small" style="padding-left:16px">(cộng điểm chênh lệch số lượt giữa từng cặp)</p>
+        <div class="spacer"></div>
+        <div class="row">
+            <Btn Text="Ván mới" Extra="height:48px;" OnClick="NewDeal" />
+            <Btn Text="Về menu" Kind="BtnKind.Secondary" Extra="height:48px;" OnClick="Leave" />
+        </div>
+    }
+
+    private static string Signed(int v) => v > 0 ? "+" + v : v.ToString();
+
+    private static string ReasonText(ScoreReason r) => r switch
+    {
+        ScoreReason.Mom => "móm",
+        ScoreReason.Chung => "chưng",
+        ScoreReason.ChungBeaten => "đền chưng",
+        _ => "lượt",
+    };
+}

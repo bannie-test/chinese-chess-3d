@@ -1,0 +1,60 @@
+@* Lưới skin cuộn được (SkinPanel.DrawGrid): Bộ sưu tập chỉ xem; màn sẵn sàng có nút Chọn. Vị trí: UiLayout.SkinGrid. *@
+@{
+    var items = Items();
+    var kind = Game == SkinGame.TamCuc ? UiLayout.GridKind.Cards : UiLayout.GridKind.Pieces;
+    var grid = UiLayout.SkinGrid(View.W, kind, items.Select(i => i.Item).ToList(), View.H, !ViewOnly);
+    string current = CurrentId;
+}
+<div class="scroll" style="@(Ui.Pos(View))overflow-y:scroll" @key="Game">
+    <div class="scroll-inner" style="width:@(Ui.F(grid.ContentWidth))px;height:@(Ui.F(Math.Max(grid.ContentHeight, View.H)))px">
+        @foreach (var (text, box) in grid.Headers)
+        {
+            <Lbl B="box" Text="@(text)" Size="22" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+        }
+        @foreach (var t in grid.Tiles)
+        {
+            var it = items[t.Index];
+            bool on = !ViewOnly && current == it.Id;
+            if (on)
+            {
+                <div class="plate" style="@(Ui.Pos(t.Bounds))"></div>
+            }
+            if (Game == SkinGame.TamCuc)
+            {
+                <div class="a" style="@(Ui.Pos(t.Image)) @(Ui.Cover(t.Index))"></div>
+            }
+            else
+            {
+                <img class="img" src="@(Ui.ThumbUrl(it.Key))" style="@(Ui.Pos(t.Image))" alt="" loading="lazy" />
+            }
+            <Lbl B="t.Caption" Text="@(it.Item.Name)" Size="UiLayout.CaptionFont" Wrap="true" A="Align.UpperCenter" Color="@(on ? Ui.Cham : Ui.Than)" Kind="@(on ? FontKind.Bold : FontKind.Body)" />
+            if (!ViewOnly)
+            {
+                var id = it.Id;
+                <Btn B="t.Button" Text='@(on ? "Đang dùng" : "Chọn")' Kind="@(on ? BtnKind.Secondary : BtnKind.Primary)" Size="UiLayout.TileButtonFont"
+                     Enabled="@(Editable && !on)" OnClick="() => Choose(id)" />
+            }
+        }
+    </div>
+</div>
+@code {
+    [Parameter] public SkinGame Game { get; set; }
+    [Parameter] public Box View { get; set; }
+    [Parameter] public bool ViewOnly { get; set; }
+    [Parameter] public bool Editable { get; set; } = true;
+    [Parameter] public EventCallback<string> Chosen { get; set; }
+
+    private string CurrentId => Game == SkinGame.TamCuc ? Profile.Instance.CardSkinId : Profile.Instance.PieceSkinId;
+
+    private List<(string Id, string Key, UiLayout.GridItem Item)> Items() => Game == SkinGame.TamCuc
+        ? TamCucCardSkins.All.Select(s => (s.Id, s.Key, new UiLayout.GridItem(s.Group, s.Name))).ToList()
+        : CoTuongSkins.All.Select(s => (s.Id, s.Key, new UiLayout.GridItem(s.Group, s.Name))).ToList();
+
+    private async Task Choose(string id)
+    {
+        bool ok = Game == SkinGame.TamCuc ? Profile.Instance.EquipCardSkin(id) : Profile.Instance.EquipPieceSkin(id);
+        if (!ok) return;
+        Sound.Play(Game == SkinGame.TamCuc ? SoundCue.CardPlace : SoundCue.PieceMove);
+        await Chosen.InvokeAsync(id);
+    }
+}

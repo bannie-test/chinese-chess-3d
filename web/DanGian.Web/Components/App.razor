@@ -1,0 +1,107 @@
+@* Gốc của bản web (như AppController của Unity): sân khấu cỡ UiLayout.Canvas phóng vừa cửa sổ, các màn ngoài ván, vào ván. *@
+@implements IDisposable
+<div class="stage" style="width:@(Ui.F(W))px;height:@(Ui.F(H))px;transform:scale(@(Ui.F(S)))">
+    <CascadingValue Value="this" IsFixed="true">
+        @switch (Page)
+        {
+            case AppPage.Intro: <IntroPage /> break;
+            case AppPage.Settings: <SettingsPage /> break;
+            case AppPage.Game: <GamePage /> break;
+            case AppPage.Collection: <CollectionPage /> break;
+            case AppPage.Play:
+                if (Mode == "vs_bot" || Mode == "coup") { <CoTuongTable @key="MatchKey" CoUp='@(Mode == "coup")' /> }
+                else { <TamCucTable @key="MatchKey" RunMode='@(Mode == "run")' /> }
+                break;
+            default: <MenuPage /> break;
+        }
+    </CascadingValue>
+</div>
+@code {
+    public const string KeyLevel = "bot_level", KeyIntroSeen = "intro_seen";
+    public static readonly string[] LevelNames = { "Dễ", "Vừa", "Khó", "Cao thủ" };
+
+    public float W { get; private set; } = 1100;
+    public float H { get; private set; } = 720;
+    public float S { get; private set; } = 1;
+    public AppPage Page { get; private set; } = AppPage.Menu;
+    public UiLayout.Game Game { get; private set; } = UiLayout.Game.TamCuc;
+    public string Mode { get; private set; } = "";
+    public AppPage CollectionBack { get; private set; } = AppPage.Menu;
+    public SkinGame CollectionGame { get; private set; } = SkinGame.TamCuc;
+    public int Level { get; private set; } = 1;
+    public BotLevel BotLevel => (BotLevel)Level;
+    private int MatchKey;
+    private DotNetObjectReference<App>? _ref;
+
+    protected override void OnInitialized()
+    {
+        Level = Math.Clamp(Platform.GetInt(KeyLevel, 1), 0, LevelNames.Length - 1);
+        Page = Platform.GetInt(KeyIntroSeen, 0) == 1 ? AppPage.Menu : AppPage.Intro;
+        Measure();
+        _ref = DotNetObjectReference.Create(this);
+        Platform.Js.InvokeVoid("dg.onResize", _ref);
+        Sound.PlayMusic(MusicTrack.Menu);
+    }
+
+    /// <summary>Cỡ khung theo UiLayout.Canvas; máy cảm ứng màn nhỏ (điện thoại) dùng khung điện thoại cho chữ và nút to hơn.</summary>
+    private void Measure()
+    {
+        var v = Platform.Js.Invoke<float[]>("dg.viewport");
+        float sw = Math.Max(320, v[0]), sh = Math.Max(240, v[1]);
+        float dpi = v[2] > 0 && Math.Min(sw, sh) < 600 ? 160f : 0f; // điểm CSS của điện thoại ~ 1/160 inch
+        S = UiLayout.Scale(sw, sh, dpi);
+        (W, H) = UiLayout.Canvas(sw, sh, dpi);
+    }
+
+    [JSInvokable]
+    public void OnResize()
+    {
+        Measure();
+        StateHasChanged();
+    }
+
+    public void SetLevel(int i)
+    {
+        Level = i;
+        Platform.SetInt(KeyLevel, i);
+        StateHasChanged();
+    }
+
+    public void Go(AppPage page)
+    {
+        Sound.Play(SoundCue.UiClick);
+        if (page == AppPage.Collection)
+        {
+            CollectionBack = Page == AppPage.Game ? AppPage.Game : AppPage.Menu;
+            CollectionGame = Page == AppPage.Game && Game == UiLayout.Game.CoTuong ? SkinGame.CoTuong : SkinGame.TamCuc;
+        }
+        if (page == AppPage.Menu && Page == AppPage.Intro) Platform.SetInt(KeyIntroSeen, 1);
+        Page = page;
+        StateHasChanged();
+    }
+
+    public void OpenGame(UiLayout.Game g)
+    {
+        Game = g;
+        Go(AppPage.Game);
+    }
+
+    public void StartMode(string key)
+    {
+        Sound.Play(SoundCue.UiClick);
+        Mode = key;
+        MatchKey++;
+        Page = AppPage.Play;
+        StateHasChanged();
+    }
+
+    /// <summary>Thoát ván: về màn của trò vừa chơi.</summary>
+    public void BackFromMatch()
+    {
+        Page = AppPage.Game;
+        Sound.PlayMusic(MusicTrack.Menu);
+        StateHasChanged();
+    }
+
+    public void Dispose() => _ref?.Dispose();
+}

@@ -1,0 +1,48 @@
+@* Giới thiệu: lịch sử và cách chơi từng trò, câu Kiều, bình đào, chậu mai (AppController.DrawIntro). *@
+@{
+    var p = UiLayout.Intro(App.W, App.H);
+    var (blocks, height) = UiLayout.IntroContent(_game, p.View.W);
+}
+<Backdrop W="App.W" H="App.H" Alpha="0f" CornerSize="0f" />
+@if (!p.Compact)
+{
+    <Decor B="p.DecorDao" Name="dao_vase" />
+    <Decor B="p.DecorMai" Name="mai_pot" />
+}
+<IconBtn B="p.Back" Text="Về menu" OnClick="() => App.Go(AppPage.Menu)" />
+<Banner B="p.Banner" Text="Giới thiệu" Size="40" />
+@if (!p.Compact)
+{
+    <Lbl B="p.Epigraph1" Text="@(UiLayout.IntroEpigraph[0])" Size="UiLayout.IntroEpigraphFont" Kind="FontKind.Display" Color="#3B302A" A="Align.MiddleCenter" />
+    <Lbl B="p.Epigraph2" Text="@(UiLayout.IntroEpigraph[1])" Size="UiLayout.IntroEpigraphFont" Kind="FontKind.Display" Color="#3B302A" A="Align.MiddleCenter" />
+    <Lbl B="p.EpigraphBy" Text="@(UiLayout.IntroEpigraphBy)" Size="15" Color="@(Ui.Muted)" A="Align.MiddleCenter" Extra="font-style:italic;" />
+}
+<div class="frame" style="@(Ui.Pos(p.Panel))"></div>
+<Btn B="p.TabCoTuong" Text="Cờ tướng" Kind="@(_game == UiLayout.Game.CoTuong ? BtnKind.Primary : BtnKind.Toggle)" OnClick="() => Set(UiLayout.Game.CoTuong)" />
+<Btn B="p.TabTamCuc" Text="Tam cúc" Kind="@(_game == UiLayout.Game.TamCuc ? BtnKind.Primary : BtnKind.Toggle)" OnClick="() => Set(UiLayout.Game.TamCuc)" />
+<GameArt B="p.Art" Game="_game" />
+<div class="scroll" style="@(Ui.Pos(p.View))overflow-y:scroll" @key="_game">
+    <div class="scroll-inner" style="width:@(Ui.F(p.View.W - UiLayout.ScrollBarW))px;height:@(Ui.F(height))px">
+        @foreach (var b in blocks)
+        {
+            if (b.Header)
+            {
+                <Lbl B="b.Box" Text="@(b.Text)" Size="UiLayout.IntroHeaderFont" Kind="FontKind.Display" Color="@(Ui.SonDark)" />
+            }
+            else
+            {
+                <Lbl B="b.Box" Text="@(b.Text)" Size="UiLayout.IntroBodyFont" Wrap="true" />
+            }
+        }
+    </div>
+</div>
+@code {
+    [CascadingParameter] public App App { get; set; } = null!;
+    private UiLayout.Game _game = UiLayout.Game.CoTuong;
+    private void Set(UiLayout.Game g)
+    {
+        if (_game == g) return;
+        _game = g;
+        Sound.Play(SoundCue.UiClick);
+    }
+}

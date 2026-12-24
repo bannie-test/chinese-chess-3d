@@ -1,0 +1,25 @@
+@* Nền: giấy điệp lát gạch, mặt trống đồng đứng yên (đĩa đồng nhạt + hoa văn), hoa sen hai góc dưới (FolkUi.Backdrop). *@
+<div class="full paper"></div>
+@if (Alpha > 0f)
+{
+    float size = Math.Max(W, H) * 1.05f;
+    var r = Drum ?? new Box(W / 2 - size / 2, H / 2 - size / 2, size, size);
+    if (DiscAlpha > 0f)
+    {
+        <div class="a" style='@(Ui.Pos(r))background:@(Ui.Dong);opacity:@(Ui.F(DiscAlpha));-webkit-mask:url(@Ui.Img("disc")) center/contain no-repeat;mask:url(@Ui.Img("disc")) center/contain no-repeat;pointer-events:none'></div>
+    }
+    <div class="a" style='@(Ui.Pos(r))background:@(DiscAlpha > 0f ? Ui.DongDark : Ui.Dong);opacity:@(Ui.F(Alpha));-webkit-mask:url(@Ui.Img("drum")) center/contain no-repeat;mask:url(@Ui.Img("drum")) center/contain no-repeat;pointer-events:none'></div>
+}
+@if (CornerSize > 0f)
+{
+    <img class="img" src='@Ui.Img("corner")' style="@(Ui.Pos(0, H - CornerSize, CornerSize, CornerSize))" alt="" />
+    <img class="img" src='@Ui.Img("corner")' style="@(Ui.Pos(W - CornerSize, H - CornerSize, CornerSize, CornerSize))transform:scaleX(-1)" alt="" />
+}
+@code {
+    [Parameter] public float W { get; set; }
+    [Parameter] public float H { get; set; }
+    [Parameter] public Box? Drum { get; set; }
+    [Parameter] public float Alpha { get; set; } = 0.18f;
+    [Parameter] public float DiscAlpha { get; set; }
+    [Parameter] public float CornerSize { get; set; } = 200f;
+}

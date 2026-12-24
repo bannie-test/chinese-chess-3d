@@ -1,0 +1,8 @@
+@* Tiêu đề màn viết thư pháp, dấu son ngay sau chữ (UiLayout.TitleSeal). *@
+<Lbl B="B" Text="@(Text)" Size="Size" Kind="FontKind.Display" A="Align.MiddleCenter" />
+<img class="img" src='@Ui.Img("seal")' style="@(Ui.Pos(UiLayout.TitleSeal(B, Text, Size)))" alt="" />
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public float Size { get; set; } = 40;
+}

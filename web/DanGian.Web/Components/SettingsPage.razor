@@ -1,0 +1,64 @@
+@* Cài đặt: sức chơi của bot, âm lượng, đồng hồ ván cờ tướng; câu đối, cành đào, cành mai hai bên (AppController.DrawSettings). *@
+@{
+    var p = UiLayout.Settings(App.W, App.H, App.LevelNames.Length);
+    int clockOff = 1 - Platform.GetInt(CoTuongTable.KeyClock, 1);
+    var names = UiLayout.SettingsViewNames;
+}
+<Backdrop W="App.W" H="App.H" Alpha="0f" CornerSize="0f" />
+<Decor B="p.DecorCoupletLeft" Name="couplet_left" />
+<Decor B="p.DecorCoupletRight" Name="couplet_right" />
+<Decor B="p.DecorDao" Name="dao_branch" />
+<Decor B="p.DecorMai" Name="mai_branch" />
+<IconBtn B="p.Back" OnClick="() => App.Go(AppPage.Menu)" />
+<Banner B="p.Banner" Text="Cài đặt" Size="40" />
+<div class="frame" style="@(Ui.Pos(p.Panel))"></div>
+<Lbl B="p.BotHeader" Text="@(UiLayout.SettingsBotHeader)" Size="22" Kind="FontKind.Bold" />
+@for (int i = 0; i < App.LevelNames.Length; i++)
+{
+    int k = i;
+    <Btn B="p.BotLevels[i]" Text="@(App.LevelNames[i])" Kind="@(App.Level == i ? BtnKind.Primary : BtnKind.Toggle)" OnClick="() => SetLevel(k)" />
+}
+<Decor B="Divider(p.BotBar, p.MusicLabel, p.BotBar)" Name="divider" />
+<Lbl B="p.MusicLabel" Text="Nhạc nền" Size="20" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+<Slider B="p.Music" Value="Sound.MusicVolume" ValueChanged="v => { Sound.MusicVolume = v; }" />
+<Lbl B="p.SfxLabel" Text="Tiếng hiệu ứng" Size="20" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+<Slider B="p.Sfx" Value="Sound.SfxVolume" ValueChanged="SetSfx" />
+<Decor B="Divider(p.SfxLabel, p.BoardHeader, p.BotBar)" Name="divider" />
+<Lbl B="p.BoardHeader" Text="@(UiLayout.SettingsViewHeader)" Size="22" Kind="FontKind.Bold" />
+@for (int i = 0; i < p.Views.Length; i++)
+{
+    int k = i;
+    <Btn B="p.Views[i]" Text="@(names[i])" Kind="@(clockOff == i ? BtnKind.Primary : BtnKind.Toggle)" OnClick="() => SetClock(k)" />
+}
+@code {
+    [CascadingParameter] public App App { get; set; } = null!;
+    private float _lastSfxClick;
+
+    private void SetLevel(int i)
+    {
+        if (App.Level == i) return;
+        App.SetLevel(i);
+        Sound.Play(SoundCue.UiClick);
+    }
+
+    private void SetClock(int i)
+    {
+        if (1 - Platform.GetInt(CoTuongTable.KeyClock, 1) == i) return;
+        Platform.SetInt(CoTuongTable.KeyClock, 1 - i);
+        Sound.Play(SoundCue.UiClick);
+    }
+
+    private void SetSfx(float v)
+    {
+        Sound.SfxVolume = v;
+        // Nghe thử âm lượng mới (không quá dày khi kéo).
+        if (Platform.Time - _lastSfxClick > 0.15f) { _lastSfxClick = Platform.Time; Sound.Play(SoundCue.UiClick); }
+    }
+
+    /// <summary>Đường chỉ có hình thoi son nằm giữa khoảng trống giữa hai hàng.</summary>
+    private static Box Divider(Box above, Box below, Box row)
+    {
+        float y = (above.Bottom + below.Y) / 2, h = row.W * 28f / 420f;
+        return new Box(row.X, y - h / 2, row.W, h);
+    }
+}

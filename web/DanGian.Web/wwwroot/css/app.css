@@ -1,0 +1,121 @@
+/* Giao diện kiểu tranh Đông Hồ cho bản web: cùng ảnh và cùng số đo với FolkUi của bản Unity.
+   Ảnh giao diện vẽ ở cỡ x3 (tools/build_web_assets.py), nên cắt 9 mảnh = số đo của Unity x 3. */
+@font-face { font-family: "Taviraj"; font-weight: 500; src: url(../fonts/Taviraj-Medium.ttf) format("truetype"); font-display: block; }
+@font-face { font-family: "Taviraj"; font-weight: 700; src: url(../fonts/Taviraj-Bold.ttf) format("truetype"); font-display: block; }
+@font-face { font-family: "Charmonman"; font-weight: 700; src: url(../fonts/Charmonman-Bold.ttf) format("truetype"); font-display: block; }
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #EFE4CB; }
+body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+#app { position: fixed; inset: 0; }
+
+.stage {
+  position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0;
+  font-family: Taviraj; font-weight: 500; font-size: 18px; color: #1F1A17; line-height: normal;
+}
+.a { position: absolute; box-sizing: border-box; }
+.full { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.paper { background: url(../art/ui/paper.png) repeat; background-size: 512px 512px; }
+.img { position: absolute; object-fit: contain; pointer-events: none; }
+.stretch { position: absolute; object-fit: fill; pointer-events: none; }
+
+/* Nhãn: một hộp flex để căn chữ như TextAnchor của IMGUI. */
+.lbl { position: absolute; box-sizing: border-box; display: flex; white-space: nowrap; pointer-events: none; padding: 0 2px; }
+.lbl.wrap { white-space: normal; overflow-wrap: break-word; }
+.lbl > span { display: block; }
+
+/* Khung lớn có góc móc (skin.box: ảnh 128, viền 9 mảnh 32). */
+.frame { position: absolute; box-sizing: border-box; border: 32px solid transparent;
+  border-image: url(../art/ui/frame.png) 96 fill / 32px stretch; }
+/* Tấm giấy viền mực bo góc (FolkUi.Plate: ảnh nút phụ, viền 14). */
+.plate { position: absolute; box-sizing: border-box; border: 14px solid transparent;
+  border-image: url(../art/ui/button_ghost.png) 42 fill / 14px stretch; }
+
+/* Nút: ảnh nút 128 x 56 viền 14. Không có hiệu ứng di chuột (người chơi không muốn, 23/12); bấm: nền sẫm. */
+.btn {
+  position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  border: 14px solid transparent; border-image: url(../art/ui/button.png) 42 fill / 14px stretch;
+  padding: 0; margin: 0; background: none; font: inherit; font-family: Taviraj; font-weight: 700; font-size: 18px;
+  color: #F6EEDB; white-space: nowrap; cursor: pointer; outline: none; touch-action: manipulation;
+}
+.btn > .t { margin: -14px; padding: 5px 16px 7px; display: flex; align-items: center; justify-content: center; width: calc(100% + 28px); height: calc(100% + 28px); box-sizing: border-box; }
+.btn:active, .btn.on:active { border-image-source: url(../art/ui/button_active.png); }
+.btn.sec { border-image-source: url(../art/ui/button_ghost.png); color: #1F1A17; }
+.btn.sec:active { border-image-source: url(../art/ui/button_ghost_active.png); }
+.btn.tog { border-image-source: url(../art/ui/button_unsel.png); color: #6E6052; }
+.btn.tog:active { border-image-source: url(../art/ui/button_ghost_active.png); }
+.btn.gold { border-image-source: url(../art/ui/button_gold.png); color: #1F1A17; }
+.btn.gold:active { border-image-source: url(../art/ui/button_gold_active.png); }
+.btn.call { border-image-source: url(../art/ui/button_son.png); color: #F6EEDB; }
+.btn.call:active { border-image-source: url(../art/ui/button_son_active.png); }
+.btn.multi > .t { white-space: normal; font-size: 15px; line-height: 1.25; padding: 6px 12px; text-align: center; flex-direction: column; }
+.btn:disabled, .btn.disabled { opacity: 0.5; cursor: default; pointer-events: none; }
+.hit { position: absolute; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; outline: none; }
+
+/* Vùng cuộn (thanh cuộn rộng 16 cho dễ kéo bằng ngón tay, ảnh của bộ giao diện). */
+.scroll { position: absolute; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; touch-action: pan-y; overscroll-behavior: contain; }
+.scroll::-webkit-scrollbar { width: 16px; }
+.scroll::-webkit-scrollbar-track { border: 8px 6px solid transparent; border-image: url(../art/ui/scroll_track.png) 24 18 fill / 8px 6px stretch; }
+.scroll::-webkit-scrollbar-thumb { border-image: url(../art/ui/scroll_thumb.png) 24 18 fill / 8px 6px stretch; border-width: 8px 6px; border-style: solid; border-color: transparent; }
+@supports not selector(::-webkit-scrollbar) { .scroll { scrollbar-width: thin; scrollbar-color: #6E6052 transparent; } }
+.scroll-inner { position: relative; }
+
+/* Thanh trượt: rãnh viền mực, phần đã kéo tô lục, núm là đồng tiền lỗ vuông. */
+.slider input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: none; }
+
+/* Lớp mờ dưới bảng nổi. */
+.shade { position: absolute; background: #211B18; }
+
+/* Bàn cờ */
+.piece { position: absolute; pointer-events: none; }
+.piece .face { position: absolute; inset: 0; border-radius: 50%; }
+.mark { position: absolute; pointer-events: none; }
+.slide { animation: slide 0.22s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes slide { from { transform: translate(var(--dx), var(--dy)) scale(1.12); } to { transform: none; } }
+.fadeout { animation: fadeout 0.42s ease-in 0.12s both; }
+@keyframes fadeout { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
+.pulse { animation: pulse 0.9s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: 0.3; } to { opacity: 1; } }
+.stamp { animation: stamp 1.3s ease-out both; }
+@keyframes stamp { 0% { transform: scale(1.4); opacity: 1; } 9% { transform: scale(1); } 77% { opacity: 1; } 100% { opacity: 0; } }
+.pop { animation: pop 0.18s ease-out both; }
+@keyframes pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* Lá bài Tam cúc: hai mặt, lật bằng xoay quanh trục dọc; trượt tới chỗ mới bằng transition. */
+.card { position: absolute; transition: left 0.32s cubic-bezier(.25,.8,.3,1), top 0.32s cubic-bezier(.25,.8,.3,1),
+  width 0.32s, height 0.32s, transform 0.32s; perspective: 900px; }
+.card.instant { transition: none; }
+.card .in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.32s; }
+.card.down .in { transform: rotateY(180deg); }
+.card .f, .card .b { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background-repeat: no-repeat; filter: drop-shadow(0 2px 2px rgba(40, 28, 16, 0.35)); }
+.card .b { transform: rotateY(180deg); }
+.card.sel .f { filter: drop-shadow(0 0 3px #E2B13C) drop-shadow(0 4px 4px rgba(40, 28, 16, 0.4)); }
+.card.pulse-once .f { animation: buapulse 0.7s ease-out; }
+@keyframes buapulse { 0% { filter: drop-shadow(0 0 14px #E2B13C); transform: scale(1.12); } 100% { transform: none; } }
+.bubble { position: absolute; box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 26px 28px; pointer-events: none;
+  border-image: url(../art/ui/bubble.png) 78 84 fill / 26px 28px stretch; }
+.bubble.call { border-image-source: url(../art/ui/bubble_call.png); }
+.tail { position: absolute; pointer-events: none; transform-origin: 50% 6px; }
+
+/* Bảng nổi (bản đồ Hành trình, thưởng bùa, bảng điểm): nội dung xếp dòng như GUILayout. */
+.popup { position: absolute; box-sizing: border-box; border: 32px solid transparent; border-image: url(../art/ui/frame.png) 96 fill / 32px stretch; }
+.popup .scroll { left: 2px; top: -2px; right: -2px; bottom: -2px; display: flex; flex-direction: column; gap: 4px; padding-right: 4px;
+  font: 500 17px/1.3 Taviraj, serif; color: #1F1A17; }
+.popup .row { display: flex; gap: 8px; align-items: stretch; }
+.popup .row > .btn { position: relative; flex: 1 1 0; }
+.popup .btn { position: relative; flex: none; }
+.popup p { margin: 0; }
+.popup .small { font-size: 14px; }
+.popup .title { font-weight: 700; font-size: 20px; }
+.popup .spacer { flex: 1 0 8px; }
+
+.rotate-hint { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
+  background: #EFE4CB; color: #1F1A17; font: 700 22px Taviraj; padding: 24px; z-index: 10; }
+@media (orientation: portrait) and (pointer: coarse) { .rotate-hint { display: flex; } }
+
+.loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+  background: #EFE4CB url(../art/ui/paper.png); background-size: 512px; color: #1F1A17; font: 32px Charmonman, serif; }
+.loading small { font: 16px Taviraj, serif; color: #6E6052; }
+#blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 16px; background: #8E2F22; color: #F6EEDB;
+  font: 16px Taviraj, sans-serif; z-index: 20; }
+#blazor-error-ui a { color: #F6EEDB; margin-left: 12px; }

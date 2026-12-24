@@ -1,0 +1,22 @@
+@* Bộ sưu tập: chỉ xem ảnh và tên các bộ bài, bộ quân (chọn bộ ở màn sẵn sàng đầu ván). *@
+@{
+    var p = UiLayout.Collection(App.W, App.H);
+}
+<Backdrop W="App.W" H="App.H" />
+<div class="frame" style="@(Ui.Pos(p.Panel))"></div>
+<Banner B="p.Banner" Text="Bộ sưu tập" Size="36" />
+<Btn B="p.TabCards" Text="Bài Tam cúc" Kind="@(_game == SkinGame.TamCuc ? BtnKind.Primary : BtnKind.Toggle)" OnClick="() => Set(SkinGame.TamCuc)" />
+<Btn B="p.TabPieces" Text="Cờ tướng" Kind="@(_game == SkinGame.CoTuong ? BtnKind.Primary : BtnKind.Toggle)" OnClick="() => Set(SkinGame.CoTuong)" />
+<SkinGrid Game="_game" View="p.View" ViewOnly="true" />
+<IconBtn B="p.Back" OnClick="() => App.Go(App.CollectionBack)" />
+@code {
+    [CascadingParameter] public App App { get; set; } = null!;
+    private SkinGame _game;
+    protected override void OnInitialized() => _game = App.CollectionGame;
+    private void Set(SkinGame g)
+    {
+        if (_game == g) return;
+        _game = g;
+        Sound.Play(SoundCue.UiClick);
+    }
+}

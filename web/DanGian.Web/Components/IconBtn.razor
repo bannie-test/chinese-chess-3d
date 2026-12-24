@@ -1,0 +1,19 @@
+@* Nút Trở lại / Đóng: nền nút phụ, mũi tên (hoặc dấu ×) và chữ một dòng ở đúng hai ô của UiLayout.IconButton. *@
+@{
+    var (ib, tb) = UiLayout.IconButton(new Box(0, 0, B.W, B.H), Text, 18);
+}
+<button class="btn sec" style="@(Ui.Pos(B))" @onclick="OnClick" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
+    <span class="t" style="padding:0;position:relative">
+        <img class="img" src='@Ui.Img(Icon == "close" ? "icon_close" : "icon_back")' style="@(Ui.Pos(ib))" alt="" />
+        @if (Text.Length > 0)
+        {
+            <span class="lbl" style="@(Ui.Pos(tb.X - 2, tb.Y, tb.W + 8, tb.H)) @(Ui.FontFamily(FontKind.Bold))font-size:18px;color:@(Ui.Than);@(Ui.AlignCss(Align.MiddleLeft))padding:0">@Text</span>
+        }
+    </span>
+</button>
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public string Text { get; set; } = "Trở lại";
+    [Parameter] public string Icon { get; set; } = "back";
+    [Parameter] public EventCallback OnClick { get; set; }
+}

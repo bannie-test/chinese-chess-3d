@@ -1,0 +1,22 @@
+@* Thanh trượt (FolkUi.Slider): ô chạm cao 44, rãnh 16 ở giữa, núm đồng tiền 34. *@
+@{
+    var bar = new Box(B.X + 8, B.Y + B.H / 2 - 8, B.W - 16, 16);
+    float v = Math.Clamp(Value, 0f, 1f);
+}
+<div class="a slider" style="@(Ui.Pos(B))">
+    <img class="stretch" src='@Ui.Img("track")' style="@(Ui.Pos(8, B.H / 2 - 8, bar.W, 16))" alt="" />
+    @if (v > 0.001f)
+    {
+        <img class="stretch" src='@Ui.Img("track_fill")' style="@(Ui.Pos(8, B.H / 2 - 8, bar.W * v, 16))" alt="" />
+    }
+    <img class="img" src='@Ui.Img("coin")' style="@(Ui.Pos(8 + (bar.W - 34) * v, B.H / 2 - 17, 34, 34))" alt="" />
+    <input type="range" min="0" max="1" step="0.01" value="@(Ui.F(v))" @oninput="Changed" @onpointerdown:stopPropagation="true" />
+</div>
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public float Value { get; set; }
+    [Parameter] public EventCallback<float> ValueChanged { get; set; }
+    private Task Changed(ChangeEventArgs e) =>
+        float.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f)
+            ? ValueChanged.InvokeAsync(f) : Task.CompletedTask;
+}

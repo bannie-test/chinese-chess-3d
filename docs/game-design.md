@@ -281,6 +281,30 @@ khung đó làm nút cao 44 điểm chỉ còn khoảng 4,5 mm, chữ thân kho�
   (trước đây đổi theo, người chơi thấy quân rối bóng Indonesia làm ảnh đại diện).
 - Bỏ dòng "Sức bot: ... · đổi trong Cài đặt" ở menu và màn của trò; sức bot chỉ còn ở Cài đặt.
 
+## 3d. Bản web (25/12)
+Người chơi: "tạo 1 bản web cho game này ... Vì là bản web nên không cần giảm pixel để phù hợp khối lượng giống bản mobile."
+- **Cách làm:** Blazor WebAssembly (`web/DanGian.Web`, .NET 10) dùng lại nguyên các thư viện trong `src/` (luật, bot, mỹ phẩm,
+  bố cục `UiLayout`, lời thoại, âm thanh theo sự kiện). Không viết lại luật bằng JavaScript, nên web và Unity chơi như nhau.
+- **Vẽ giao diện:** mỗi màn đặt phần tử HTML tuyệt đối đúng vào các ô `UiLayout` (cùng hàm có test với bản Unity), trên một
+  "sân khấu" cỡ `UiLayout.Canvas` được phóng vừa cửa sổ bằng CSS `transform: scale`. Máy cảm ứng có cạnh ngắn dưới 600 điểm CSS
+  dùng khung điện thoại (chữ, nút to hơn). Nút, khung, ô thoại là ảnh 9 mảnh (`border-image`) vẽ lại từ cùng SVG Đông Hồ.
+- **Ảnh độ phân giải cao (không thu nhỏ như bản mobile):** giao diện vẽ ở 3 lần cỡ hiển thị; quân cờ ô 512 điểm, bàn cờ
+  2000 x 2200; lá Tam cúc giữ nguyên bản gốc 2112 x 2070 mỗi bộ (webp chất lượng 95, nét gần như gốc, nhẹ hơn ba lần bản không nén);
+  trống đồng 2048. Tất cả dựng bằng `tools/build_web_assets.py` vào `web/DanGian.Web/wwwroot/art/`.
+- **Âm thanh:** `tools/WebAudioGen` sinh sẵn file WAV từ cùng `ProceduralAudio` của bản Unity; trình duyệt phát bằng WebAudio,
+  mở khoá âm ở lần chạm đầu (luật trình duyệt). Âm lượng, sức bot, bộ đang dùng lưu trong `localStorage`.
+- **Hoạt ảnh:** quân cờ trượt (CSS keyframes theo từng nước), lá bài trượt và lật (CSS transition quanh trục dọc); chia bài,
+  xào bài, gom bài chạy theo cùng kịch bản `TamCucDealScript`.
+- **Bot:** WebAssembly chạy một luồng, nên bot tính ngay sau khi đã vẽ chữ "đang nghĩ" (không có `Task.Run`). Bản phát hành biên
+  dịch AOT: Cao thủ cờ tướng nghĩ đúng giới hạn 4 giây như Unity, các mức khác dưới 1,5 giây; lúc máy nghĩ, trang đứng yên.
+- **Kiểm tra:** `tools/check.sh` bước 6 biên dịch bản web, chạy máy chủ thử và `tools/web_smoke.js` bấm qua mọi màn trong Chromium
+  ở cỡ máy tính và điện thoại: đi một nước cờ tướng chờ máy đáp, mở Cờ úp, đánh hết một ván Tam cúc bằng Gợi ý tới bảng điểm,
+  vào một chặng Hành trình. Có lỗi trong console là trượt.
+- **Chạy:** `dotnet run --project web/DanGian.Web` rồi mở địa chỉ in ra. **Phát hành:** `dotnet publish web/DanGian.Web -c Release -o out`,
+  chép `out/wwwroot` lên máy chủ tĩnh bất kỳ (đường dẫn tương đối, chạy được trong thư mục con như GitHub Pages). Khoảng 110 MB,
+  phần lớn là ảnh; ảnh bộ bài, bộ quân chỉ tải khi cần.
+- **Chưa kiểm:** trên điện thoại thật và Safari; âm thanh chỉ kiểm là không lỗi, chưa nghe thử trong trình duyệt.
+
 ## 3b. Phong cách giao diện: tranh Đông Hồ (bản 4, 23/12)
 Bản 3 vẫn bị chê "AI slop". Bản 4 lấy thẳng ngôn ngữ tranh khắc gỗ Đông Hồ; mẫu duyệt ở `docs/mockups/tet-dong-ho/`
 (caidat, gioithieu, banchoi_a/b, bieucam), người chơi duyệt rồi mới áp ("Áp vào game"). Phần dưới ghi những gì thay bản 3;
@@ -479,18 +503,22 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 41 | Ảnh xem trước báo "Đang dùng" gãy hai dòng ở nút ô skin trên khung điện thoại, nhưng test lưới không đo chữ trong nút ô. Hoá ra bộ vẽ ảnh dùng đệm nút thường (16) thay cho đệm nút ô (10), trong game chữ vẫn vừa | Cảnh báo của bộ vẽ ảnh xem trước | Bộ vẽ ảnh dùng đúng đệm nút ô. Test lưới đo chữ dài nhất trên nút ô (dư 4 điểm) |
 | 42 | Một lần chạy test báo "Passed" dù mã test mới không biên dịch được: lệnh lọc chỉ in dòng tổng kết, mà dòng đó là của bản build cũ | Đọc kỹ đầu ra | Khi lọc đầu ra `dotnet test`, luôn giữ cả dòng `error` |
 | 43 | Nút "Về menu" trong Unity gãy hai dòng ("Ve / menu"), dòng dưới bị cắt, mất dấu. IMGUI tự đặt ảnh mũi tên theo cỡ gốc (64, co còn 38) và nút cho gãy dòng, trong khi ảnh xem trước vẽ mũi tên 32 và chữ một dòng, test thì đo chữ như nút thường. Cùng loại: nút chặng Hành trình ghi hai dòng chữ 18 trong nút cao 52 (cần 62); các bảng nổi Hành trình cao tới 620 mà khung điện thoại chỉ 540; bảng Tuỳ chọn Tam cúc có thể đẩy "Về menu" ra ngoài; hai nút cao 36 và 40 | Ảnh chụp Unity của người dùng | Vị trí mũi tên và chữ tính một lần ở `UiLayout.IconButton`; Unity, ảnh xem trước và test cùng dùng (phần tử có cờ `Icon`); nút Trở lại rộng 172. Nút thường không bao giờ gãy dòng; nút nhiều dòng dùng kiểu riêng, chiều cao `MultiButtonH` có test. Bảng nổi thu lại theo khung (`UiLayout.Popup`, có test mọi cỡ màn) và cuộn được; bảng Tuỳ chọn cuộn phần giữa. **Bài học: chỗ nào Unity tự xếp (ảnh trong GUIContent, GUILayout, cỡ đặt cứng) thì test không thấy; đưa vị trí về UiLayout hoặc thêm test cho đúng con số Unity dùng** |
+| 44 | Bản web không biên dịch: Razor không đọc được hai biểu thức `@(...)@(...)` liền nhau trong một thuộc tính, và chuỗi C# có dấu `"` trong thuộc tính bọc nháy kép. Thông báo lỗi trỏ vào mã sinh ra, khó lần | Biên dịch | Thử từng mẫu nhỏ để khoanh lỗi; thuộc tính có chuỗi C# bọc nháy đơn, hai biểu thức cách nhau một dấu cách |
+| 45 | Tam cúc web: lá bài đè lên ô thoại; lớp mờ của bảng Tuỳ chọn che luôn nút Menu nên không đóng được bằng nút đó; bảng điểm dãn dòng thưa hơn GUILayout nên hai nút cuối bị cắt; nút chặng Hành trình chữ ba dòng trong nút cao hai dòng | Ảnh chụp và kịch bản bấm thử trong Chromium | Lớp bài có ngữ cảnh xếp chồng riêng (`isolation`); lớp mờ bắt đầu dưới thanh trên; bảng nổi chữ 17, dòng 1,3; nút nhiều dòng cao tối thiểu `MultiButtonH(2)` và cao thêm theo chữ |
+| 46 | Kịch bản kiểm tra web báo đã vào ván trong khi màn sẵn sàng vẫn còn: chữ "Lượt bạn" của bàn cờ nằm dưới lớp sẵn sàng cũng được đọc thấy | Ảnh chụp lúc kịch bản dừng | Chờ lớp sẵn sàng biến mất hẳn rồi mới kiểm chữ trên bàn. **Bài học: kiểm tra bằng chữ trên trang phải chắc phần tử đó đang hiện, không chỉ có trong trang** |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
 **Quy trình mỗi bước:** viết lõi thuần C# kèm test → mô phỏng nếu có con số cân bằng → **`./tools/check.sh`** → xem ảnh
 `artifacts/ui-preview/` nếu có đổi giao diện → cập nhật tài liệu này → commit.
 
-`tools/check.sh` gồm năm bước, dừng ở lỗi đầu tiên:
+`tools/check.sh` gồm sáu bước, dừng ở lỗi đầu tiên:
 1. Chạy toàn bộ test.
 2. Biên dịch thử mã Unity và mã Editor; cảnh báo cũng tính là lỗi.
 3. Kiểm tên tài nguyên và file `.meta` (cả mã trong `src/`).
 4. Kiểm số đo phông khớp file phông, mọi ký tự trong chuỗi giao diện đều có trong phông, và `.meta` của phông đúng tên, GUID riêng.
 5. Vẽ ảnh xem trước giao diện (kể cả giao diện trong ván) và báo chữ tràn khung.
+6. Bản web: biên dịch, chạy máy chủ thử, bấm qua mọi màn trong Chromium ở cỡ máy tính và điện thoại (bỏ qua bằng `SKIP_WEB=1`).
 
 Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại, cảnh 3D) luôn ghi rõ. Cảnh 3D (bàn cờ tướng, khung cảnh Tam cúc,
 người ngồi cầm bài, cảnh chia bài) chỉ được kiểm bằng biên dịch, test kịch bản chia bài và ảnh chiếu phối cảnh thô, chưa xem trong Unity.

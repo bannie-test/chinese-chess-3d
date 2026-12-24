@@ -1,0 +1,19 @@
+@* Nút kiểu ván in (FolkUi.SetButton): nền 9 mảnh, chữ một dòng, đệm 16 x 6 như bản Unity. *@
+<button class='@(Ui.BtnClass(Kind)) @(Multi ? "multi" : "") @Class' style='@(B.W > 0 ? Ui.Pos(B) : "") @(Size != 18 ? $"font-size:{Ui.F(Size)}px;" : "") @Extra'
+        disabled="@(!Enabled)" @onclick="Click" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="StopUp">
+    <span class="t">@if (ChildContent != null) { @ChildContent } else { @Text }</span>
+</button>
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public BtnKind Kind { get; set; }
+    [Parameter] public bool Enabled { get; set; } = true;
+    [Parameter] public bool Multi { get; set; }
+    [Parameter] public float Size { get; set; } = 18;
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public string Extra { get; set; } = "";
+    [Parameter] public bool StopUp { get; set; } = true;
+    [Parameter] public EventCallback OnClick { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private Task Click() => Enabled ? OnClick.InvokeAsync() : Task.CompletedTask;
+}

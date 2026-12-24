@@ -1,0 +1,22 @@
+@* Màn của một trò: chọn chế độ, xem bộ quân / bộ bài (AppController.DrawGame). *@
+@{
+    var g = App.Game;
+    var p = UiLayout.GameScreen(App.W, App.H, g);
+    var modes = UiLayout.Modes(g);
+}
+<Backdrop W="App.W" H="App.H" />
+<IconBtn B="p.Back" Text="Về menu" OnClick="() => App.Go(AppPage.Menu)" />
+<Banner B="p.Banner" Text="@(UiLayout.GameName(g))" Size="40" />
+<div class="frame" style="@(Ui.Pos(p.Panel))"></div>
+<GameArt B="p.Art" Game="g" />
+<Lbl B="p.Text" Text="@(UiLayout.GameText(g))" Size="18" Wrap="true" />
+@for (int i = 0; i < modes.Count; i++)
+{
+    var m = modes[i];
+    <Btn B="p.ModeButtons[i]" Text="@(m.Name)" Size="22" OnClick="() => App.StartMode(m.Key)" />
+    <Lbl B="p.ModeNotes[i]" Text="@(m.Note)" Size="16" Wrap="true" Color="@(Ui.Muted)" A="Align.MiddleLeft" />
+}
+<Btn B="p.Skins" Text="@(UiLayout.SkinsButton(g))" Kind="BtnKind.Secondary" OnClick="() => App.Go(AppPage.Collection)" />
+@code {
+    [CascadingParameter] public App App { get; set; } = null!;
+}

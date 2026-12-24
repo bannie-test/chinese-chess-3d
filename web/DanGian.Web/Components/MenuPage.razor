@@ -1,0 +1,28 @@
+@* Menu chia theo bộ môn: hai thẻ Cờ tướng, Tam cúc trên nền trống đồng (AppController.DrawMenu). *@
+@{
+    var p = UiLayout.Menu(App.W, App.H);
+}
+<Backdrop W="App.W" H="App.H" Drum="p.Drum" Alpha="0.4f" DiscAlpha="0.12f" CornerSize="210f" />
+<Lbl B="p.Title" Text="Dân Gian" Size="p.TitleFont" Kind="FontKind.Display" A="Align.MiddleCenter" />
+@if (!p.Compact)
+{
+    <Decor B="p.Divider" Name="divider" />
+    <Lbl B="p.Subtitle" Text="@(UiLayout.MenuSubtitle)" Size="17" Color="@(Ui.Cham)" A="Align.MiddleCenter" />
+}
+@foreach (var (c, g) in new[] { (p.CoTuong, UiLayout.Game.CoTuong), (p.TamCuc, UiLayout.Game.TamCuc) })
+{
+    var game = g;
+    <div class="frame" style="@(Ui.Pos(c.Card))"></div>
+    <GameArt B="c.Art" Game="game" />
+    <Lbl B="c.Name" Text="@(UiLayout.GameName(game))" Size="UiLayout.GameNameFont" Kind="FontKind.Display" A="Align.MiddleCenter" />
+    <Lbl B="c.Tagline" Text="@(UiLayout.GameTagline(game))" Size="17" Wrap="true" A="Align.UpperCenter" />
+    @* Bấm vào bất cứ đâu trên thẻ cũng mở màn của trò. *@
+    <button class="hit" style="@(Ui.Pos(c.Card))" @onclick="() => App.OpenGame(game)" aria-label="@(UiLayout.GameName(game))"></button>
+    <Btn B="c.Play" Text="Vào chơi" Size="20" OnClick="() => App.OpenGame(game)" />
+}
+<Btn B="p.Collection" Text="Bộ sưu tập" Kind="BtnKind.Secondary" OnClick="() => App.Go(AppPage.Collection)" />
+<Btn B="p.Settings" Text="Cài đặt" Kind="BtnKind.Secondary" OnClick="() => App.Go(AppPage.Settings)" />
+<Btn B="p.Intro" Text="Giới thiệu" Kind="BtnKind.Secondary" OnClick="() => App.Go(AppPage.Intro)" />
+@code {
+    [CascadingParameter] public App App { get; set; } = null!;
+}

@@ -1,0 +1,28 @@
+@* Ảnh minh hoạ trò (GameArt.cs): Cờ tướng là hai quân Tướng của bộ gỗ khắc tiêu chuẩn; Tam cúc là quạt ba lá của bộ bài đang dùng. *@
+@if (Game == UiLayout.Game.CoTuong)
+{
+    float d = Math.Min(B.W * 0.6f, B.H * 0.76f);
+    <div class="a" style='@(Ui.Pos(B.Right - d - B.W * 0.06f, B.Y + B.H * 0.02f, d, d)) @Ui.PieceFace("go_khac", DanGian.CoTuong.PieceType.General, DanGian.CoTuong.Side.Black)border-radius:50%'></div>
+    <div class="a" style='@(Ui.Pos(B.X + B.W * 0.06f, B.Bottom - d - B.H * 0.02f, d, d)) @Ui.PieceFace("go_khac", DanGian.CoTuong.PieceType.General, DanGian.CoTuong.Side.Red)border-radius:50%'></div>
+}
+else
+{
+    string key = Profile.Instance.CardSkinKey;
+    float ch = B.H * 0.84f, cw = ch * (264f / 1035f);
+    float cx = B.X + B.W / 2, pivotY = B.Bottom + ch * 0.12f;
+    var card = new Box(cx - cw / 2, B.Bottom - ch - B.H * 0.1f, cw, ch);
+    var faces = new (float A, DanGian.TamCuc.CardRank R, DanGian.TamCuc.CardColor C)[]
+    {
+        (-20f, DanGian.TamCuc.CardRank.Chariot, DanGian.TamCuc.CardColor.Red),
+        (20f, DanGian.TamCuc.CardRank.Horse, DanGian.TamCuc.CardColor.Black),
+        (0f, DanGian.TamCuc.CardRank.General, DanGian.TamCuc.CardColor.Red),
+    };
+    foreach (var f in faces)
+    {
+        <div class="a" style="@(Ui.Pos(card)) @(Ui.CardFace(key, f.R, f.C))transform-origin:@(Ui.F(cw / 2))px @(Ui.F(pivotY - card.Y))px;transform:rotate(@(Ui.F(f.A))deg);filter:drop-shadow(0 2px 2px rgba(40,28,16,.35))"></div>
+    }
+}
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public UiLayout.Game Game { get; set; }
+}

@@ -1,0 +1,12 @@
+@* Nhãn chữ trong một ô của UiLayout (như GUI.Label với GUIStyle của FolkUi). *@
+<div class='lbl @(Wrap ? "wrap" : "")' style="@(Ui.Pos(B)) @(Ui.FontFamily(Kind))font-size:@(Ui.F(Size))px;color:@(Color);@(Ui.AlignCss(A)) @(Extra)"><span>@Text</span></div>
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public float Size { get; set; } = 18;
+    [Parameter] public FontKind Kind { get; set; } = FontKind.Body;
+    [Parameter] public string Color { get; set; } = Ui.Than;
+    [Parameter] public Align A { get; set; } = Align.UpperLeft;
+    [Parameter] public bool Wrap { get; set; }
+    [Parameter] public string Extra { get; set; } = "";
+}

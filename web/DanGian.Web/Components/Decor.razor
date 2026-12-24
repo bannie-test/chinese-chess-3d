@@ -1,0 +1,5 @@
+<img class="img" src="@(Ui.Img(Name))" style="@(Ui.Pos(B))" alt="" />
+@code {
+    [Parameter] public Box B { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+}

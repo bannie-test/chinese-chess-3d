@@ -1,0 +1,75 @@
+@* Màn sẵn sàng đầu ván (MatchReady.cs): tối đa 60 giây chọn skin; mọi người sẵn sàng là vào ván, hết giờ thì vào với skin đang chọn. *@
+@implements IDisposable
+@if (!Started)
+{
+    var p = UiLayout.Ready(App.W, App.H, Bots.Length);
+    double remaining = _phase.Remaining(Now);
+    int left = (int)Math.Ceiling(remaining);
+    <div class="shade full" style="opacity:0.45"></div>
+    <div class="frame" style="@(Ui.Pos(p.Panel))"></div>
+    <IconBtn B="p.Leave" Text="Rời bàn" OnClick="() => Leave.InvokeAsync()" />
+    <Lbl B="p.Title" Text="@(Title)" Size="22" Kind="FontKind.Bold" A="Align.MiddleLeft" />
+    <Lbl B="p.Timer" Text='@($"Còn {left} giây")' Size="22" Kind="FontKind.Bold" A="Align.MiddleRight" />
+    <div class="a" style="@(Ui.Pos(p.Bar))background:rgba(0,0,0,.18);border-radius:4px"></div>
+    <div class="a" style="@(Ui.Pos(p.Bar.X, p.Bar.Y, p.Bar.W * (float)Math.Clamp(remaining / _phase.Seconds, 0, 1), p.Bar.H))background:@(left <= 10 ? Ui.Son : Ui.Luc);border-radius:4px;transition:width .25s linear"></div>
+    <SkinGrid Game="Game" View="p.View" Editable="@(!_phase.IsReady(Me))" Chosen="OnChosen" />
+    @for (int i = 0; i < Bots.Length; i++)
+    {
+        <Lbl B="p.Bots[i]" Text='@(Bots[i] + (_phase.IsReady(Bots[i]) ? ": đã sẵn sàng" : ": đang chọn..."))' Size="15" A="Align.MiddleLeft" />
+    }
+    <Btn B="p.Ready" Text='@(_phase.IsReady(Me) ? "Chờ bàn..." : "Sẵn sàng")' Size="20" Enabled="@(!_phase.IsReady(Me))" OnClick="SetReady" />
+}
+@code {
+    public const string Me = "me";
+    [CascadingParameter] public App App { get; set; } = null!;
+    [Parameter] public SkinGame Game { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string[] Bots { get; set; } = Array.Empty<string>();
+    [Parameter] public EventCallback Leave { get; set; }
+    [Parameter] public EventCallback Begin { get; set; }
+
+    private SkinPickPhase _phase = null!;
+    private readonly Dictionary<string, double> _botReadyAt = new();
+    private System.Threading.Timer? _timer;
+    private bool _announced;
+    private static double Now => Platform.Time;
+    public bool Started => _phase.IsStarted(Now);
+
+    protected override void OnInitialized()
+    {
+        var rng = new Random();
+        var skins = new Dictionary<string, string> { [Me] = Game == SkinGame.TamCuc ? Profile.Instance.CardSkinId : Profile.Instance.PieceSkinId };
+        foreach (var b in Bots)
+        {
+            skins[b] = "";
+            _botReadyAt[b] = Now + 1.2 + rng.NextDouble() * 2.3;
+        }
+        _phase = new SkinPickPhase(skins, Now, SkinPickPhase.DefaultSeconds);
+        _timer = new System.Threading.Timer(_ => InvokeAsync(Tick), null, 250, 250);
+    }
+
+    private async Task Tick()
+    {
+        foreach (var b in Bots)
+            if (!_phase.IsReady(b) && Now >= _botReadyAt[b]) _phase.SetReady(b, Now);
+        if (!_announced && _phase.IsStarted(Now))
+        {
+            _announced = true;
+            _timer?.Dispose();
+            Sound.Play(SoundCue.UiClick);
+            await Begin.InvokeAsync();
+        }
+        StateHasChanged();
+    }
+
+    private void OnChosen(string id) => _phase.Choose(Me, id, Now);
+
+    private async Task SetReady()
+    {
+        _phase.SetReady(Me, Now);
+        Sound.Play(SoundCue.UiClick);
+        await Tick();
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}
