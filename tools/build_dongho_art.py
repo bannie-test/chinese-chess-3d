@@ -8,6 +8,7 @@ Ra (PNG lưu đuôi .bytes, đọc bằng TextAsset + Texture2D.LoadImage):
 - Resources/DanGian/UI/: giấy điệp lát gạch, khung tranh, nút (chàm, giấy, vàng hoè, son, mờ, khoá), thanh trượt,
   đồng tiền làm núm, thanh cuộn, đường chỉ, biểu tượng trở lại / đóng, con dấu son, ô thoại và đuôi ô thoại,
   cành đào, cành mai, đôi câu đối Cài đặt, bình đào, chậu mai.
+- Resources/DanGian/TamCuc/Bua/bua_<khoá>: mười hai lá bùa (176 x 690, cùng tỉ lệ lá Tam cúc), Nút Chưng: UI/icon_chung.
 - Resources/DanGian/TamCuc/Folk/face_<0..6>: bảy nét mặt (FolkMood) chỉ bằng nét mực, nền trong suốt, dán lên đầu nhân vật.
 
 Cỡ ảnh nút / khung giữ như bộ cũ (nút 128x56 viền 14, khung 128x128 viền 32) vì viền 9 mảnh của IMGUI tính bằng
@@ -31,6 +32,15 @@ RES = os.path.join(ROOT, "unity", "Assets", "DanGian", "Resources", "DanGian")
 UI = os.path.join(RES, "UI")
 FOLK = os.path.join(RES, "TamCuc", "Folk")
 FONTS = os.path.join(RES, "Fonts")
+BUA = os.path.join(RES, "TamCuc", "Bua")
+
+# Mười hai lá bùa (BuaCatalog): khoá ảnh, tên, độ hiếm (0 thường, 1 hiếm, 2 quý), hình khắc ở đầu lá.
+BUA_CARDS = [  # độ hiếm phải khớp BuaCatalog (test BuaArtMatchesCatalog)
+    ("no_than", "Nỏ Thần", 0, "no"), ("ngua_o", "Ngựa Ô", 0, "ngua"), ("tien_loc", "Tiền Lộc", 0, "tien"),
+    ("ho_menh", "Bùa Hộ Mệnh", 0, "tui"), ("ganh_hang", "Gánh Hàng Rong", 0, "ganh"), ("trong_dong", "Trống Đồng", 0, "trong"),
+    ("thanh_giong", "Gậy Thánh Gióng", 1, "gay"), ("guom_ho", "Gươm Hồ Gươm", 1, "guom"), ("an_chung", "Ấn Chưng", 1, "an"),
+    ("tho_dia", "Ông Địa", 1, "dia"), ("son_tinh", "Sơn Tinh", 2, "nui"), ("chu_dong_tu", "Chử Đồng Tử", 2, "thuyen"),
+]
 
 EXPR = ["vui", "cuoi", "dac_y", "ngac_nhien", "cau_co", "suy_nghi", "buon"]  # thứ tự = enum FolkMood
 
@@ -188,6 +198,97 @@ def soft_tex(kind):
     return svg(128, 128, body)
 
 
+def bua_icon(kind, ink, fill, accent):
+    """Hình khắc trong khung tròn đầu lá bùa, hệ toạ độ 100 x 100 (tâm 50, 50)."""
+    st = f'stroke="{ink}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"'
+    if kind == "no":      # nỏ: cánh cung, thân nỏ, mũi tên
+        return (f'<path d="M18 40 Q50 14 82 40" fill="none" {st}/><path d="M18 40 L50 52 L82 40" fill="none" stroke="{ink}" stroke-width="1.6"/>'
+                f'<rect x="46" y="30" width="8" height="52" rx="2" fill="{fill}" {st}/><path d="M50 16 L50 52 M44 22 L50 12 L56 22" fill="none" {st}/>'
+                f'<circle cx="50" cy="66" r="4" fill="{accent}" {st}/>')
+    if kind == "ngua":    # đầu ngựa ô nhìn trái, bờm khía
+        return (f'<path d="M66 84 L62 60 Q58 50 48 52 L30 60 Q22 62 22 54 L30 38 Q40 22 58 20 L62 12 L66 22 Q80 30 78 52 L80 84 Z" fill="{ink}" {st}/>'
+                f'<path d="M64 22 L72 30 M70 34 L78 40 M72 46 L80 52" {st} stroke="{accent}"/><circle cx="46" cy="34" r="3" fill="{accent}"/>')
+    if kind == "tien":    # hai đồng tiền lỗ vuông chồng nhau
+        out = ""
+        for cx, cy in ((40, 58), (60, 42)):
+            out += (f'<circle cx="{cx}" cy="{cy}" r="22" fill="{accent}" {st}/><circle cx="{cx}" cy="{cy}" r="16" fill="none" stroke="{ink}" stroke-width="1.4"/>'
+                    f'<rect x="{cx-6}" y="{cy-6}" width="12" height="12" fill="{fill}" {st}/>')
+        return out
+    if kind == "tui":     # túi gấm hộ mệnh thắt dây
+        return (f'<path d="M34 40 Q22 82 50 84 Q78 82 66 40 Z" fill="{accent}" {st}/><path d="M36 40 L64 40 L58 28 L42 28 Z" fill="{fill}" {st}/>'
+                f'<path d="M40 34 Q50 40 60 34 M50 40 L44 52 M50 40 L56 52" fill="none" {st}/>' + _petal_flower(50, 64, 9, fill, fill, ink, n=4, outline=1.6))
+    if kind == "ganh":    # đòn gánh hai thúng
+        return (f'<path d="M12 34 Q50 26 88 34" fill="none" {st} stroke-width="4"/>'
+                + "".join(f'<path d="M{x} 34 L{x-8} 58 M{x} 34 L{x+8} 58" fill="none" stroke="{ink}" stroke-width="1.8"/>'
+                          f'<path d="M{x-14} 58 L{x+14} 58 L{x+10} 78 L{x-10} 78 Z" fill="{accent}" {st}/>'
+                          f'<path d="M{x-12} 66 L{x+12} 66" stroke="{ink}" stroke-width="1.4"/>' for x in (24, 76)))
+    if kind == "trong":   # mặt trống đồng: vòng tròn, ngôi sao giữa
+        rays = "".join(f'<path d="M50 50 L{50 + 15 * __import__("math").cos(a * 3.14159 / 6):.1f} {50 + 15 * __import__("math").sin(a * 3.14159 / 6):.1f}" stroke="{ink}" stroke-width="2.4"/>' for a in range(12))
+        return (f'<circle cx="50" cy="50" r="36" fill="{accent}" {st}/><circle cx="50" cy="50" r="28" fill="none" stroke="{ink}" stroke-width="1.6"/>'
+                f'<circle cx="50" cy="50" r="21" fill="none" stroke="{ink}" stroke-width="1.6" stroke-dasharray="3 3"/>{rays}<circle cx="50" cy="50" r="5" fill="{ink}"/>')
+    if kind == "gay":     # gậy sắt và lửa
+        return (f'<path d="M50 50 Q38 30 50 14 Q56 30 66 22 Q70 40 58 50 Z" fill="{accent}" {st}/>'
+                f'<rect x="45" y="40" width="10" height="48" rx="3" fill="{ink}" {st} transform="rotate(-18 50 64)"/>')
+    if kind == "guom":    # gươm dựng đứng, chuôi có tua
+        return (f'<path d="M50 10 L57 22 L57 64 L43 64 L43 22 Z" fill="{fill}" {st}/><path d="M50 18 L50 60" stroke="{ink}" stroke-width="1.4"/>'
+                f'<rect x="32" y="64" width="36" height="7" rx="2" fill="{accent}" {st}/><rect x="46" y="71" width="8" height="16" fill="{ink}" {st}/>'
+                f'<path d="M50 87 Q44 94 40 92 M50 87 Q56 94 60 92" fill="none" stroke="{accent}" stroke-width="2.6"/>')
+    if kind == "an":      # ấn triện: núm, đế vuông, dấu son
+        return (f'<path d="M40 22 Q50 10 60 22 L58 36 L42 36 Z" fill="{accent}" {st}/><rect x="28" y="36" width="44" height="14" rx="2" fill="{fill}" {st}/>'
+                f'<rect x="30" y="56" width="40" height="30" rx="2" fill="{SON}" {st}/><path d="M38 64 L62 64 M38 71 L62 71 M38 78 L62 78 M50 60 L50 82" stroke="{DIEP2}" stroke-width="2"/>')
+    if kind == "dia":     # Ông Địa: mặt tròn cười, bụng to, quạt
+        return (f'<circle cx="50" cy="66" r="22" fill="{accent}" {st}/><circle cx="50" cy="34" r="17" fill="{fill}" {st}/>'
+                f'<path d="M42 32 q4 -4 8 0 M50 32 q4 -4 8 0" fill="none" stroke="{ink}" stroke-width="2.2"/><path d="M42 40 Q50 48 58 40" fill="none" stroke="{ink}" stroke-width="2.4"/>'
+                f'<path d="M72 50 L88 38 Q90 52 80 60 Z" fill="{fill}" {st}/>')
+    if kind == "nui":     # ba ngọn núi, mây
+        return (f'<path d="M8 82 L32 40 L46 62 L60 26 L92 82 Z" fill="{accent}" {st}/><path d="M60 26 L54 42 L62 38 L66 46" fill="none" stroke="{ink}" stroke-width="2"/>'
+                f'<path d="M14 30 q6 -8 14 -2 q6 -8 14 0" fill="none" {st}/>')
+    # thuyền nhỏ trên sóng, nón lá
+    return (f'<path d="M14 58 L86 58 L74 72 L26 72 Z" fill="{accent}" {st}/><path d="M38 58 L50 36 L62 58" fill="{fill}" {st}/>'
+            f'<path d="M50 36 L50 58" stroke="{ink}" stroke-width="2"/>'
+            f'<path d="M10 82 q10 -8 20 0 q10 8 20 0 q10 -8 20 0 q10 8 20 0" fill="none" {st}/>')
+
+
+def bua_card(name, rarity, kind):
+    """Lá bùa 176 x 690 (cùng tỉ lệ lá Tam cúc): giấy theo độ hiếm, khung kép, hình khắc trong khung tròn,
+    tên viết thư pháp từng chữ một dòng, con dấu son ở chân lá. Thường: giấy điệp mực chàm; hiếm: giấy vàng hoè mực son;
+    quý: giấy son chữ vàng, viền vàng."""
+    from PIL import ImageFont
+    W, H = 176, 690
+    paper_c, ink, accent, rim = [(DIEP2, CHAM, HOE, CHAM), ("#EFC761", SON_DARK, SON, SON_DARK), (SON, "#F6DE8A", HOE, HOE)][rarity]
+    icon_fill = DIEP2 if rarity < 2 else SON_DARK
+    words = name.split()
+    f = ImageFont.truetype(os.path.join(FONTS, "Charmonman-Bold.ttf"), 100)
+    size = min(44, min(100 * 112 / f.getlength(w) for w in words), 300 / (len(words) * 1.25))
+    top = 250
+    span = 390 - top
+    lines = "".join(f'<text x="88" y="{top + span / 2 + (i - (len(words) - 1) / 2) * size * 1.25 + size * 0.35:.1f}" text-anchor="middle" '
+                    f'font-family="Charmonman" font-weight="700" font-size="{size:.1f}" fill="{ink}">{w}</text>' for i, w in enumerate(words))
+    stars = "".join(_petal_flower(88 + (k - (rarity) / 2) * 22, 452, 7, accent if rarity < 2 else HOE, DIEP2, ink, n=5, outline=1.4) for k in range(rarity + 1))
+    body = (f'<rect width="{W}" height="{H}" rx="14" fill="{paper_c}" filter="url(#diep)"/>'
+            f'<g filter="url(#khac)" fill="none" stroke="{rim}"><rect x="8" y="8" width="160" height="674" rx="10" stroke-width="4"/>'
+            f'<rect x="16" y="16" width="144" height="658" rx="6" stroke-width="1.6"/></g>'
+            f'<g filter="url(#khac)"><circle cx="88" cy="128" r="70" fill="{paper_c}" stroke="{rim}" stroke-width="3"/>'
+            f'<circle cx="88" cy="128" r="62" fill="none" stroke="{rim}" stroke-width="1.2" stroke-dasharray="5 4"/>'
+            f'<g transform="translate(30.5 70.5) scale(1.15)">{bua_icon(kind, ink if rarity < 2 else DEN, icon_fill, accent if rarity < 2 else HOE)}</g></g>'
+            f'{lines}<g filter="url(#khac)"><path d="M40 420 L136 420" stroke="{rim}" stroke-width="1.8"/></g>{stars}'
+            + seal(58, 540, 60, ["BÙA"])
+            + f'<g filter="url(#khac)" fill="none" stroke="{rim}" stroke-width="1.6">'
+            + "".join(f'<path d="M{x} {y} q 10 -14 20 0 q 10 14 20 0"/>' for x, y in ((48, 630), (48, 500)))
+            + '</g>')
+    return svg(W, H, body, fonts=True)
+
+
+def chung_icon():
+    """Biểu tượng nút Chưng: ba lá bài xoè quạt, sau lưng là hào quang vàng (khoe bộ bài)."""
+    rays = "".join(f'<path d="M48 52 L{48 + 44 * __import__("math").cos(a):.1f} {52 + 44 * __import__("math").sin(a):.1f}" stroke="{HOE}" stroke-width="5" stroke-linecap="round"/>'
+                   for a in [-2.9, -2.45, -2.0, -1.57, -1.14, -0.69, -0.24])
+    cards = "".join(f'<g transform="rotate({ang} 48 84)"><rect x="39" y="30" width="18" height="54" rx="3" fill="{DIEP2}" stroke="{DEN}" stroke-width="2.6"/>'
+                    f'<circle cx="48" cy="46" r="4.5" fill="{c}" stroke="{DEN}" stroke-width="1.4"/></g>'
+                    for ang, c in ((-24, SON), (24, SON), (0, SON)))
+    return svg(96, 96, f'<g filter="url(#khac)">{rays}{cards}</g>')
+
+
 def face_tex(expr):
     return svg(256, 256, f'<g transform="translate(128 118) scale(5)">{face(0, 0, 1, expr)}</g>')
 
@@ -229,7 +330,10 @@ def jobs():
         (UI, "mark_glow"): (128, 128, soft_tex("glow")),
         (UI, "mark_dot"): (128, 128, soft_tex("dot")),
         (UI, "mark_ring"): (128, 128, soft_tex("ring")),
+        (UI, "icon_chung"): (96, 96, chung_icon()),
     }
+    for key, name, rarity, kind in BUA_CARDS:
+        j[(BUA, "bua_" + key)] = (176, 690, bua_card(name, rarity, kind))
     for k, t in COUPLETS.items():
         j[(UI, k)] = (150, 800, couplet_tex(t))
     for i, e in enumerate(EXPR):

@@ -61,6 +61,23 @@ namespace DanGian.Game
         }
 
         /// <summary>Nền lá bùa: giấy điều vàng nghệ, viền son.</summary>
+        private static readonly Dictionary<string, Texture2D?> BuaArtCache = new Dictionary<string, Texture2D?>();
+
+        /// <summary>Ảnh lá bùa vẽ kiểu Đông Hồ (hình khắc, tên thư pháp, màu giấy theo độ hiếm); null nếu thiếu file.</summary>
+        public static Texture2D? BuaArt(string id)
+        {
+            if (BuaArtCache.TryGetValue(id, out var t)) return t;
+            var a = Resources.Load<TextAsset>(DanGian.Presentation.BuaArt.ResourcePath(id));
+            if (a != null)
+            {
+                t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, filterMode = FilterMode.Trilinear };
+                t.LoadImage(a.bytes);
+                Resources.UnloadAsset(a);
+            }
+            BuaArtCache[id] = t;
+            return t;
+        }
+
         public static Texture2D BuaFace => _buaFace ??= Paper(new Color(0.96f, 0.82f, 0.36f), new Color(0.7f, 0.1f, 0.08f), true);
 
         private static Texture2D Paper(Color paper, Color ink, bool doubleBorder)
@@ -108,6 +125,8 @@ namespace DanGian.Game
 
         public Card? Card { get; private set; }
         public bool IsBua { get; private set; }
+        /// <summary>Lá bùa đang hiện (để chạm vào xem tác dụng).</summary>
+        public BuaDefinition? Bua { get; private set; }
 
         public static CardView Create(Transform parent, Vector3 position)
         {
@@ -213,8 +232,17 @@ namespace DanGian.Game
             Card = null;
             IsBua = true;
             foreach (Transform c in _labels) Destroy(c.gameObject);
+            if (CardArt.BuaArt(bua.Id) is Texture2D art)
+            {
+                // Ảnh đã có tên, hình khắc và màu giấy theo độ hiếm: không cần chữ nổi.
+                SetUv(_front, art, new Rect(0, 0, 1, 1));
+                _front.material.color = Color.white;
+                Bua = bua;
+                return;
+            }
             SetUv(_front, CardArt.BuaFace, new Rect(0, 0, 1, 1));
             _front.material.color = Color.Lerp(Color.white, CardArt.BuaColor(bua.Rarity), 0.35f);
+            Bua = bua;
             string vertical = bua.Name.Replace(' ', '\n');
             Visuals.Label(_labels, vertical, new Vector3(0, 0.01f, 0.1f), 0.028f, new Color(0.6f, 0.08f, 0.06f));
         }

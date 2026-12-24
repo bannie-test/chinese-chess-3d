@@ -4,6 +4,13 @@ using System.Collections.Generic;
 
 namespace DanGian.Presentation
 {
+    /// <summary>Ảnh lá bùa (tools/build_dongho_art.py): Resources/DanGian/TamCuc/Bua/bua_&lt;id bỏ tiền tố "bua."&gt;.</summary>
+    public static class BuaArt
+    {
+        public static string ResourcePath(string buaId) =>
+            "DanGian/TamCuc/Bua/bua_" + (buaId.StartsWith("bua.", StringComparison.Ordinal) ? buaId.Substring(4) : buaId);
+    }
+
     public static partial class UiLayout
     {
         // ------------------------------------------------------------------ Chiếu Tam cúc 2D
@@ -11,7 +18,7 @@ namespace DanGian.Presentation
         /// <summary>Lá Tam cúc dọc dài: rộng / dài (ảnh skin 176 x 690, lá 3D 0,48 x 1,9).</summary>
         public const float CardRatio = 0.48f / 1.9f;
 
-        public const float SeatNameFont = 18f, SeatCountFont = 15f, TrickLabelFont = 15f, ActionHintFont = 14f;
+        public const float SeatNameFont = 18f, SeatCountFont = 15f, ActionHintFont = 14f;
 
         /// <summary>Người dẫn lượt ra n lá thì ba người sau cũng ra đúng n lá, nên một lượt luôn có 4 nhóm bằng nhau.</summary>
         public const int TrickPlays = 4;
@@ -39,14 +46,14 @@ namespace DanGian.Presentation
             /// <summary>Ghế 0 là mình (không có hàng lưng bài, không có mặt), 1 phải, 2 trên, 3 trái.</summary>
             public TamCucSeat[] Seats = new TamCucSeat[4];
             public float BackW, BackH;
-            /// <summary>Giữa chiếu: các lá của lượt đang đánh, dựng thẳng cho dễ xem tranh; tên người ra dưới mỗi nhóm.</summary>
-            public Box Trick, TrickLabels;
+            /// <summary>Giữa chiếu: lá của lượt đang đánh, mỗi người một chỗ theo hướng ngồi (xem <see cref="TamCucTrickSlot"/>).</summary>
+            public Box Trick;
             public float TrickMaxW;
-            /// <summary>Lời nhắn (ai ăn lượt, lệ làng) ở cột trái.</summary>
+            /// <summary>Lời nhắn (ai ăn lượt, lệ làng, mô tả lá bùa vừa chạm) ở cột trái.</summary>
             public Box Message;
-            /// <summary>Bảng hành động ở cột phải dưới cùng, nút Chưng ngay trên.</summary>
-            public Box Actions, Play, Hide, Clear, Hint, Chung;
-            /// <summary>Hàng lá bùa (Hành trình) ở góc trái dưới.</summary>
+            /// <summary>Bảng hành động ở cột phải dưới cùng, nút Chưng (biểu tượng + chữ) ngay trên.</summary>
+            public Box Actions, Play, Hide, Clear, Hint, Chung, ChungIcon, ChungText;
+            /// <summary>Hàng lá bùa (Hành trình) ở cột trái, trên thẻ tên của mình.</summary>
             public Box Bua;
             public float BuaW, BuaH;
             /// <summary>Cỗ bài úp lúc chia.</summary>
@@ -67,14 +74,15 @@ namespace DanGian.Presentation
                     yield return new Part(n + "-pile", st.Pile);
                 }
                 yield return new Part("trick", Trick);
-                yield return new Part("trick-labels", TrickLabels, false, TamCucLongestSeat, TrickLabelFont);
                 yield return new Part("message", Message, false, TamCucLongestMessage, 17);
                 yield return new Part("actions", Actions, false, "", 0, FontKind.Auto, container: true, framed: false);
                 yield return new Part("actions.play", Play, true, "Đánh →", 18);
                 yield return new Part("actions.hide", Hide, true, "← Úp", 18);
                 yield return new Part("actions.clear", Clear, true, "Bỏ chọn", 18);
                 yield return new Part("actions.hint", Hint, false, TamCucActionHint, ActionHintFont);
-                yield return new Part("chung", Chung, true, "Chưng!", 22);
+                yield return new Part("chung", Chung, true, "", 0, FontKind.Auto, container: true, framed: false);
+                yield return new Part("chung.icon", ChungIcon);
+                yield return new Part("chung.text", ChungText, false, "Chưng!", ChungFont, FontKind.Bold);
                 if (run) yield return new Part("bua", Bua);
             }
         }
@@ -84,16 +92,12 @@ namespace DanGian.Presentation
         /// <summary>Lưng bài của người máy chồng lên nhau như bài cầm trên tay: mỗi lá lộ ra chừng này bề rộng.</summary>
         public const float BackOverlap = 0.6f;
 
-        /// <summary>Mảnh giấy ghi tên người ra dưới mỗi nhóm lá giữa chiếu.</summary>
-        public static Box TamCucTrickLabel(Box group, string name) =>
-            TrickLabelBox(group, Math.Min(group.W, TextWidth(name, TrickLabelFont, FontKind.Body) + 24));
-
-        private static Box TrickLabelBox(Box group, float lw) => new Box(group.X + (group.W - lw) / 2, group.Y, lw, group.H);
+        public const float ChungFont = 26f;
 
         /// <summary>
-        /// Chiếu Tam cúc 2D, dưới thanh trên của <see cref="TamCucHud"/>. Lá bài là phần chính: tay bài của mình cao
-        /// khoảng một phần ba màn, lá giữa chiếu to hết mức vùng giữa cho phép. Ba người máy ngồi thành hàng trên
-        /// (trái, giữa, phải); cột trái giữ lời nhắn và ghế mình, cột phải giữ nút.
+        /// Chiếu Tam cúc 2D, dưới thanh trên của <see cref="TamCucHud"/>. Người ngồi đúng hướng của mình: Bà cụ ở cột trái,
+        /// Ông đồ ở cột phải, Cô Ba ở giữa phía trên, mình ở dưới. Lá mỗi người ra nằm giữa chiếu về phía người đó, nên nhìn
+        /// chỗ là biết lá của ai. Tay bài của mình cao khoảng một phần ba màn.
         /// </summary>
         public static TamCucTablePage TamCucTable(float w, float h)
         {
@@ -113,29 +117,43 @@ namespace DanGian.Presentation
             p.HandTouch = new Box(p.Hand.X - 4, p.Hand.Y - p.HandLift - 4, handW + 8, p.HandCardH + p.HandLift + 4);
 
             float side = Math.Min(300f, p.HandTouch.X - pad - gap);
+            float lx = pad, rx = w - pad - side;
+            float tx = lx + side + gap, tw = rx - gap - tx;
 
-            // Hàng ghế máy: thẻ tên ở trên, lưng bài và chồng bài ăn ở dưới.
-            p.BackH = 70f;
+            p.BackH = 64f;
             p.BackW = p.BackH * CardRatio;
-            float plateH = 48f, seatW = Math.Min(270f, (w - 2 * pad - 2 * gap) / 3f);
-            float seatH = plateH + 6 + p.BackH;
-            float[] seatX = { 0, w - pad - seatW, w / 2 - seatW / 2, pad };
+            const float plateH = 48f;
+            float backsW = 7 * (p.BackW * BackOverlap) + p.BackW;
+            float pileL = p.BackH * 0.9f, pileH = pileL * CardRatio + 12;
+
+            // Bà cụ (3) đầu cột trái, Ông đồ (1) đầu cột phải: thẻ tên, dưới là lưng bài, cạnh lưng bài là chồng bài ăn.
+            foreach (var (s, x) in new[] { (3, lx), (1, rx) })
+            {
+                var st = new TamCucSeat { Plate = new Box(x, top, Math.Min(side, 270f), plateH) };
+                st.Backs = new Box(st.Plate.X + 4, st.Plate.Bottom + 6, backsW, p.BackH);
+                st.Pile = new Box(st.Backs.Right + 16, st.Backs.Y + p.BackH / 2 - pileH / 2, pileL, pileH);
+                p.Seats[s] = st;
+            }
+            // Cô Ba (2) giữa phía trên: thẻ tên, lưng bài và chồng bài ăn nằm một hàng cho thấp.
+            {
+                float plateW = 210f, blockW = plateW + 10 + backsW + 14 + pileL;
+                float x0 = tx + tw / 2 - blockW / 2;
+                var st = new TamCucSeat { Plate = new Box(x0, top + (p.BackH - plateH) / 2, plateW, plateH) };
+                st.Backs = new Box(st.Plate.Right + 10, top, backsW, p.BackH);
+                st.Pile = new Box(st.Backs.Right + 14, top + p.BackH / 2 - pileH / 2, pileL, pileH);
+                p.Seats[2] = st;
+            }
             for (int s = 1; s < 4; s++)
             {
-                var plate = new Box(seatX[s], top, seatW, plateH);
-                var st = new TamCucSeat { Plate = plate };
+                var st = p.Seats[s];
+                var plate = st.Plate;
                 st.Face = new Box(plate.X + 6, plate.Y + 4, plateH - 8, plateH - 8);
                 st.Count = new Box(plate.Right - 70, plate.Y + 4, 62, plateH - 8);
                 st.Name = new Box(st.Face.Right + 8, plate.Y + 4, st.Count.X - 6 - (st.Face.Right + 8), plateH - 8);
-                st.Backs = new Box(plate.X + 4, plate.Bottom + 6, 7 * (p.BackW * BackOverlap) + p.BackW, p.BackH);
-                float pileL = p.BackH * 0.9f;
-                st.Pile = new Box(plate.Right - 4 - pileL, st.Backs.Y + p.BackH / 2 - pileL * CardRatio / 2 - 6, pileL, pileL * CardRatio + 12);
-                p.Seats[s] = st;
             }
-            float rowBottom = top + seatH;
+            float colSeatBottom = top + plateH + 6 + p.BackH;
 
             // Cột phải: bảng hành động dưới cùng, nút Chưng trên đó.
-            float rx = w - pad - side;
             float hintH = LineHeight(ActionHintFont) + 2;
             float actH = 12 + 3 * 46 + 2 * 8 + 4 + hintH + 10;
             p.Actions = new Box(rx, h - pad - actH, side, actH);
@@ -145,31 +163,35 @@ namespace DanGian.Presentation
             p.Clear = new Box(ai.X, p.Hide.Bottom + 8, ai.W, 46);
             p.Hint = new Box(ai.X - 4, p.Clear.Bottom + 4, ai.W + 8, hintH);
             p.Chung = new Box(rx, p.Actions.Y - gap - 72, side, 72);
+            float iconS = p.Chung.H - 16;
+            float textW = TextWidth("Chưng!", ChungFont, FontKind.Bold) + 8;
+            float groupX = p.Chung.X + (p.Chung.W - (iconS + 8 + textW)) / 2;
+            p.ChungIcon = new Box(groupX, p.Chung.Y + 8, iconS, iconS);
+            p.ChungText = new Box(p.ChungIcon.Right + 8, p.Chung.Y + 8, textW, iconS);
 
-            // Cột trái: bùa (Hành trình) dưới cùng, ghế mình, rồi lời nhắn.
-            p.BuaH = Math.Min(120f, p.HandCardH * 0.5f);
-            p.BuaW = p.BuaH * CardRatio;
-            p.Bua = new Box(pad, h - pad - p.BuaH, Math.Min(side, 4 * (p.BuaW + 6) + p.BuaW + 12), p.BuaH);
-            // Thẻ tên của mình ngắn lại; chồng bài đã ăn nằm bên phải thẻ, không dưới thẻ (thẻ vẽ đè lên lá).
-            float myPileL = p.BackH * 0.9f;
-            var me = new TamCucSeat { Plate = new Box(pad, p.Bua.Y - gap - plateH, side - myPileL - 12, plateH) };
+            // Cột trái: thẻ tên của mình dưới cùng (chồng bài ăn bên phải thẻ), trên đó là hàng lá bùa, rồi lời nhắn.
+            var me = new TamCucSeat { Plate = new Box(lx, h - pad - plateH, side - pileL - 12, plateH) };
             me.Name = new Box(me.Plate.X + 10, me.Plate.Y + 4, 56, plateH - 8);
             me.Count = new Box(me.Name.Right + 6, me.Plate.Y + 4, 62, plateH - 8);
-            me.Pile = new Box(me.Plate.Right + 8, me.Plate.Y + 4, myPileL, plateH - 8);
+            me.Pile = new Box(me.Plate.Right + 8, me.Plate.Y + plateH / 2 - pileH / 2, pileL, pileH);
             p.Seats[0] = me;
-            p.Message = new Box(pad, rowBottom + gap, side, Math.Min(4 * LineHeight(17) + 16, me.Plate.Y - gap - rowBottom - gap));
+            float msgMin = 2 * LineHeight(17) + 16;
+            p.BuaW = (side - 12 - 4 * 6) / 5f;
+            p.BuaH = Math.Min(p.BuaW / CardRatio, me.Plate.Y - gap - (colSeatBottom + gap + msgMin + gap));
+            p.BuaW = p.BuaH * CardRatio;
+            p.Bua = new Box(lx, me.Plate.Y - gap - p.BuaH, side, p.BuaH);
+            p.Message = new Box(lx, colSeatBottom + gap, side, Math.Min(4 * LineHeight(17) + 16, p.Bua.Y - gap - (colSeatBottom + gap)));
 
-            // Giữa chiếu: từ dưới hàng ghế tới trên tay bài, giữa hai cột.
-            float tx = pad + side + gap, tw = rx - gap - tx;
-            float labelH = LineHeight(TrickLabelFont) + 2;
-            var trickAll = new Box(tx, rowBottom + gap, tw, p.HandTouch.Y - gap - (rowBottom + gap));
-            p.Trick = new Box(trickAll.X, trickAll.Y, trickAll.W, trickAll.H - labelH - 4);
-            p.TrickLabels = new Box(trickAll.X, p.Trick.Bottom + 4, trickAll.W, labelH);
-            p.TrickMaxW = Math.Min(p.Trick.H * CardRatio, p.HandCardW);
+            // Giữa chiếu: dưới hàng của Cô Ba, trên tay bài, giữa hai cột.
+            float trickTop = top + p.BackH + gap;
+            p.Trick = new Box(tx, trickTop, tw, p.HandTouch.Y - gap - trickTop);
+            p.TrickMaxW = Math.Min((p.Trick.H - TrickVGap) / 2 * CardRatio, p.HandCardW);
             p.Deck = new Box(p.Trick.X + p.Trick.W / 2 - p.TrickMaxW / 2, p.Trick.Y + (p.Trick.H - p.TrickMaxW / CardRatio) / 2,
                 p.TrickMaxW, p.TrickMaxW / CardRatio);
             return p;
         }
+
+        private const float TrickCardGap = 5f, TrickHGap = 22f, TrickVGap = 12f;
 
         /// <summary>Lá thứ <paramref name="i"/>/<paramref name="n"/> trên tay; lá đang chọn nhô lên.</summary>
         public static Box TamCucHandSlot(TamCucTablePage p, int i, int n, bool selected = false)
@@ -196,34 +218,41 @@ namespace DanGian.Presentation
             return new Box(b.X, b.Y + b.H / 2 - lw / 2 - k + 6, b.W, lw);
         }
 
-        /// <summary>Cỡ một lá giữa chiếu khi mỗi người ra <paramref name="perPlay"/> lá.</summary>
+        /// <summary>Cỡ một lá giữa chiếu khi mỗi người ra <paramref name="perPlay"/> lá: ba nhóm (trái, giữa, phải) vừa bề ngang.</summary>
         public static float TamCucTrickCardW(TamCucTablePage p, int perPlay)
         {
             perPlay = Math.Max(1, perPlay);
-            const float cardGap = 5f, groupGap = 18f;
-            float fit = (p.Trick.W - (TrickPlays - 1) * groupGap - TrickPlays * (perPlay - 1) * cardGap) / (TrickPlays * perPlay);
+            float fit = ((p.Trick.W - 2 * TrickHGap) / 3f - (perPlay - 1) * TrickCardGap) / perPlay;
             return Math.Min(p.TrickMaxW, fit);
         }
 
         /// <summary>
-        /// Lá thứ <paramref name="index"/> trong nhóm thứ <paramref name="play"/> (thứ tự ra trong lượt) giữa chiếu, và
-        /// vùng nhóm đó (để ghi tên người ra bên dưới). Bốn nhóm luôn chia đều bề ngang nên lá không nhảy chỗ khi lượt dài thêm.
+        /// Lá thứ <paramref name="index"/> của ghế <paramref name="seat"/> giữa chiếu, xếp theo hướng ngồi: Cô Ba (2) trên,
+        /// mình (0) dưới, Bà cụ (3) bên trái, Ông đồ (1) bên phải, hai nhóm bên nằm ngang giữa. Cả bốn người ra cùng số lá
+        /// nên cỡ lá cố định suốt lượt.
         /// </summary>
-        public static (Box Card, Box Group) TamCucTrickSlot(TamCucTablePage p, int perPlay, int play, int index)
+        public static Box TamCucTrickSlot(TamCucTablePage p, int perPlay, int seat, int index)
         {
             perPlay = Math.Max(1, perPlay);
             float cw = TamCucTrickCardW(p, perPlay), ch = cw / CardRatio;
-            const float cardGap = 5f;
-            float groupW = perPlay * cw + (perPlay - 1) * cardGap;
-            float slotW = p.Trick.W / TrickPlays;
-            float gx = p.Trick.X + play * slotW + (slotW - groupW) / 2;
-            float y = p.Trick.Y + (p.Trick.H - ch) / 2;
-            var group = new Box(p.Trick.X + play * slotW, p.TrickLabels.Y, slotW, p.TrickLabels.H);
-            return (new Box(gx + index * (cw + cardGap), y, cw, ch), group);
+            float groupW = perPlay * cw + (perPlay - 1) * TrickCardGap;
+            float cx = p.Trick.X + p.Trick.W / 2, cy = p.Trick.Y + p.Trick.H / 2;
+            float gx, gy;
+            switch (seat)
+            {
+                case 2: gx = cx - groupW / 2; gy = p.Trick.Y; break;
+                case 0: gx = cx - groupW / 2; gy = p.Trick.Bottom - ch; break;
+                case 3: gx = cx - groupW / 2 - TrickHGap - groupW; gy = cy - ch / 2; break;
+                default: gx = cx + groupW / 2 + TrickHGap; gy = cy - ch / 2; break;
+            }
+            return new Box(gx + index * (cw + TrickCardGap), gy, cw, ch);
         }
 
-        /// <summary>Lá bùa thứ <paramref name="i"/> (tối đa 5) ở góc trái dưới.</summary>
-        public static Box TamCucBuaSlot(TamCucTablePage p, int i) =>
-            new Box(p.Bua.X + 6 + i * (p.BuaW + 6), p.Bua.Y, p.BuaW, p.BuaH);
+        /// <summary>Lá bùa thứ <paramref name="i"/> (tối đa 5), căn giữa hàng ở cột trái.</summary>
+        public static Box TamCucBuaSlot(TamCucTablePage p, int i)
+        {
+            float rowW = 5 * p.BuaW + 4 * 6;
+            return new Box(p.Bua.X + (p.Bua.W - rowW) / 2 + i * (p.BuaW + 6), p.Bua.Y, p.BuaW, p.BuaH);
+        }
     }
 }

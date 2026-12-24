@@ -186,14 +186,22 @@ báo chiếu và sắp hết giờ bằng cả màu lẫn tiếng. Không có ch
 Mục tiêu: **lá bài và skin là phần chính**. Bố cục tính bằng hàm thuần `UiLayout.TamCucTable` (test `TamCucTable2DFits`
 trên 10 cỡ màn); ảnh mẫu ở `docs/ui-preview/ingame-tamcuc_*.jpg`.
 - **Tay bài của mình** ở giữa phía dưới: 8 lá xếp hàng, cao khoảng 32% màn (ít nhất 30%, có test). Lá đang chọn nhô lên 12%.
-- **Ba người máy** ngồi thành hàng trên (Bà cụ trái, Cô Ba giữa, Ông đồ phải). Mỗi ghế có **thẻ tên** (nét mặt mực đổi
-  theo lời thoại và tuỳ hứng như bàn 3D, tên, số lượt đã ăn; ghế đang tới lượt chữ chàm). Dưới thẻ là lưng bài chồng lên nhau
-  như bài cầm tay, cạnh đó là chồng bài đã ăn nằm ngang. Ô thoại mọc từ nét mặt.
-- **Giữa chiếu:** lá của lượt đang đánh **dựng thẳng** (không xoay theo hướng người ra) để xem rõ tranh. Bốn nhóm theo thứ tự ra,
-  dưới mỗi nhóm có mảnh giấy ghi tên người ra. Vì cả bốn người ra cùng số lá, bề ngang chia sẵn 4 phần: lá không nhảy chỗ khi lượt dài thêm.
-  Mỗi người một lá thì lá giữa chiếu cao ít nhất 180 điểm (có test).
-- **Cột trái:** lời nhắn, thẻ tên của mình và chồng bài đã ăn, hàng lá bùa (Hành trình). **Cột phải:** nút Chưng, bảng
-  Đánh → / ← Úp / Bỏ chọn và dòng nhắc vuốt. Hai cột giữ tối thiểu 240 điểm; màn gần vuông (4:3) thì tay bài thôi to thêm.
+- **Ba người máy ngồi đúng hướng** (sửa 24/12 theo góp ý "cho rõ bài của bên nào"): Bà cụ đầu cột trái, Cô Ba giữa
+  phía trên, Ông đồ đầu cột phải. Mỗi ghế có **thẻ tên** (nét mặt mực đổi theo lời thoại và tuỳ hứng, tên, số lượt đã ăn;
+  ghế đang tới lượt chữ chàm), lưng bài chồng lên nhau như bài cầm tay, và chồng bài đã ăn nằm ngang. Ô thoại mọc từ nét mặt.
+- **Giữa chiếu theo hướng ngồi:** lá của mỗi người nằm về phía người đó: Cô Ba trên, mình dưới, Bà cụ bên trái,
+  Ông đồ bên phải (hai nhóm bên nằm ngang giữa). Nhìn chỗ là biết lá của ai, không cần nhãn tên. Lá dựng thẳng để xem rõ tranh.
+  Cả bốn người ra cùng số lá nên cỡ lá cố định suốt lượt; mỗi người một lá thì lá cao ít nhất 120 điểm (có test).
+  Bản trước xếp bốn nhóm thành hàng theo thứ tự ra, có nhãn tên: lá to hơn nhưng khó nhận ra của ai (lỗi #39).
+- **Cột trái:** lời nhắn, hàng **lá bùa** (Hành trình, cao ít nhất 120 điểm), thẻ tên của mình và chồng bài đã ăn.
+  **Cột phải:** nút **Chưng** có biểu tượng (ba lá xoè, hào quang vàng) cạnh chữ, bảng Đánh → / ← Úp / Bỏ chọn và dòng nhắc vuốt.
+  Hai cột giữ tối thiểu 240 điểm; màn gần vuông (4:3) thì tay bài thôi to thêm.
+- **Lá bùa vẽ kiểu Đông Hồ** (`tools/build_dongho_art.py`, `Resources/DanGian/TamCuc/Bua/bua_<khoá>`, cùng tỉ lệ lá Tam cúc):
+  hình khắc riêng trong khung tròn (nỏ, ngựa ô, đồng tiền, túi gấm, đòn gánh, mặt trống đồng, gậy lửa, gươm, ấn triện,
+  Ông Địa, núi, thuyền), tên viết thư pháp mỗi chữ một dòng, hoa năm cánh đếm độ hiếm, con dấu "BÙA" ở chân lá.
+  Màu giấy theo độ hiếm: thường giấy điệp mực chàm, hiếm giấy vàng hoè mực son, quý giấy son chữ vàng.
+  Test `BuaArtTests`: lá nào trong `BuaCatalog` cũng có ảnh, và độ hiếm vẽ trong ảnh khớp luật.
+  **Chạm một lá bùa** (lúc nào cũng được) để xem tên và tác dụng trong lời nhắn.
 - **Không vùng lá nào nằm dưới thẻ hay bảng nút** (giao diện vẽ đè lên lá; có test).
 - Cách làm: lá vẫn là `CardView` (trượt, lật, vòng cung giữ nguyên); camera nhìn thẳng xuống, cỡ cố định, và
   `FlatPos` đổi một điểm của bố cục giao diện ra điểm trên chiếu. Đổi cỡ màn thì tính lại bố cục, dựng lại nền và đặt lại lá.
@@ -442,6 +450,7 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 36 | Thế cờ dựng tay trong test Cờ úp đặt hai Tướng cùng cột mà không có quân chắn, nên bên đi đã bị "lộ mặt tướng" ngay từ đầu | Test `CoUpTests` | Thế cờ dựng tay trong test: đặt hai Tướng khác cột, trừ khi đang thử chính luật lộ mặt tướng |
 | 37 | Nút "Bỏ chọn" của bàn Tam cúc 2D ghi cỡ chữ 0 trong danh sách phần tử, nên test bố cục không đo được chữ và cho qua; ở màn 4:3 chữ tràn nút | Cảnh báo của bộ dựng ảnh xem trước | `CheckPage` giờ bắt mọi phần tử có chữ phải ghi cỡ chữ. Bảng nút đổi sang ba nút xếp dọc, rộng hết cột |
 | 38 | Chồng bài đã ăn của mình đặt trong thẻ tên, mà thẻ tên (IMGUI) vẽ đè lên lá (3D), nên sẽ che mất chồng bài | Đọc lại mã trước khi chạy | Test mới: không vùng lá nào được chồng lên thẻ, bảng nút, lời nhắn hay thanh trên |
+| 39 | Bàn 2D xếp lá giữa chiếu thành hàng theo thứ tự ra, có nhãn tên: người chơi khó nhận ra lá của ai, phải đọc nhãn | Người dùng xem ảnh mẫu | Bài nhiều người: đặt lá về phía người ra, như ngồi chơi thật; vị trí thay cho nhãn. Có test hướng (trái / trên / phải / dưới) |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 

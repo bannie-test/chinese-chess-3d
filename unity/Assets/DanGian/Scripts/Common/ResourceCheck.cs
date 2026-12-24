@@ -21,7 +21,7 @@ namespace DanGian.Game
             "coin", "track", "track_fill", "scroll_track", "scroll_thumb", "seal",
             "bubble", "bubble_call", "tail", "tail_call",
             "dao_branch", "mai_branch", "dao_vase", "mai_pot", "couplet_left", "couplet_right",
-            "piece_back_red", "piece_back_black", "mark_shadow", "mark_glow", "mark_dot", "mark_ring",
+            "piece_back_red", "piece_back_black", "mark_shadow", "mark_glow", "mark_dot", "mark_ring", "icon_chung",
         };
 
         /// <summary>Bảy nét mặt người chơi máy (FolkMood), Resources/DanGian/TamCuc/Folk/face_0..6.</summary>
@@ -38,6 +38,7 @@ namespace DanGian.Game
             for (int i = 0; i < FaceCount; i++) yield return "DanGian/TamCuc/Folk/face_" + i;
             yield return "DanGian/TamCuc/Skins/covers";
             yield return "DanGian/TamCuc/Skins/mask";
+            foreach (var b in DanGian.TamCuc.Run.BuaCatalog.All) yield return DanGian.Presentation.BuaArt.ResourcePath(b.Id);
             foreach (var s in TamCucCardSkins.All) yield return "DanGian/TamCuc/Skins/" + s.Key;
             foreach (var s in CoTuongSkins.All)
                 foreach (var f in new[] { "pieces", "board", "thumb" })

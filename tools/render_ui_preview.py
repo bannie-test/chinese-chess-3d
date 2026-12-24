@@ -320,6 +320,16 @@ def render(page, out):
         elif kind == "face":
             fimg = res("TamCuc/Folk/face_" + op["extra"]).resize((round(box[2]), round(box[3])), Image.LANCZOS)
             target.alpha_composite(fimg, (round(box[0]), round(box[1])))
+        elif kind == "bua_card":
+            bw, bh = round(box[2]), round(box[3])
+            sh = UI["mark_shadow"].resize((round(bw * 1.25), round(bh * 1.04)))
+            sh.putalpha(sh.getchannel("A").point(lambda v: int(v * 0.55)))
+            target.alpha_composite(sh, (round(box[0] - bw * 0.125 + 2), round(box[1] + 3)))
+            target.alpha_composite(res("TamCuc/Bua/bua_" + op["extra"]).resize((bw, bh), Image.LANCZOS), (round(box[0]), round(box[1])))
+        elif kind == "uiimg":
+            target.alpha_composite(res("UI/" + op["extra"]).resize((round(box[2]), round(box[3])), Image.LANCZOS), (round(box[0]), round(box[1])))
+        elif kind == "call_text":
+            text(target, box, op["text"], op["font"], PANEL, "bold", "left", "middle", name="call_text")
         elif kind == "bua":
             bx = [round(v) for v in box]
             d = ImageDraw.Draw(target)

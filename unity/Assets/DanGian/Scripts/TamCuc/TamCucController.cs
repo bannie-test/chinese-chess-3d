@@ -574,7 +574,8 @@ namespace DanGian.Game
             int perPlay = Mathf.Max(1, _table.Count(x => x.play == 0));
             foreach (var t in _table)
             {
-                var (card, _) = UiLayout.TamCucTrickSlot(p, perPlay, t.play, t.index);
+                // Lá nằm giữa chiếu về phía người ra: nhìn chỗ là biết lá của ai.
+                var card = UiLayout.TamCucTrickSlot(p, perPlay, t.seat, t.index);
                 FlatPlace(t.view, card, t.faceUp, 0.1f + t.play * 0.02f + t.index * 0.004f, arc: 0.5f);
             }
         }
@@ -622,6 +623,7 @@ namespace DanGian.Game
             }
 
             if (_gatherAt > 0f && Time.time >= _gatherAt) Gather();
+            HandleBuaTap();
 
             while (_queue.Count > 0 && Time.time >= _busyUntil && _gatherAt < 0f) Process(_queue.Dequeue());
 
@@ -785,6 +787,18 @@ namespace DanGian.Game
                 Audio.Play(SoundCue.CardPick);
                 Layout();
             }
+        }
+
+        /// <summary>Chạm một lá bùa (lúc nào cũng được, kể cả khi chưa tới lượt) để xem tên và tác dụng trong lời nhắn.</summary>
+        private void HandleBuaTap()
+        {
+            if (_buaViews.Count == 0 || _menuOpen || !Input.GetMouseButtonDown(0) || OverUi(Input.mousePosition)) return;
+            if (!Physics.Raycast(_cam.ScreenPointToRay(Input.mousePosition), out var hit)) return;
+            var view = hit.collider.GetComponentInParent<CardView>();
+            if (view == null || view.Bua == null || !_buaViews.Contains(view)) return;
+            Say(view.Bua.Name + ": " + view.Bua.Description);
+            view.Pulse();
+            Audio.Play(SoundCue.UiClick);
         }
 
         private CardView? CardUnder(Vector3 screen)
@@ -1022,7 +1036,7 @@ namespace DanGian.Game
             return r;
         }
 
-        private static GUIStyle? _seatName, _seatCount, _trickLabel;
+        private static GUIStyle? _seatName, _seatCount, _chungText;
 
         /// <summary>
         /// Bàn 2D: thẻ tên bốn ghế (nét mặt người máy, tên, số lượt đã ăn; ghế tới lượt chữ chàm) và tên người ra
@@ -1033,7 +1047,6 @@ namespace DanGian.Game
             var p = TablePage;
             _seatName ??= FolkUi.WithFont(new GUIStyle(FolkUi.Skin.label) { fontSize = (int)UiLayout.SeatNameFont, alignment = TextAnchor.MiddleLeft, wordWrap = false }, FolkUi.BoldFont);
             _seatCount ??= new GUIStyle(FolkUi.Small) { fontSize = (int)UiLayout.SeatCountFont, alignment = TextAnchor.MiddleRight, wordWrap = false, normal = { textColor = FolkUi.Muted } };
-            _trickLabel ??= new GUIStyle(FolkUi.Small) { fontSize = (int)UiLayout.TrickLabelFont, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = FolkUi.Muted } };
             bool playing = _game.Phase == GamePhase.Playing;
             for (int s = 0; s < 4; s++)
             {
@@ -1044,15 +1057,6 @@ namespace DanGian.Game
                 var nameStyle = new GUIStyle(_seatName) { normal = { textColor = playing && view.ToAct == s ? FolkUi.Cham : FolkUi.Than } };
                 GUI.Label(Gui.R(st.Name), ShortName(s), nameStyle);
                 GUI.Label(Gui.R(st.Count), "ăn " + view.TricksWon[s], _seatCount);
-            }
-            int perPlay = Mathf.Max(1, _table.Count(x => x.play == 0));
-            foreach (var t in _table)
-            {
-                if (t.index != 0) continue;
-                var (_, group) = UiLayout.TamCucTrickSlot(p, perPlay, t.play, 0);
-                var lb = Gui.R(UiLayout.TamCucTrickLabel(group, ShortName(t.seat)));
-                GUI.Box(lb, GUIContent.none, FolkUi.Plate);
-                GUI.Label(lb, ShortName(t.seat), _trickLabel);
             }
         }
 
@@ -1075,15 +1079,26 @@ namespace DanGian.Game
             }
             GUI.enabled = true;
             GUI.Label(Gui.R(p.Hint), UiLayout.TamCucActionHint, new GUIStyle(FolkUi.Caption) { fontSize = (int)UiLayout.ActionHintFont, normal = { textColor = FolkUi.Muted } });
-            DrawChung(Ui(Gui.R(p.Chung)));
+            DrawChung(Ui(Gui.R(p.Chung)), p);
         }
 
         /// <summary>Nút Chưng: bấm khi chưa chọn đúng bộ thì chọn sẵn bộ chưng đầu tiên, bấm lần nữa để chưng.</summary>
-        private void DrawChung(Rect cr)
+        private void DrawChung(Rect cr, UiLayout.TamCucTablePage? layout = null)
         {
             var chungOptions = Legal.Where(o => o.CallChung).ToList();
             if (chungOptions.Count == 0) return;
-            if (!GUI.Button(cr, "Chưng!", FolkUi.Call)) return;
+            bool pressed;
+            if (layout != null)
+            {
+                // 2D: biểu tượng ba lá xoè có hào quang bên trái chữ.
+                pressed = GUI.Button(cr, GUIContent.none, FolkUi.Call);
+                if (FolkUi.Image("icon_chung") is Texture2D icon) GUI.DrawTexture(Gui.R(layout.ChungIcon), icon, ScaleMode.ScaleToFit);
+                _chungText ??= FolkUi.WithFont(new GUIStyle(FolkUi.Skin.label)
+                    { fontSize = (int)UiLayout.ChungFont, alignment = TextAnchor.MiddleLeft, wordWrap = false, normal = { textColor = FolkUi.Call.normal.textColor } }, FolkUi.BoldFont);
+                GUI.Label(Gui.R(layout.ChungText), "Chưng!", _chungText);
+            }
+            else pressed = GUI.Button(cr, "Chưng!", FolkUi.Call);
+            if (!pressed) return;
             var chosen = FindOption(false, true);
             if (chosen != null) PlaySelected(false, true);
             else

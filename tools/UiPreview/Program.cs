@@ -247,22 +247,10 @@ foreach (var (sw, sh, sname) in screens)
             if (s2 != 0) for (int i = 0; i < 5; i++) ops.Add(Op("tcard", UiLayout.TamCucBackSlot(t, s2, i, 5), "", 0, back));
             if (won[s2] > 0) for (int i = 0; i < 4; i++) ops.Add(Op("tcard_h", UiLayout.TamCucPileSlot(t, s2, i), "", 0, back));
         }
-        // giữa chiếu
-        var plays = new[] { ("Ông đồ", new[] { C(3, 1), C(3, 1) }), ("Cô Ba", new[] { C(3, 0), C(3, 0) }), ("Bà cụ", new[] { back, back }) };
-        for (int pl = 0; pl < plays.Length; pl++)
-        {
-            for (int i = 0; i < 2; i++)
-            {
-                var (card, group) = UiLayout.TamCucTrickSlot(t, 2, pl, i);
-                ops.Add(Op("tcard", card, "", 0, plays[pl].Item2[i]));
-                if (i == 0)
-                {
-                    var lb = UiLayout.TamCucTrickLabel(group, plays[pl].Item1);
-                    ops.Add(Op("plate", lb));
-                    ops.Add(Op("muted_center", lb, plays[pl].Item1, UiLayout.TrickLabelFont));
-                }
-            }
-        }
+        // giữa chiếu: mỗi người ra về phía chỗ mình ngồi
+        var plays = new[] { (1, new[] { C(3, 1), C(3, 1) }), (2, new[] { C(3, 0), C(3, 0) }), (3, new[] { back, back }) };
+        foreach (var (seat, cards) in plays)
+            for (int i = 0; i < 2; i++) ops.Add(Op("tcard", UiLayout.TamCucTrickSlot(t, 2, seat, i), "", 0, cards[i]));
         // tay bài: 7 lá, đôi Sĩ đỏ đang chọn
         var hand = new[] { C(0, 1), C(1, 0), C(1, 0), C(2, 1), C(4, 0), C(5, 0), C(6, 1) };
         for (int i = 0; i < hand.Length; i++)
@@ -279,9 +267,11 @@ foreach (var (sw, sh, sname) in screens)
         ops.Add(Op("ghost", t.Hide, "← Úp"));
         ops.Add(Op("ghost", t.Clear, "Bỏ chọn"));
         ops.Add(Op("muted_center", t.Hint, UiLayout.TamCucActionHint, UiLayout.ActionHintFont));
-        ops.Add(Op("call", t.Chung, "Chưng!", 22));
+        ops.Add(Op("call", t.Chung, "", 22));
+        ops.Add(Op("uiimg", t.ChungIcon, "", 0, "icon_chung"));
+        ops.Add(Op("call_text", t.ChungText, "Chưng!", UiLayout.ChungFont));
         if (run)
-            for (int i = 0; i < 3; i++) ops.Add(Op("bua", UiLayout.TamCucBuaSlot(t, i), new[] { "Bùa Táo quân", "Bùa Thần tài", "Bùa Ông Địa" }[i]));
+            for (int i = 0; i < 4; i++) ops.Add(Op("bua_card", UiLayout.TamCucBuaSlot(t, i), "", 0, new[] { "no_than", "tho_dia", "guom_ho", "son_tinh" }[i]));
         if (variant != "menu")
         {
             var avoid = new List<Box> { new Box(0, 0, w, th.Bar.Bottom + 6), t.HandTouch, t.Actions, t.Chung, t.Message };

@@ -294,7 +294,6 @@ namespace DanGian.Tests
             }
             // Lá bài là phần chính: tay bài cao ít nhất 30% màn, lá giữa chiếu (mỗi người một lá) cao ít nhất 180.
             Assert.True(t.HandCardH >= h * 0.3f - 0.5f, $"{sw}x{sh}: lá trên tay thấp {t.HandCardH}");
-            Assert.True(UiLayout.TamCucTrickCardW(t, 1) / UiLayout.CardRatio >= 180f, $"{sw}x{sh}: lá giữa chiếu nhỏ");
             for (int i = 0; i < 8; i++)
             {
                 Assert.True(UiLayout.TamCucHandSlot(t, i, 8, true).Inside(t.HandTouch), $"lá {i} nhô ra ngoài vùng chạm");
@@ -313,20 +312,31 @@ namespace DanGian.Tests
             foreach (var c in cardAreas)
                 foreach (var pn in panels) Assert.False(c.Overlaps(pn), $"{sw}x{sh}: vùng lá {c} nằm dưới {pn}");
             Assert.True(t.Deck.Inside(t.Trick));
-            // Mọi cỡ lượt (1 tới 5 lá mỗi người): bốn nhóm nằm trong vùng giữa, không chồng nhau.
+            // Mọi cỡ lượt (1 tới 5 lá mỗi người): nhóm của mỗi ghế nằm trong vùng giữa, đúng hướng ngồi, không chồng nhau.
             for (int n = 1; n <= 5; n++)
             {
                 var cards = new List<Box>();
-                for (int play = 0; play < UiLayout.TrickPlays; play++)
+                var groups = new Box[4];
+                for (int s = 0; s < 4; s++)
                     for (int i = 0; i < n; i++)
                     {
-                        var (card, group) = UiLayout.TamCucTrickSlot(t, n, play, i);
-                        Assert.True(card.Inside(t.Trick), $"{sw}x{sh}: lượt {n} lá, nhóm {play} lá {i} tràn {card}");
-                        Assert.True(group.Inside(t.TrickLabels));
+                        var card = UiLayout.TamCucTrickSlot(t, n, s, i);
+                        Assert.True(card.Inside(t.Trick), $"{sw}x{sh}: lượt {n} lá, ghế {s} lá {i} tràn {card}");
                         Assert.DoesNotContain(cards, c => c.Overlaps(card));
                         cards.Add(card);
+                        if (i == 0) groups[s] = card;
                     }
+                Assert.True(groups[3].X < groups[2].X && groups[2].X < groups[1].X, "trái / giữa / phải sai hướng");
+                Assert.True(groups[2].Y < groups[3].Y && groups[3].Y < groups[0].Y, "trên / giữa / dưới sai hướng");
+                Assert.True(groups[1].Y == groups[3].Y, "hai nhóm bên phải nằm ngang nhau");
             }
+            // Mỗi người một lá: lá giữa chiếu cao ít nhất 120 (bốn nhóm theo hướng ngồi chiếm hai hàng).
+            Assert.True(UiLayout.TamCucTrickCardW(t, 1) / UiLayout.CardRatio >= 120f, $"{sw}x{sh}: lá giữa chiếu nhỏ");
+            // Lá bùa đủ to để xem tranh: cao ít nhất 120.
+            Assert.True(t.BuaH >= 120f, $"{sw}x{sh}: lá bùa thấp {t.BuaH}");
+            // Ghế đúng hướng: Bà cụ bên trái, Cô Ba giữa trên, Ông đồ bên phải, mình dưới.
+            Assert.True(t.Seats[3].Plate.Right < t.Trick.X && t.Seats[1].Plate.X > t.Trick.Right);
+            Assert.True(t.Seats[2].Backs.Bottom <= t.Trick.Y && t.Seats[0].Plate.Y > t.Trick.Bottom);
         }
 
         [Theory, MemberData(nameof(Screens))]
