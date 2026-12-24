@@ -257,6 +257,30 @@ trên 10 cỡ màn); ảnh mẫu ở `docs/ui-preview/ingame-tamcuc_*.jpg`.
 | Thắng / thua / hoà | `GameWin` / `GameLose` / `GameDraw` |
 | Nhạc nền | `CoTuongBattle` |
 
+## 3a. Chơi trên điện thoại (24/12)
+Người chơi: "tối ưu cho game trên mobile". Giao diện IMGUI dựng cho khung 1100 x 720 điểm; trên điện thoại 6,5 inch
+khung đó làm nút cao 44 điểm chỉ còn khoảng 4,5 mm, chữ thân khoảng 1,9 mm.
+- **Khung gọn cho điện thoại:** máy có cạnh ngắn dưới 3,8 inch (theo `Screen.dpi`) dùng khung 960 x 540 điểm
+  (`UiLayout.IsPhone`, `PhoneRefHeight`), nên mọi thứ to hơn một phần ba: nút khoảng 6 mm, chữ thân khoảng 2,3 mm trên máy
+  2400 x 1080. Không biết dpi (Editor, máy tính) hoặc máy tính bảng thì giữ khung 1100 x 720.
+- **Bản gọn của từng màn khi khung thấp hơn 640 điểm** (`UiLayout.CompactHeight`): menu bỏ đường chỉ và dòng phụ, tên game
+  nhỏ hơn; Giới thiệu bỏ câu Kiều và hai chậu hoa; màn sẵn sàng đưa tình trạng bot và nút Sẵn sàng thành cột phải;
+  bàn Tam cúc thu lưng bài đối thủ (64 xuống 48) và để tay bài bằng 30% chiều cao, nhường chỗ cho lá giữa chiếu.
+  Mọi test bố cục chạy thêm tám cỡ điện thoại thật (kèm dpi); test đòi nút ít nhất 4,5 mm, chữ thân ít nhất 1,9 mm.
+- **Vùng an toàn:** giao diện nằm trong `Screen.safeArea` (tai thỏ, góc bo, thanh vuốt); nền giấy, sàn gỗ, lớp mờ vẫn phủ kín
+  màn (`Gui.Full`). Mọi phép đổi toạ độ màn hình sang giao diện đi qua `Gui.ToGui` / `Gui.ToScreenPx`.
+- **Máy:** chỉ màn ngang (xoay hai chiều ngang), 60 khung hình, tắt đa chạm, trong ván màn không tự tắt.
+- **Không sinh rác mỗi khung hình:** OnGUI chạy nhiều lần mỗi khung; mọi kiểu chữ đổi màu / cỡ dùng `FolkUi.Variant`
+  (tạo một lần rồi dùng lại) thay cho `new GUIStyle(...)` trong lúc vẽ.
+- **Chưa kiểm trên máy thật:** chữ IMGUI bị phóng theo `GUI.matrix` có thể hơi mờ ở tỉ lệ lớn; cần xem trên điện thoại.
+
+### Bộ sưu tập chỉ để xem; ảnh đại diện là cờ gỗ
+- Bộ sưu tập chỉ xem ảnh và tên các bộ, không có nút chọn (người chơi, 24/12). Chọn bộ cho ván ở màn sẵn sàng đầu ván (mục 2.6).
+  Nút ở màn của trò đổi thành "Xem bộ quân" / "Xem bộ bài".
+- Ảnh đại diện Cờ tướng (menu, màn của trò) luôn là quân gỗ khắc tiêu chuẩn, không đổi theo bộ đang dùng
+  (trước đây đổi theo, người chơi thấy quân rối bóng Indonesia làm ảnh đại diện).
+- Bỏ dòng "Sức bot: ... · đổi trong Cài đặt" ở menu và màn của trò; sức bot chỉ còn ở Cài đặt.
+
 ## 3b. Phong cách giao diện: tranh Đông Hồ (bản 4, 23/12)
 Bản 3 vẫn bị chê "AI slop". Bản 4 lấy thẳng ngôn ngữ tranh khắc gỗ Đông Hồ; mẫu duyệt ở `docs/mockups/tet-dong-ho/`
 (caidat, gioithieu, banchoi_a/b, bieucam), người chơi duyệt rồi mới áp ("Áp vào game"). Phần dưới ghi những gì thay bản 3;
@@ -302,7 +326,7 @@ Bản 3 sửa theo từng ý:
   (thay băng đỏ đuôi xẻ). Tên game trên menu là chữ mực lớn, dưới có đường chỉ vàng với hoa thị ở giữa.
 - **Trống đồng đứng yên.** Trước đây trống xoay bằng ma trận IMGUI; mỗi khung hình điểm ảnh bị làm tròn khác nhau nên
   hoa văn rung. Ảnh minh hoạ quạt bài giờ xoay bằng ma trận tính trong toạ độ giao diện, không dùng `RotateAroundPivot`.
-- **Không nhắc skin ở đâu:** bỏ mọi dòng chú thích về skin miễn phí / khoá skin. Nút là "Bộ sưu tập", "Đổi bộ quân", "Đổi bộ bài".
+- **Không nhắc skin ở đâu:** bỏ mọi dòng chú thích về skin miễn phí / khoá skin. Nút là "Bộ sưu tập", "Xem bộ quân", "Xem bộ bài" (Bộ sưu tập chỉ để xem; chọn bộ ở màn sẵn sàng đầu ván).
   Test `IntroHasNoSkinTalk` chặn chữ "skin" trong phần Giới thiệu.
 - **Phông** (`Resources/DanGian/Fonts/`): bản 3 dùng Alegreya; **bản 4 đổi sang Taviraj + Charmonman** (xem trên).
   Bề rộng ký tự và chiều cao dòng sinh từ file phông bằng `tools/font_metrics.py` vào `FontMetrics.cs`; `check.sh` kiểm khớp
@@ -451,6 +475,9 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 37 | Nút "Bỏ chọn" của bàn Tam cúc 2D ghi cỡ chữ 0 trong danh sách phần tử, nên test bố cục không đo được chữ và cho qua; ở màn 4:3 chữ tràn nút | Cảnh báo của bộ dựng ảnh xem trước | `CheckPage` giờ bắt mọi phần tử có chữ phải ghi cỡ chữ. Bảng nút đổi sang ba nút xếp dọc, rộng hết cột |
 | 38 | Chồng bài đã ăn của mình đặt trong thẻ tên, mà thẻ tên (IMGUI) vẽ đè lên lá (3D), nên sẽ che mất chồng bài | Đọc lại mã trước khi chạy | Test mới: không vùng lá nào được chồng lên thẻ, bảng nút, lời nhắn hay thanh trên |
 | 39 | Bàn 2D xếp lá giữa chiếu thành hàng theo thứ tự ra, có nhãn tên: người chơi khó nhận ra lá của ai, phải đọc nhãn | Người dùng xem ảnh mẫu | Bài nhiều người: đặt lá về phía người ra, như ngồi chơi thật; vị trí thay cho nhãn. Có test hướng (trái / trên / phải / dưới) |
+| 40 | Chữ trong Unity hiện sai ký tự ("Về menu" thành "Vd menu", "Bạn" thành "Cạn", "Đỏ" thành "Đh"). Khi thay phông Alegreya bằng Taviraj / Charmonman, file mới được giữ `.meta` cũ (cùng GUID, `fontNames` vẫn ghi "Alegreya"), nên Unity dùng bảng ký tự cũ đã lưu cho phông mới. Ghép thử chỉ số ký tự Taviraj vào bảng Alegreya ra đúng các chữ sai trong ảnh chụp | Ảnh chụp Unity của người dùng; check.sh chỉ kiểm file phông, không kiểm `.meta` | Ba phông có GUID mới và `fontNames` đúng tên. `check_glyphs.py` giờ kiểm `.meta` của phông: `fontNames` phải khớp tên trong file, GUID không được từng là của file khác trong lịch sử git. **Thay file tài nguyên bằng file khác: tạo `.meta` mới, đừng đổi tên file cũ** |
+| 41 | Ảnh xem trước báo "Đang dùng" gãy hai dòng ở nút ô skin trên khung điện thoại, nhưng test lưới không đo chữ trong nút ô. Hoá ra bộ vẽ ảnh dùng đệm nút thường (16) thay cho đệm nút ô (10), trong game chữ vẫn vừa | Cảnh báo của bộ vẽ ảnh xem trước | Bộ vẽ ảnh dùng đúng đệm nút ô. Test lưới đo chữ dài nhất trên nút ô (dư 4 điểm) |
+| 42 | Một lần chạy test báo "Passed" dù mã test mới không biên dịch được: lệnh lọc chỉ in dòng tổng kết, mà dòng đó là của bản build cũ | Đọc kỹ đầu ra | Khi lọc đầu ra `dotnet test`, luôn giữ cả dòng `error` |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 
@@ -461,7 +488,7 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 1. Chạy toàn bộ test.
 2. Biên dịch thử mã Unity và mã Editor; cảnh báo cũng tính là lỗi.
 3. Kiểm tên tài nguyên và file `.meta` (cả mã trong `src/`).
-4. Kiểm số đo phông khớp file phông, và mọi ký tự trong chuỗi giao diện đều có trong phông.
+4. Kiểm số đo phông khớp file phông, mọi ký tự trong chuỗi giao diện đều có trong phông, và `.meta` của phông đúng tên, GUID riêng.
 5. Vẽ ảnh xem trước giao diện (kể cả giao diện trong ván) và báo chữ tràn khung.
 
 Việc chưa kiểm chứng được (chạy trong Editor, trên điện thoại, cảnh 3D) luôn ghi rõ. Cảnh 3D (bàn cờ tướng, khung cảnh Tam cúc,

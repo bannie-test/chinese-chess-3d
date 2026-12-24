@@ -465,12 +465,12 @@ namespace DanGian.Game
             {
                 int idx = side == Side.Red ? 0 : 1;
                 bool low = turn && _clock.Active == idx && _clock.IsLow;
-                var cs = new GUIStyle(ClockStyle) { normal = { textColor = low ? FolkUi.Son : turn ? FolkUi.Cham : FolkUi.Muted } };
+                var cs = FolkUi.Variant(ClockStyle, low ? FolkUi.Son : turn ? FolkUi.Cham : FolkUi.Muted);
                 GUI.Label(Gui.R(c.Clock), TurnClock.Format(_clock.MainLeft(idx)), cs);
                 if (turn && _clock.Active == idx)
-                    GUI.Label(Gui.R(c.MoveClock), "nước " + TurnClock.Format(_clock.MoveLeft), new GUIStyle(MoveStyle) { normal = { textColor = low ? FolkUi.Son : FolkUi.Muted } });
+                    GUI.Label(Gui.R(c.MoveClock), "nước " + TurnClock.Format(_clock.MoveLeft), FolkUi.Variant(MoveStyle, low ? FolkUi.Son : FolkUi.Muted));
             }
-            else GUI.Label(Gui.R(c.Clock), "—", new GUIStyle(ClockStyle) { normal = { textColor = FolkUi.Muted } });
+            else GUI.Label(Gui.R(c.Clock), "—", FolkUi.Variant(ClockStyle, FolkUi.Muted));
 
             // Quân bên này đã ăn được.
             int i = 0;
@@ -495,7 +495,7 @@ namespace DanGian.Game
             var r = Gui.R(p.Status);
             GUI.Box(r, GUIContent.none, FolkUi.Plate);
             GUI.Label(new Rect(r.x + 14, r.y + 10, r.width - 28, r.height - 20), turn + "\n" + ModeLine,
-                new GUIStyle(StatusStyle) { normal = { textColor = color } });
+                FolkUi.Variant(StatusStyle, color));
         }
 
         private void DrawMenu(UiLayout.CoTuongTablePage p)

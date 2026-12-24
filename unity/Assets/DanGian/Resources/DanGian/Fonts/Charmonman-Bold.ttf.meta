@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 1840bdde56395f54b04a624c77a2b8a1
+guid: 1370b38a48374ad7b21f7f87b1cb5f23
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Alegreya SC
+  - Charmonman Bold
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

@@ -118,14 +118,37 @@ namespace DanGian.Game
         }
     }
 
-    /// <summary>IMGUI co giãn theo màn hình (thiết kế cho chiều cao 720).</summary>
+    /// <summary>
+    /// IMGUI co giãn theo màn hình (khung thiết kế 1100 x 720; điện thoại 960 x 540, xem UiLayout.Scale).
+    /// Giao diện nằm trong vùng an toàn của máy (Screen.safeArea: chừa tai thỏ, góc bo, thanh vuốt);
+    /// nền giấy, chiếu và lớp mờ phủ cả màn (<see cref="Full"/>).
+    /// </summary>
     public static class Gui
     {
+        private static Rect Safe
+        {
+            get
+            {
+                var a = Screen.safeArea;
+                return a.width < 8 || a.height < 8 ? new Rect(0, 0, Screen.width, Screen.height) : a;
+            }
+        }
+
         /// <summary>
-        /// Điểm giao diện sang pixel. Giao diện thiết kế cho khung tối thiểu 1100 x 720 điểm; màn nhỏ hơn
-        /// (kể cả cửa sổ Game nhỏ trong Editor) thì thu lại, màn lớn thì phóng to. Công thức ở UiLayout (có test).
+        /// Điểm giao diện sang pixel. Màn nhỏ hơn khung (kể cả cửa sổ Game nhỏ trong Editor) thì thu lại,
+        /// màn lớn thì phóng to; điện thoại (theo Screen.dpi) dùng khung nhỏ hơn cho chữ và nút to hơn.
+        /// Công thức ở UiLayout (có test).
         /// </summary>
-        public static float Scale => UiLayout.Scale(Screen.width, Screen.height);
+        public static float Scale
+        {
+            get { var a = Safe; return UiLayout.Scale(a.width, a.height, Screen.dpi); }
+        }
+
+        /// <summary>Góc trên trái của vùng an toàn, tính bằng pixel từ góc trên trái màn hình.</summary>
+        public static Vector2 OffsetPx
+        {
+            get { var a = Safe; return new Vector2(a.x, Screen.height - a.yMax); }
+        }
 
         /// <summary>Đổi ô của bố cục thuần (UiLayout) sang Rect của Unity.</summary>
         public static Rect R(Box b) => new Rect(b.X, b.Y, b.W, b.H);
@@ -133,23 +156,38 @@ namespace DanGian.Game
         public static void Begin()
         {
             float s = Scale;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
+            var o = OffsetPx;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(o.x, o.y, 0f), Quaternion.identity, new Vector3(s, s, 1f));
             GUI.skin = FolkUi.Skin; // giao diện dân gian cho mọi màn
         }
 
-        /// <summary>Vị trí con trỏ có nằm trong vùng giao diện không (để không bấm xuyên xuống bàn).</summary>
-        public static float Width => Screen.width / Scale;
-        public static float Height => Screen.height / Scale;
+        /// <summary>Kích thước vùng giao diện (vùng an toàn), tính bằng điểm.</summary>
+        public static float Width => Safe.width / Scale;
+        public static float Height => Safe.height / Scale;
 
-        /// <summary>Đổi toạ độ màn hình (pixel, gốc dưới trái) sang toạ độ GUI (gốc trên trái, đã chia tỉ lệ).</summary>
-        public static Vector2 ToGui(Vector3 screenPosition) =>
-            new Vector2(screenPosition.x / Scale, (Screen.height - screenPosition.y) / Scale);
+        /// <summary>Cả màn hình (kể cả phần ngoài vùng an toàn), tính bằng điểm giao diện: để vẽ nền phủ kín.</summary>
+        public static Rect Full
+        {
+            get
+            {
+                float s = Scale;
+                var o = OffsetPx;
+                return new Rect(-o.x / s, -o.y / s, Screen.width / s, Screen.height / s);
+            }
+        }
 
-        public static bool PointerOver(Rect guiRect, Vector3 screenPosition)
+        /// <summary>Đổi toạ độ màn hình (pixel, gốc dưới trái) sang toạ độ GUI (gốc trên trái vùng an toàn, đã chia tỉ lệ).</summary>
+        public static Vector2 ToGui(Vector3 screenPosition)
         {
             float s = Scale;
-            var p = new Vector2(screenPosition.x / s, (Screen.height - screenPosition.y) / s);
-            return guiRect.Contains(p);
+            var o = OffsetPx;
+            return new Vector2((screenPosition.x - o.x) / s, (Screen.height - screenPosition.y - o.y) / s);
         }
+
+        /// <summary>Điểm giao diện sang pixel màn hình (gốc trên trái), cho GUIUtility.RotateAroundPivot.</summary>
+        public static Vector2 ToScreenPx(Vector2 gui) => OffsetPx + gui * Scale;
+
+        /// <summary>Vị trí con trỏ có nằm trong vùng giao diện không (để không bấm xuyên xuống bàn).</summary>
+        public static bool PointerOver(Rect guiRect, Vector3 screenPosition) => guiRect.Contains(ToGui(screenPosition));
     }
 }

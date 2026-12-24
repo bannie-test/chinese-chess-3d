@@ -10,9 +10,9 @@ namespace DanGian.Game
     public enum SkinGame { TamCuc, CoTuong }
 
     /// <summary>
-    /// Lưới chọn skin (mọi skin đều miễn phí và mở sẵn). Hai cách dùng:
-    /// - Bộ sưu tập ở menu: chọn skin mặc định cho các ván sau.
-    /// - Màn sẵn sàng đầu ván (<see cref="MatchReady"/>): có đếm ngược, bấm "Sẵn sàng" là khoá.
+    /// Lưới skin (mọi skin đều miễn phí và mở sẵn). Hai cách dùng:
+    /// - Bộ sưu tập ở menu: chỉ xem, không có nút chọn (<see cref="ViewOnly"/>).
+    /// - Màn sẵn sàng đầu ván (<see cref="MatchReady"/>): chọn bộ cho ván, có đếm ngược, bấm "Sẵn sàng" là khoá.
     /// Chọn skin nào là đổi ngay (bài / quân trên bàn đổi theo để xem trước).
     /// Vị trí mọi ô tính ở <see cref="UiLayout.SkinGrid"/> (có test trên nhiều cỡ màn); ở đây chỉ vẽ.
     /// </summary>
@@ -22,6 +22,8 @@ namespace DanGian.Game
         public SkinGame Game { get; private set; }
         /// <summary>false khi đã khoá (đã sẵn sàng hoặc ván đã bắt đầu).</summary>
         public bool Editable { get; set; } = true;
+        /// <summary>Bộ sưu tập: chỉ xem ảnh và tên, không có nút chọn, không tô ô đang dùng.</summary>
+        public bool ViewOnly { get; set; }
 
         public SkinPanel(SkinGame game) => Game = game;
 
@@ -74,7 +76,7 @@ namespace DanGian.Game
         {
             var items = Items();
             var kind = Game == SkinGame.TamCuc ? UiLayout.GridKind.Cards : UiLayout.GridKind.Pieces;
-            var grid = UiLayout.SkinGrid(view.width, kind, items.Select(i => i.item).ToList(), view.height);
+            var grid = UiLayout.SkinGrid(view.width, kind, items.Select(i => i.item).ToList(), view.height, !ViewOnly);
             var content = new Rect(0, 0, grid.ContentWidth, Mathf.Max(grid.ContentHeight, view.height));
             _scroll = GUI.BeginScrollView(view, _scroll, content, false, true);
 
@@ -83,7 +85,7 @@ namespace DanGian.Game
             foreach (var t in grid.Tiles)
             {
                 var (id, key, item, art) = items[t.Index];
-                bool on = current == id;
+                bool on = !ViewOnly && current == id;
                 var img = Gui.R(t.Image);
                 if (on) GUI.Box(Gui.R(t.Bounds), GUIContent.none, FolkUi.Secondary);
                 if (Game == SkinGame.TamCuc)
@@ -99,6 +101,7 @@ namespace DanGian.Game
                     else GUI.Box(img, "thiếu ảnh", Missing);
                 }
                 GUI.Label(Gui.R(t.Caption), item.Name, on ? CaptionOn : CaptionStyle);
+                if (ViewOnly) continue;
                 GUI.enabled = Editable && art && !on;
                 if (GUI.Button(Gui.R(t.Button), on ? "Đang dùng" : art ? "Chọn" : "Thiếu ảnh", on ? TileButtonOn : TileButton))
                 {

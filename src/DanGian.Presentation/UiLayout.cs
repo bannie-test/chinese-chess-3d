@@ -60,6 +60,17 @@ namespace DanGian.Presentation
         public const float RefHeight = 720f, MinWidth = 1100f;
 
         /// <summary>
+        /// Điện thoại (màn nằm ngang thấp hơn <see cref="PhoneMaxInches"/> inch) dùng khung nhỏ hơn, 1060 x 600 điểm,
+        /// để mọi thứ to thêm 20%: ở khung 720, điện thoại 6,5 inch chỉ còn nút cao 4,5 mm và chữ thân 1,9 mm (24/12).
+        /// Ở khung 600, nút 44 điểm cao khoảng 5,4 mm, chữ 18 điểm khoảng 2,3 mm.
+        /// </summary>
+        public const float PhoneRefHeight = 540f, PhoneMinWidth = 960f, PhoneMaxInches = 3.8f;
+
+        /// <summary>Màn này có phải điện thoại không (dpi 0 = không biết, coi như máy tính / máy tính bảng).</summary>
+        public static bool IsPhone(float screenW, float screenH, float dpi) =>
+            dpi > 0 && Math.Min(screenW, screenH) / dpi < PhoneMaxInches;
+
+        /// <summary>
         /// Góc móc vuông của khung (ảnh frame 128 px, viền 9 mảnh 32) chiếm khoảng 26 x 26 điểm tính từ góc ngoài.
         /// Đệm trong khung lớn hơn thế, để chữ và nút không bao giờ đè lên góc khung.
         /// </summary>
@@ -77,16 +88,21 @@ namespace DanGian.Presentation
         /// </summary>
         public const float ButtonPadX = 32f, ButtonPadY = 12f;
 
-        /// <summary>Tỉ lệ từ điểm giao diện sang pixel: luôn vừa cả chiều cao 720 lẫn chiều rộng 1100.</summary>
-        public static float Scale(float screenW, float screenH)
+        /// <summary>
+        /// Tỉ lệ từ điểm giao diện sang pixel: luôn vừa cả chiều cao 720 lẫn chiều rộng 1100
+        /// (điện thoại: 600 và 1060, xem <see cref="IsPhone"/>).
+        /// </summary>
+        public static float Scale(float screenW, float screenH, float dpi = 0f)
         {
             if (screenW <= 0 || screenH <= 0) return 1f;
-            return Math.Min(screenH / RefHeight, screenW / MinWidth);
+            return IsPhone(screenW, screenH, dpi)
+                ? Math.Min(screenH / PhoneRefHeight, screenW / PhoneMinWidth)
+                : Math.Min(screenH / RefHeight, screenW / MinWidth);
         }
 
-        public static (float W, float H) Canvas(float screenW, float screenH)
+        public static (float W, float H) Canvas(float screenW, float screenH, float dpi = 0f)
         {
-            float s = Scale(screenW, screenH);
+            float s = Scale(screenW, screenH, dpi);
             return (screenW / s, screenH / s);
         }
 
@@ -110,8 +126,9 @@ namespace DanGian.Presentation
         public sealed class Tile
         {
             public int Index;
+            /// <summary>Button cao 0 khi lưới chỉ để xem (Bộ sưu tập).</summary>
             public Box Image, Caption, Button;
-            public Box Bounds => new Box(Image.X - 6, Image.Y - 6, Image.W + 12, Button.Bottom - Image.Y + 12);
+            public Box Bounds => new Box(Image.X - 6, Image.Y - 6, Image.W + 12, Math.Max(Caption.Bottom, Button.Bottom) - Image.Y + 12);
         }
 
         public sealed class Grid
@@ -131,10 +148,12 @@ namespace DanGian.Presentation
 
         /// <summary>
         /// Xếp lưới skin trong một khung nhìn rộng <paramref name="viewW"/> (toạ độ tính từ góc nội dung cuộn).
-        /// Mỗi nhóm có một dòng tiêu đề; mỗi ô có ảnh, tên (tối đa hai dòng, cỡ CaptionFont) và một nút.
+        /// Mỗi nhóm có một dòng tiêu đề; mỗi ô có ảnh, tên (tối đa hai dòng, cỡ CaptionFont) và một nút Chọn
+        /// (<paramref name="buttons"/> = false: chỉ xem, không có nút, như ở Bộ sưu tập; chọn skin ở màn sẵn sàng đầu ván).
         /// </summary>
-        public static Grid SkinGrid(float viewW, GridKind kind, IReadOnlyList<GridItem> items, float viewH = float.MaxValue)
+        public static Grid SkinGrid(float viewW, GridKind kind, IReadOnlyList<GridItem> items, float viewH = float.MaxValue, bool buttons = true)
         {
+            float buttonH = buttons ? TileButtonH + 4 : 0;
             var g = new Grid();
             const float margin = 8f; // chừa chỗ cho khung tô của ô đang chọn
             float usable = viewW - ScrollBarW - 2 * margin;
@@ -142,7 +161,7 @@ namespace DanGian.Presentation
             int cols = Math.Max(1, (int)((usable + TileGap) / (target + TileGap)));
             float tileW = Math.Min(target * 1.15f, (usable - (cols - 1) * TileGap) / cols);
             // Hàng đầu (tiêu đề nhóm + một hàng ô, kể cả nút) phải hiện trọn trong khung nhìn, khỏi phải cuộn mới thấy nút.
-            float fixedH = HeaderH + 4 + 6 + 4 + CaptionH + 4 + TileButtonH + 6 + 4;
+            float fixedH = HeaderH + 4 + 6 + 4 + CaptionH + buttonH + 6 + 4;
             float maxImg = viewH - fixedH;
             if (tileW * ImageAspect(kind) > maxImg) tileW = Math.Max(MinTileW, maxImg / ImageAspect(kind));
             if (cols * tileW + (cols - 1) * TileGap < usable - tileW - TileGap)
@@ -150,7 +169,7 @@ namespace DanGian.Presentation
             float rowW = cols * tileW + (cols - 1) * TileGap;
             float x0 = margin + (usable - rowW) / 2;
             float imgH = tileW * ImageAspect(kind);
-            float tileH = 6 + imgH + 4 + CaptionH + 4 + TileButtonH + 6;
+            float tileH = 6 + imgH + 4 + CaptionH + buttonH + 6;
             g.Columns = cols;
             g.ContentWidth = viewW - ScrollBarW;
 
@@ -169,7 +188,7 @@ namespace DanGian.Presentation
                 float x = x0 + col * (tileW + TileGap);
                 var img = new Box(x, y + 6, tileW, imgH);
                 var cap = new Box(x - TileGap / 2 + 1, img.Bottom + 4, tileW + TileGap - 2, CaptionH);
-                var btn = new Box(x, cap.Bottom + 4, tileW, TileButtonH);
+                var btn = buttons ? new Box(x, cap.Bottom + 4, tileW, TileButtonH) : new Box(x, cap.Bottom, tileW, 0);
                 g.Tiles.Add(new Tile { Index = i, Image = img, Caption = cap, Button = btn });
                 if (++col == cols) { col = 0; y += tileH + TileGap; }
             }
@@ -192,6 +211,10 @@ namespace DanGian.Presentation
 
         // ------------------------------------------------------------------ Bộ sưu tập
 
+        /// <summary>
+        /// Bộ sưu tập: chỉ để xem mọi bộ bài / bộ quân (người chơi, 24/12: "ở bộ sưu tập, chỉ xem chứ không chọn skin").
+        /// Chọn bộ dùng cho ván ở màn sẵn sàng đầu ván.
+        /// </summary>
         public sealed class CollectionPage
         {
             public Box Back, Banner, Panel, TabCards, TabPieces, View;
@@ -246,6 +269,17 @@ namespace DanGian.Presentation
             p.Timer = new Box(inner.Right - 170, inner.Y + 3, 170, 42);
             p.Title = new Box(p.Leave.Right + 16, inner.Y + 3, p.Timer.X - 10 - (p.Leave.Right + 16), 42);
             p.Bar = new Box(inner.X, p.Leave.Bottom + 8, inner.W, 10);
+            if (h < CompactHeight)
+            {
+                // Khung thấp (điện thoại): tình trạng bot và nút Sẵn sàng thành cột bên phải, lưới cao hết khung.
+                const float colW = 220f;
+                float vy = p.Bar.Bottom + 10;
+                p.Ready = new Box(inner.Right - colW, inner.Bottom - 54, colW, 54);
+                p.Bots = new Box[bots];
+                for (int i = 0; i < bots; i++) p.Bots[i] = new Box(p.Ready.X, vy + i * 36, colW, 30);
+                p.View = new Box(inner.X, vy, inner.W - colW - 16, inner.Bottom - vy);
+                return p;
+            }
             p.Ready = new Box(inner.Right - 220, inner.Bottom - 54, 220, 54);
             float bw = Math.Min(230f, (p.Ready.X - 16 - inner.X) / Math.Max(1, bots));
             p.Bots = new Box[bots];
@@ -274,23 +308,32 @@ namespace DanGian.Presentation
 
         public sealed class MenuPage
         {
-            public Box Title, Divider, Subtitle, Drum, Collection, Settings, Intro, Footer;
+            public Box Title, Divider, Subtitle, Drum, Collection, Settings, Intro;
+            /// <summary>Cỡ chữ tên game: 60, khung thấp (điện thoại) 48.</summary>
+            public float TitleFont = MenuTitleFont;
+            /// <summary>Khung thấp: bỏ đường chỉ và dòng phụ để thẻ trò đủ cao.</summary>
+            public bool Compact;
             public GameCard CoTuong = new GameCard(), TamCuc = new GameCard();
             public IEnumerable<Part> Parts()
             {
-                yield return new Part("title", Title, false, "Dân Gian", MenuTitleFont, FontKind.Display);
-                yield return new Part("divider", Divider);
-                yield return new Part("subtitle", Subtitle, false, MenuSubtitle, 17);
+                yield return new Part("title", Title, false, "Dân Gian", TitleFont, FontKind.Display);
+                if (!Compact)
+                {
+                    yield return new Part("divider", Divider);
+                    yield return new Part("subtitle", Subtitle, false, MenuSubtitle, 17);
+                }
                 foreach (var x in CoTuong.Parts("cotuong", GameName(Game.CoTuong), GameTagline(Game.CoTuong))) yield return x;
                 foreach (var x in TamCuc.Parts("tamcuc", GameName(Game.TamCuc), GameTagline(Game.TamCuc))) yield return x;
                 yield return new Part("collection", Collection, true, "Bộ sưu tập", 18);
                 yield return new Part("settings", Settings, true, "Cài đặt", 18);
                 yield return new Part("intro", Intro, true, "Giới thiệu", 18);
-                yield return new Part("footer", Footer, false, "Sức bot: Cao thủ  ·  đổi trong Cài đặt", 15);
             }
         }
 
         public const float MenuTitleFont = 60f, GameNameFont = 36f;
+
+        /// <summary>Khung thấp (điện thoại, khung 540): các màn dùng bản gọn.</summary>
+        public const float CompactHeight = 640f;
         public const string MenuSubtitle = "Trò chơi dân gian Việt Nam";
 
         public static string GameName(Game g) => g == Game.CoTuong ? "Cờ tướng" : "Tam cúc";
@@ -300,28 +343,29 @@ namespace DanGian.Presentation
 
         /// <summary>
         /// Menu: tên game, đường chỉ hoa thị, dòng phụ; mặt trống đồng to đứng yên ở giữa làm nền; hai thẻ bộ môn
-        /// hai bên trống (để lộ ngôi sao giữa mặt trống); hàng nút phụ và dòng chân ở dưới.
+        /// hai bên trống (để lộ ngôi sao giữa mặt trống); hàng nút phụ ở dưới.
+        /// Khung thấp (điện thoại): tên game nhỏ hơn, bỏ đường chỉ và dòng phụ.
         /// </summary>
         public static MenuPage Menu(float w, float h)
         {
-            var p = new MenuPage();
-            float th = LineHeight(MenuTitleFont, FontKind.Display);
+            var p = new MenuPage { Compact = h < CompactHeight };
+            if (p.Compact) p.TitleFont = 48f;
+            float th = LineHeight(p.TitleFont, FontKind.Display);
             p.Title = new Box(w / 2 - 320, 4, 640, th);
-            p.Divider = new Box(w / 2 - 210, p.Title.Bottom, 420, 24);
-            p.Subtitle = new Box(w / 2 - 320, p.Divider.Bottom, 640, LineHeight(17));
-            p.Footer = new Box(w / 2 - 320, h - 4 - LineHeight(15), 640, LineHeight(15));
+            p.Divider = new Box(w / 2 - 210, p.Title.Bottom, 420, p.Compact ? 0 : 24);
+            p.Subtitle = new Box(w / 2 - 320, p.Divider.Bottom, 640, p.Compact ? 0 : LineHeight(17));
             const float bw = 190, bh = 50, gap = 16;
-            float by = p.Footer.Y - 8 - bh;
+            float by = h - 10 - bh;
             float bx = w / 2 - (3 * bw + 2 * gap) / 2;
             p.Collection = new Box(bx, by, bw, bh);
             p.Settings = new Box(bx + bw + gap, by, bw, bh);
             p.Intro = new Box(bx + 2 * (bw + gap), by, bw, bh);
 
-            float top = p.Subtitle.Bottom + 12, bottom = by - 16;
+            float top = p.Subtitle.Bottom + (p.Compact ? 4 : 12), bottom = by - (p.Compact ? 10 : 16);
             float ch = Math.Min(450f, bottom - top);
             float cy = top + (bottom - top - ch) / 2;
-            const float cw = 350f;
             float off = Math.Min(w * 0.25f, 400f);
+            float cw = Math.Min(350f, 2 * off - 150f); // chừa khoảng giữa hai thẻ cho ngôi sao mặt trống
             Card(p.CoTuong, new Box(w / 2 - off - cw / 2, cy, cw, ch));
             Card(p.TamCuc, new Box(w / 2 + off - cw / 2, cy, cw, ch));
             float ds = Math.Min(h * 0.92f, w * 0.6f);
@@ -334,7 +378,7 @@ namespace DanGian.Presentation
             c.Card = card;
             var text = card.Inset(FramePadX, FramePadY);
             c.Play = new Box(text.X + text.W / 2 - 100, text.Bottom - 50, 200, 50);
-            float tagH = 2 * LineHeight(17);
+            float tagH = 2 * LineHeight(17); // đủ hai dòng cho dòng giới thiệu dài nhất ở thẻ hẹp nhất
             c.Tagline = new Box(text.X, c.Play.Y - 12 - tagH, text.W, tagH);
             float nameH = LineHeight(GameNameFont, FontKind.Display);
             c.Name = new Box(text.X, c.Tagline.Y - nameH, text.W, nameH);
@@ -369,7 +413,7 @@ namespace DanGian.Presentation
         public sealed class GamePage
         {
             public Game Game;
-            public Box Back, Banner, Panel, Art, Text, Footer, Skins;
+            public Box Back, Banner, Panel, Art, Text, Skins;
             public Box[] ModeButtons = Array.Empty<Box>(), ModeNotes = Array.Empty<Box>();
             public IEnumerable<Part> Parts()
             {
@@ -384,10 +428,12 @@ namespace DanGian.Presentation
                     yield return new Part("mode" + i, ModeButtons[i], true, modes[i].Name, 22);
                     yield return new Part("mode" + i + ".note", ModeNotes[i], false, modes[i].Note, 16);
                 }
-                yield return new Part("footer", Footer, false, "Sức bot: Cao thủ · đổi trong Cài đặt", 15);
-                yield return new Part("skins", Skins, true, Game == Game.CoTuong ? "Đổi bộ quân" : "Đổi bộ bài", 18);
+                yield return new Part("skins", Skins, true, SkinsButton(Game), 18);
             }
         }
+
+        /// <summary>Nút ở màn của trò mở Bộ sưu tập (chỉ xem; đổi bộ ở màn sẵn sàng đầu ván).</summary>
+        public static string SkinsButton(Game g) => g == Game.CoTuong ? "Xem bộ quân" : "Xem bộ bài";
 
         public static GamePage GameScreen(float w, float h, Game game)
         {
@@ -406,8 +452,7 @@ namespace DanGian.Presentation
             float ph = Math.Min(h - top - 14, 2 * FramePadY + Math.Max(320f, content));
             p.Panel = new Box(w / 2 - pw / 2, top, pw, ph);
             var inner = p.Panel.Inset(FramePadX, FramePadY);
-            p.Footer = new Box(inner.X, inner.Bottom - LineHeight(15), artW, LineHeight(15));
-            p.Art = new Box(inner.X, inner.Y, artW, p.Footer.Y - 8 - inner.Y);
+            p.Art = new Box(inner.X, inner.Y, artW, inner.H);
             float rx = inner.X + artW + colGap;
             p.Text = new Box(rx, inner.Y, colW, textH);
             float y = p.Text.Bottom + 18;
@@ -541,19 +586,25 @@ namespace DanGian.Presentation
         public sealed class IntroPage
         {
             public Box Back, Banner, Seal, Epigraph1, Epigraph2, EpigraphBy, Panel, TabCoTuong, TabTamCuc, Art, View, DecorDao, DecorMai;
+            /// <summary>Khung thấp (điện thoại): bỏ câu Kiều và hai chậu hoa để khung chữ đủ cao, đủ rộng.</summary>
+            public bool Compact;
             public IEnumerable<Part> Parts()
             {
                 yield return new Part("back", Back, true, "Về menu", 18);
                 yield return new Part("banner", Banner, false, "Giới thiệu", 40, FontKind.Display);
                 yield return new Part("seal", Seal);
-                yield return new Part("epigraph1", Epigraph1, false, IntroEpigraph[0], IntroEpigraphFont, FontKind.Display);
-                yield return new Part("epigraph2", Epigraph2, false, IntroEpigraph[1], IntroEpigraphFont, FontKind.Display);
-                yield return new Part("epigraph.by", EpigraphBy, false, IntroEpigraphBy, 15);
+                if (!Compact)
+                {
+                    yield return new Part("epigraph1", Epigraph1, false, IntroEpigraph[0], IntroEpigraphFont, FontKind.Display);
+                    yield return new Part("epigraph2", Epigraph2, false, IntroEpigraph[1], IntroEpigraphFont, FontKind.Display);
+                    yield return new Part("epigraph.by", EpigraphBy, false, IntroEpigraphBy, 15);
+                }
                 yield return new Part("panel", Panel);
                 yield return new Part("tab.cotuong", TabCoTuong, true, "Cờ tướng", 18);
                 yield return new Part("tab.tamcuc", TabTamCuc, true, "Tam cúc", 18);
                 yield return new Part("art", Art);
                 yield return new Part("view", View);
+                if (Compact) yield break;
                 yield return new Part("decor.dao", DecorDao);
                 yield return new Part("decor.mai", DecorMai);
             }
@@ -561,7 +612,7 @@ namespace DanGian.Presentation
 
         public static IntroPage Intro(float w, float h)
         {
-            var p = new IntroPage { Back = BackButton(), Banner = PageBanner(w, 460f) };
+            var p = new IntroPage { Back = BackButton(), Banner = PageBanner(w, 460f), Compact = h < CompactHeight };
             p.Seal = TitleSeal(p.Banner, "Giới thiệu", 40);
             float el = LineHeight(IntroEpigraphFont, FontKind.Display);
             float ew = Math.Min(620f, w - 2 * (p.Back.Right + 12));
@@ -569,8 +620,8 @@ namespace DanGian.Presentation
             p.Epigraph1 = new Box(w / 2 - ew / 2, y, ew, el);
             p.Epigraph2 = new Box(w / 2 - ew / 2, p.Epigraph1.Bottom, ew, el);
             p.EpigraphBy = new Box(w / 2 - ew / 2, p.Epigraph2.Bottom, ew, LineHeight(15));
-            float pw = Math.Min(1000f, w - 2 * 170f);
-            float top = p.EpigraphBy.Bottom + 6;
+            float pw = Math.Min(1000f, w - 2 * (p.Compact ? 20f : 170f));
+            float top = p.Compact ? Math.Max(p.Banner.Bottom, p.Back.Bottom) + 4 : p.EpigraphBy.Bottom + 6;
             p.Panel = new Box(w / 2 - pw / 2, top, pw, h - top - 12);
             var inner = p.Panel.Inset(FramePadX, FramePadY);
             p.TabCoTuong = new Box(inner.X + inner.W / 2 - 186, inner.Y, 180, 48);
@@ -680,7 +731,7 @@ namespace DanGian.Presentation
         public static CoTuongHudPage CoTuongHud(float w, float h)
         {
             var p = new CoTuongHudPage();
-            const float pw = 290f;
+            float pw = Math.Min(290f, w * 0.3f - 12f); // khung điện thoại hẹp (960) vẫn không che bàn cờ
             float st = 2 * LineHeight(18, FontKind.Bold);
             float content = LineHeight(30, FontKind.Display) + 2 + st + 12 + 4 * 52 + 3 * 10;
             p.Panel = new Box(12, 12, pw, Math.Min(h - 24, content + 2 * FramePadY));

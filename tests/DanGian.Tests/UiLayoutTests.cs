@@ -15,10 +15,15 @@ namespace DanGian.Tests
     {
         public static IEnumerable<object[]> Screens() => new[]
         {
-            new object[] { 1105, 532 }, new object[] { 1280, 720 }, new object[] { 1920, 1080 },
-            new object[] { 2400, 1080 }, new object[] { 2778, 1284 }, new object[] { 3200, 1440 },
-            new object[] { 2048, 1536 }, new object[] { 1024, 768 }, new object[] { 1334, 750 },
-            new object[] { 800, 450 },
+            // dpi 0: Editor, máy tính, máy tính bảng (khung 1100 x 720).
+            new object[] { 1105, 532, 0 }, new object[] { 1280, 720, 0 }, new object[] { 1920, 1080, 0 },
+            new object[] { 2400, 1080, 0 }, new object[] { 2778, 1284, 0 }, new object[] { 3200, 1440, 0 },
+            new object[] { 2048, 1536, 0 }, new object[] { 1024, 768, 0 }, new object[] { 1334, 750, 0 },
+            new object[] { 800, 450, 0 }, new object[] { 2048, 1536, 264 }, new object[] { 2388, 1668, 264 },
+            // Điện thoại thật (dpi > 0, cạnh ngắn dưới 3,8 inch): khung 1060 x 600, chữ và nút to hơn.
+            new object[] { 2400, 1080, 400 }, new object[] { 2778, 1284, 458 }, new object[] { 1334, 750, 326 },
+            new object[] { 1600, 720, 269 }, new object[] { 2340, 1080, 409 }, new object[] { 3120, 1440, 500 },
+            new object[] { 1920, 1080, 401 }, new object[] { 2556, 1179, 460 },
         };
 
         private static bool IsDecor(Part p) => p.Name.StartsWith("decor.");
@@ -88,9 +93,9 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void DecorStaysBesideThePanel_AndSealSitsInTheTitle(int sw, int sh)
+        public void DecorStaysBesideThePanel_AndSealSitsInTheTitle(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var s = UiLayout.Settings(w, h, 4);
             var i = UiLayout.Intro(w, h);
             foreach (var (name, parts, panel, banner, seal) in new[] { ("Cài đặt", s.Parts(), s.Panel, s.Banner, s.Seal), ("Giới thiệu", i.Parts(), i.Panel, i.Banner, i.Seal) })
@@ -106,51 +111,63 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void CanvasAlwaysFitsReferenceSize(int sw, int sh)
+        public void CanvasAlwaysFitsReferenceSize(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
-            Assert.True(h >= UiLayout.RefHeight - 0.01f && w >= UiLayout.MinWidth - 0.01f, $"{sw}x{sh} -> {w}x{h}");
-            Assert.True(System.Math.Abs(h - UiLayout.RefHeight) < 0.01f || System.Math.Abs(w - UiLayout.MinWidth) < 0.01f);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
+            bool phone = UiLayout.IsPhone(sw, sh, dpi);
+            float rh = phone ? UiLayout.PhoneRefHeight : UiLayout.RefHeight, rw = phone ? UiLayout.PhoneMinWidth : UiLayout.MinWidth;
+            Assert.Equal(dpi > 0 && sh < 1500 && sw < 3500 && dpi > 300 || (sw, sh, dpi) == (1600, 720, 269), phone);
+            Assert.True(h >= rh - 0.01f && w >= rw - 0.01f, $"{sw}x{sh} -> {w}x{h}");
+            Assert.True(System.Math.Abs(h - rh) < 0.01f || System.Math.Abs(w - rw) < 0.01f);
+            if (phone)
+            {
+                // Trên điện thoại, vùng bấm tối thiểu cao ít nhất 4,5 mm và chữ thân (18 điểm) ít nhất 1,9 mm
+                // (khung 720 cũ: 3,6 mm và 1,5 mm trên iPhone 8).
+                float mmPerPoint = UiLayout.Scale(sw, sh, dpi) / dpi * 25.4f;
+                Assert.True(UiLayout.MinTouch * mmPerPoint >= 4.5f, $"{sw}x{sh}@{dpi}: nút {UiLayout.MinTouch * mmPerPoint:0.0} mm");
+                Assert.True(18 * mmPerPoint >= 1.9f, $"{sw}x{sh}@{dpi}: chữ {18 * mmPerPoint:0.0} mm");
+            }
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void CollectionPageFits(int sw, int sh)
+        public void CollectionPageFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.Collection(w, h);
             CheckPage("Bộ sưu tập", w, h, p.Parts(), p.Panel, "back");
             Assert.True(p.View.H >= 300, $"khung lưới thấp quá: {p.View}");
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void ReadyPageFits(int sw, int sh)
+        public void ReadyPageFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             foreach (int bots in new[] { 1, 3 })
             {
                 var p = UiLayout.Ready(w, h, bots);
                 CheckPage("Sẵn sàng", w, h, p.Parts(), p.Panel);
-                Assert.True(p.View.H >= 380, $"khung lưới thấp quá: {p.View}");
+                Assert.True(p.View.H >= (h < UiLayout.CompactHeight ? 360 : 380), $"khung lưới thấp quá: {p.View}");
             }
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void MenuPageFits(int sw, int sh)
+        public void MenuPageFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.Menu(w, h);
             CheckPage("Menu", w, h, p.Parts(), null);
+            // Khung thấp (điện thoại) chấp nhận ảnh thẻ thấp hơn một chút để giữ chữ và nút to.
             foreach (var c in new[] { p.CoTuong, p.TamCuc })
-                Assert.True(c.Art.H >= 120, $"{sw}x{sh}: ảnh minh hoạ thẻ thấp quá {c.Art}");
+                Assert.True(c.Art.H >= (h < UiLayout.CompactHeight ? 100 : 120), $"{sw}x{sh}: ảnh minh hoạ thẻ thấp quá {c.Art}");
             // Hai thẻ chừa khoảng giữa cho ngôi sao trên mặt trống đồng.
             Assert.True(p.TamCuc.Card.X - p.CoTuong.Card.Right >= 150, $"{sw}x{sh}: hai thẻ sát nhau quá");
-            Assert.True(p.Drum.W >= 560, $"{sw}x{sh}: trống đồng nhỏ quá {p.Drum}");
+            Assert.True(p.Drum.W >= System.Math.Min(560, 0.9f * h), $"{sw}x{sh}: trống đồng nhỏ quá {p.Drum}");
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void GamePagesFit(int sw, int sh)
+        public void GamePagesFit(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
             {
                 var p = UiLayout.GameScreen(w, h, g);
@@ -161,17 +178,17 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void SettingsPageFits(int sw, int sh)
+        public void SettingsPageFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.Settings(w, h, 4);
             CheckPage("Cài đặt", w, h, p.Parts(), p.Panel, "back");
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void IntroPageFitsAndTextBlocksDoNotOverlap(int sw, int sh)
+        public void IntroPageFitsAndTextBlocksDoNotOverlap(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.Intro(w, h);
             CheckPage("Giới thiệu", w, h, p.Parts(), p.Panel, "back", "epigraph1", "epigraph2", "epigraph.by");
             Assert.True(p.View.H >= 300 && p.View.W >= 500, $"{sw}x{sh}: khung chữ nhỏ quá {p.View}");
@@ -222,18 +239,18 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void CoTuongHudFits(int sw, int sh)
+        public void CoTuongHudFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.CoTuongHud(w, h);
             CheckPage("Cờ tướng trong ván", w, h, p.Parts(), p.Panel);
             Assert.True(p.Panel.Right <= w * 0.3f, $"{sw}x{sh}: bảng che bàn cờ {p.Panel}");
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void CoTuongTable2DFits(int sw, int sh)
+        public void CoTuongTable2DFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.CoTuongTable(w, h);
             CheckPage("Bàn cờ 2D", w, h, p.Parts("Cờ úp · 10 phút"), null);
             CheckPage("Bảng tuỳ chọn ván", w, h, p.SheetParts(), p.Sheet);
@@ -249,12 +266,13 @@ namespace DanGian.Tests
         }
 
         [Theory]
-        [InlineData(1100, 720)]
-        [InlineData(1600, 720)]
-        [InlineData(2048, 1536)]
-        public void BoardSquareAtRoundTripsEveryPoint(int sw, int sh)
+        [InlineData(1100, 720, 0)]
+        [InlineData(1600, 720, 0)]
+        [InlineData(2048, 1536, 0)]
+        [InlineData(2400, 1080, 400)]
+        public void BoardSquareAtRoundTripsEveryPoint(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var board = UiLayout.CoTuongTable(w, h).Board;
             float cell = board.W / 10f;
             for (int r = 0; r < 10; r++)
@@ -271,9 +289,9 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void TamCucHudFits(int sw, int sh)
+        public void TamCucHudFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var p = UiLayout.TamCucHud(w, h);
             foreach (bool run in new[] { false, true })
                 CheckPage("Tam cúc trong ván", w, h, p.Parts(run), null);
@@ -281,9 +299,9 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void TamCucTable2DFits(int sw, int sh)
+        public void TamCucTable2DFits(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
             var hud = UiLayout.TamCucHud(w, h);
             var t = UiLayout.TamCucTable(w, h);
             foreach (bool run in new[] { false, true })
@@ -330,8 +348,10 @@ namespace DanGian.Tests
                 Assert.True(groups[2].Y < groups[3].Y && groups[3].Y < groups[0].Y, "trên / giữa / dưới sai hướng");
                 Assert.True(groups[1].Y == groups[3].Y, "hai nhóm bên phải nằm ngang nhau");
             }
-            // Mỗi người một lá: lá giữa chiếu cao ít nhất 120 (bốn nhóm theo hướng ngồi chiếm hai hàng).
-            Assert.True(UiLayout.TamCucTrickCardW(t, 1) / UiLayout.CardRatio >= 120f, $"{sw}x{sh}: lá giữa chiếu nhỏ");
+            // Mỗi người một lá: lá giữa chiếu cao ít nhất 120 (bốn nhóm theo hướng ngồi chiếm hai hàng);
+            // khung điện thoại 540: ít nhất 88 điểm (điểm ở đó to hơn: khoảng 11 mm trên máy 6,5 inch).
+            float trickH = UiLayout.TamCucTrickCardW(t, 1) / UiLayout.CardRatio;
+            Assert.True(trickH >= (h < UiLayout.CompactHeight ? 88f : 120f), $"{sw}x{sh}: lá giữa chiếu nhỏ {trickH}");
             // Lá bùa đủ to để xem tranh: cao ít nhất 120.
             Assert.True(t.BuaH >= 120f, $"{sw}x{sh}: lá bùa thấp {t.BuaH}");
             // Ghế đúng hướng: Bà cụ bên trái, Cô Ba giữa trên, Ông đồ bên phải, mình dưới.
@@ -340,14 +360,22 @@ namespace DanGian.Tests
         }
 
         [Theory, MemberData(nameof(Screens))]
-        public void FirstRowOfSkinsIsFullyVisibleWithoutScrolling(int sw, int sh)
+        public void FirstRowOfSkinsIsFullyVisibleWithoutScrolling(int sw, int sh, int dpi)
         {
-            var (w, h) = UiLayout.Canvas(sw, sh);
-            var views = new[] { UiLayout.Collection(w, h).View, UiLayout.Ready(w, h, 3).View };
-            foreach (var view in views)
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
+            // Bộ sưu tập chỉ xem (không có nút), màn sẵn sàng có nút Chọn.
+            var views = new[] { (UiLayout.Collection(w, h).View, false), (UiLayout.Ready(w, h, 3).View, true) };
+            foreach (var (view, buttons) in views)
                 foreach (var kind in new[] { UiLayout.GridKind.Cards, UiLayout.GridKind.Pieces })
                 {
-                    var g = UiLayout.SkinGrid(view.W, kind, Items(kind), view.H);
+                    var g = UiLayout.SkinGrid(view.W, kind, Items(kind), view.H, buttons);
+                    Assert.All(g.Tiles, t => Assert.Equal(buttons, t.Button.H > 0));
+                    // Chữ dài nhất trên nút ô ("Đang dùng") phải nằm một dòng (lỗi #41: ô hẹp ở khung điện thoại gãy hai dòng).
+                    if (buttons)
+                    {
+                        float need = UiLayout.TextWidth("Đang dùng", UiLayout.TileButtonFont, FontKind.Bold) + 2 * UiLayout.TileButtonPadX + 4;
+                        Assert.True(g.Tiles[0].Button.W >= need, $"{sw}x{sh}@{dpi} {kind}: nút ô rộng {g.Tiles[0].Button.W} < {need}");
+                    }
                     var first = g.Tiles[0];
                     Assert.True(first.Bounds.Bottom <= view.H, $"{sw}x{sh} {kind}: hàng đầu cao {first.Bounds.Bottom} > khung {view.H}");
                     Assert.True(first.Image.W >= UiLayout.MinTileW - 0.01f);

@@ -6,33 +6,35 @@ using System.Text.Json;
 using DanGian.Cosmetics;
 using DanGian.Presentation;
 
-var screens = new (int W, int H, string Name)[]
+// dpi 0: Editor / máy tính (khung 1100 x 720); dpi thật của điện thoại: khung gọn 960 x 540 (UiLayout.IsPhone).
+var screens = new (int W, int H, int Dpi, string Name)[]
 {
-    (1105, 532, "editor-1105x532"), (1920, 1080, "16x9-1920x1080"), (2400, 1080, "phone-2400x1080"), (2048, 1536, "tablet-2048x1536"),
+    (1105, 532, 0, "editor-1105x532"), (1920, 1080, 0, "16x9-1920x1080"), (2400, 1080, 0, "wide-2400x1080"), (2048, 1536, 0, "tablet-2048x1536"),
+    (2400, 1080, 400, "phone-2400x1080"), (1334, 750, 326, "phone-1334x750"),
 };
 var pages = new List<object>();
-foreach (var (sw, sh, sname) in screens)
+foreach (var (sw, sh, dpi, sname) in screens)
 {
-    var (w, h) = UiLayout.Canvas(sw, sh);
+    var (w, h) = UiLayout.Canvas(sw, sh, dpi);
     var ops = new List<object>();
     object Op(string op, Box b, string text = "", float font = 18, string extra = "") =>
         new { op, x = b.X, y = b.Y, w = b.W, h = b.H, text, font, extra };
 
-    void Grid(Box view, UiLayout.GridKind kind, bool locked)
+    void Grid(Box view, UiLayout.GridKind kind, bool locked, bool viewOnly = false)
     {
         var items = kind == UiLayout.GridKind.Cards
             ? TamCucCardSkins.All.Select(s => (s.Key, new UiLayout.GridItem(s.Group, s.Name))).ToList()
             : CoTuongSkins.All.Select(s => (s.Key, new UiLayout.GridItem(s.Group, s.Name))).ToList();
-        var g = UiLayout.SkinGrid(view.W, kind, items.Select(i => i.Item2).ToList(), view.H);
+        var g = UiLayout.SkinGrid(view.W, kind, items.Select(i => i.Item2).ToList(), view.H, !viewOnly);
         ops.Add(Op("scroll_begin", view, "", 0, g.ContentHeight.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         foreach (var (t, b) in g.Headers) ops.Add(Op("header", b, t, 22));
         foreach (var t in g.Tiles)
         {
-            bool on = t.Index == 1;
+            bool on = !viewOnly && t.Index == 1;
             if (on) ops.Add(Op("cham_box", t.Bounds));
             ops.Add(Op(kind == UiLayout.GridKind.Cards ? "cover" : "thumb", t.Image, "", 0, kind == UiLayout.GridKind.Cards ? t.Index.ToString() : items[t.Index].Key));
             ops.Add(Op(on ? "caption_on" : "caption", t.Caption, items[t.Index].Item2.Name, UiLayout.CaptionFont));
-            ops.Add(Op(on ? "button_on" : locked ? "button_off" : "button", t.Button, on ? "Đang dùng" : "Chọn", UiLayout.TileButtonFont));
+            if (!viewOnly) ops.Add(Op(on ? "button_on" : locked ? "button_off" : "button", t.Button, on ? "Đang dùng" : "Chọn", UiLayout.TileButtonFont, "tile"));
         }
         ops.Add(Op("scroll_end", view));
     }
@@ -53,9 +55,12 @@ foreach (var (sw, sh, sname) in screens)
 
     var m = UiLayout.Menu(w, h);
     ops.Add(Op("backdrop_drum", m.Drum, "", 0, "0.4"));
-    ops.Add(Op("display", m.Title, "Dân Gian", UiLayout.MenuTitleFont));
-    ops.Add(Op("divider", m.Divider));
-    ops.Add(Op("subtitle", m.Subtitle, UiLayout.MenuSubtitle, 17));
+    ops.Add(Op("display", m.Title, "Dân Gian", m.TitleFont));
+    if (!m.Compact)
+    {
+        ops.Add(Op("divider", m.Divider));
+        ops.Add(Op("subtitle", m.Subtitle, UiLayout.MenuSubtitle, 17));
+    }
     foreach (var (card, g) in new[] { (m.CoTuong, UiLayout.Game.CoTuong), (m.TamCuc, UiLayout.Game.TamCuc) })
     {
         ops.Add(Op("frame", card.Card));
@@ -66,7 +71,6 @@ foreach (var (sw, sh, sname) in screens)
     }
     ops.Add(Op("ghost", m.Collection, "Bộ sưu tập")); ops.Add(Op("ghost", m.Settings, "Cài đặt"));
     ops.Add(Op("ghost", m.Intro, "Giới thiệu"));
-    ops.Add(Op("muted_center", m.Footer, "Sức bot: Cao thủ  ·  đổi trong Cài đặt", 15));
     Page("menu");
 
     foreach (var g in new[] { UiLayout.Game.CoTuong, UiLayout.Game.TamCuc })
@@ -77,7 +81,6 @@ foreach (var (sw, sh, sname) in screens)
         Banner(gp.Banner, UiLayout.GameName(g), 40);
         ops.Add(Op("frame", gp.Panel));
         ops.Add(Op("art", gp.Art, "", 0, ArtKey(g)));
-        ops.Add(Op("muted_center", gp.Footer, "Sức bot: Cao thủ · đổi trong Cài đặt", 15));
         ops.Add(Op("label", gp.Text, UiLayout.GameText(g), 18));
         var modes = UiLayout.Modes(g);
         for (int i = 0; i < modes.Count; i++)
@@ -85,7 +88,7 @@ foreach (var (sw, sh, sname) in screens)
             ops.Add(Op("button", gp.ModeButtons[i], modes[i].Name, 22));
             ops.Add(Op("note", gp.ModeNotes[i], modes[i].Note, 16));
         }
-        ops.Add(Op("ghost", gp.Skins, g == UiLayout.Game.CoTuong ? "Đổi bộ quân" : "Đổi bộ bài"));
+        ops.Add(Op("ghost", gp.Skins, UiLayout.SkinsButton(g)));
         Page(g == UiLayout.Game.CoTuong ? "game-cotuong" : "game-tamcuc");
     }
 
@@ -111,12 +114,15 @@ foreach (var (sw, sh, sname) in screens)
     {
         var it = UiLayout.Intro(w, h);
         ops.Add(Op("backdrop_plain", new Box(0, 0, w, h)));
-        Decor(it.DecorDao, "dao_vase"); Decor(it.DecorMai, "mai_pot");
+        if (!it.Compact) { Decor(it.DecorDao, "dao_vase"); Decor(it.DecorMai, "mai_pot"); }
         Back(it.Back, "Về menu");
         Banner(it.Banner, "Giới thiệu", 40);
-        ops.Add(Op("epigraph", it.Epigraph1, UiLayout.IntroEpigraph[0], UiLayout.IntroEpigraphFont));
-        ops.Add(Op("epigraph", it.Epigraph2, UiLayout.IntroEpigraph[1], UiLayout.IntroEpigraphFont));
-        ops.Add(Op("muted_center", it.EpigraphBy, UiLayout.IntroEpigraphBy, 15));
+        if (!it.Compact)
+        {
+            ops.Add(Op("epigraph", it.Epigraph1, UiLayout.IntroEpigraph[0], UiLayout.IntroEpigraphFont));
+            ops.Add(Op("epigraph", it.Epigraph2, UiLayout.IntroEpigraph[1], UiLayout.IntroEpigraphFont));
+            ops.Add(Op("muted_center", it.EpigraphBy, UiLayout.IntroEpigraphBy, 15));
+        }
         ops.Add(Op("frame", it.Panel));
         ops.Add(Op(g == UiLayout.Game.CoTuong ? "button" : "toggle_off", it.TabCoTuong, "Cờ tướng"));
         ops.Add(Op(g == UiLayout.Game.TamCuc ? "button" : "toggle_off", it.TabTamCuc, "Tam cúc"));
@@ -138,7 +144,7 @@ foreach (var (sw, sh, sname) in screens)
         ops.Add(Op("frame", c.Panel));
         ops.Add(Op(kind == UiLayout.GridKind.Cards ? "button" : "toggle_off", c.TabCards, "Bài Tam cúc"));
         ops.Add(Op(kind == UiLayout.GridKind.Pieces ? "button" : "toggle_off", c.TabPieces, "Cờ tướng"));
-        Grid(c.View, kind, false);
+        Grid(c.View, kind, false, viewOnly: true);
         Page(kind == UiLayout.GridKind.Cards ? "collection-cards" : "collection-pieces");
     }
 

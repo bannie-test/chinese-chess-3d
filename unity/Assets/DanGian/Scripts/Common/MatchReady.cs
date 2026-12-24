@@ -15,6 +15,7 @@ namespace DanGian.Game
     public sealed class MatchReady
     {
         public const string Me = "me";
+        private static GUIStyle? _titleStyle;
 
         private readonly SkinPickPhase _phase;
         private readonly SkinPanel _panel;
@@ -70,7 +71,7 @@ namespace DanGian.Game
             FolkUi.Shade(0.45f);
             GUI.Box(Gui.R(p.Panel), GUIContent.none);
             if (FolkUi.Back(Gui.R(p.Leave), "Rời bàn")) return true;
-            GUI.Label(Gui.R(p.Title), _title, new GUIStyle(FolkUi.Big) { alignment = TextAnchor.MiddleLeft, wordWrap = false });
+            GUI.Label(Gui.R(p.Title), _title, _titleStyle ??= new GUIStyle(FolkUi.Big) { alignment = TextAnchor.MiddleLeft, wordWrap = false });
             double remaining = _phase.Remaining(Now);
             int left = Mathf.CeilToInt((float)remaining);
             GUI.Label(Gui.R(p.Timer), "Còn " + left + " giây", TimerStyle);

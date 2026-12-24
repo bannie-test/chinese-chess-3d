@@ -198,8 +198,11 @@ BUTTONS = {
 def button(dst, op, kind):
     tex, color = BUTTONS[kind]
     nine(dst, UI[tex], (op["x"], op["y"], op["w"], op["h"]), (14, 14, 14, 14))
+    # Đệm như FolkUi.SetButton (UiLayout.ButtonPadX/Y); nút ô skin dùng đệm riêng như SkinPanel.TileButton
+    # (UiLayout.TileButtonPadX = 10, trên 6, dưới 10).
+    pad = (10, 10, 6, 10) if op.get("extra") == "tile" else (16, 16, 5, 7)
     text(dst, (op["x"], op["y"], op["w"], op["h"]), op["text"], op["font"], color, "bold", "center", "middle",
-         pad=(16, 16, 5, 7), name=kind)  # đệm như FolkUi.SetButton (UiLayout.ButtonPadX/Y)
+         pad=pad, name=kind)
 
 
 def icon_button(dst, op, icon, label):

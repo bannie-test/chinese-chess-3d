@@ -104,11 +104,14 @@ namespace DanGian.Presentation
             const float pad = 14f, gap = 10f;
             var p = new TamCucTablePage();
             float top = TamCucBarH + 6 + gap;
+            // Khung thấp (điện thoại, 540): tay bài 30% chiều cao, lưng bài đối thủ thấp hơn, để lá giữa chiếu còn đủ to.
+            bool compact = h < CompactHeight;
 
             // Tay bài: 8 lá xếp hàng, cách nhau 8 điểm.
             // Hai cột bên giữ tối thiểu TamCucSideMin; màn gần vuông thì lá thôi to thêm.
             float maxHandW = w - 2 * (pad + gap + TamCucSideMin) - 8;
-            p.HandCardH = Math.Min(Math.Min(Math.Max(h * 0.32f, 220f), 330f), (maxHandW - 56f) / 8f / CardRatio);
+            float handH = compact ? h * 0.3f : Math.Min(Math.Max(h * 0.32f, 220f), 330f);
+            p.HandCardH = Math.Min(handH, (maxHandW - 56f) / 8f / CardRatio);
             p.HandCardW = p.HandCardH * CardRatio;
             p.HandStep = p.HandCardW + 8f;
             p.HandLift = p.HandCardH * 0.12f;
@@ -120,7 +123,7 @@ namespace DanGian.Presentation
             float lx = pad, rx = w - pad - side;
             float tx = lx + side + gap, tw = rx - gap - tx;
 
-            p.BackH = 64f;
+            p.BackH = compact ? 48f : 64f;
             p.BackW = p.BackH * CardRatio;
             const float plateH = 48f;
             float backsW = 7 * (p.BackW * BackOverlap) + p.BackW;
@@ -175,7 +178,7 @@ namespace DanGian.Presentation
             me.Count = new Box(me.Name.Right + 6, me.Plate.Y + 4, 62, plateH - 8);
             me.Pile = new Box(me.Plate.Right + 8, me.Plate.Y + plateH / 2 - pileH / 2, pileL, pileH);
             p.Seats[0] = me;
-            float msgMin = 2 * LineHeight(17) + 16;
+            float msgMin = 3 * LineHeight(17) + 16; // lời nhắn dài nhất cần 3 dòng ở cột hẹp (khung điện thoại)
             p.BuaW = (side - 12 - 4 * 6) / 5f;
             p.BuaH = Math.Min(p.BuaW / CardRatio, me.Plate.Y - gap - (colSeatBottom + gap + msgMin + gap));
             p.BuaW = p.BuaH * CardRatio;

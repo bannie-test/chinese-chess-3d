@@ -92,6 +92,31 @@ namespace DanGian.Game
             }
         }
 
+        private static Texture2D? _standard;
+        private static bool _standardTried;
+
+        /// <summary>
+        /// Quân của bộ mặc định (Gỗ khắc) cho ảnh đại diện trò trên menu: ảnh đại diện luôn là cờ gỗ tiêu chuẩn,
+        /// không đổi theo skin người chơi chọn (người chơi đã thấy quân wayang làm ảnh đại diện và thấy lạ, 24/12).
+        /// </summary>
+        public static Texture2D? Standard
+        {
+            get
+            {
+                if (_standardTried) return _standard;
+                _standardTried = true;
+                var def = CoTuongSkins.Find(CoTuongSkins.DefaultId);
+                if (def == null) return null;
+                if (_pieces != null && _piecesKey == def.Key) return _pieces;
+                var asset = Resources.Load<TextAsset>(Folder + def.Key + "/pieces");
+                if (asset == null) return null;
+                _standard = NewTexture(true);
+                _standard.LoadImage(asset.bytes, true);
+                Resources.UnloadAsset(asset);
+                return _standard;
+            }
+        }
+
         public static Texture2D? Thumb(string key)
         {
             if (Thumbs.TryGetValue(key, out var t)) return t;

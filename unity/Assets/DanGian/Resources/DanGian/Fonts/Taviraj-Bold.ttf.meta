@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: d0bad004aee4501da34e821bc14c650e
+guid: 94456f147bd64bb983fdfaa7c65ebfbe
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Alegreya Bold
+  - Taviraj Bold
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

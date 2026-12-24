@@ -49,7 +49,8 @@ namespace DanGian.Game
         private static Texture2D? _btn, _btnActive, _ghost, _ghostActive, _unsel, _btnOff, _gold, _goldActive, _son, _sonActive;
         private static Texture2D? _coin, _track, _trackFill, _scrollTrack, _scrollThumb, _bubble, _bubbleCall, _tail, _tailCall;
         private static GUIStyle? _title, _secondary, _toggle, _big, _small, _caption, _paperBox, _iconStyle, _goldStyle, _callStyle;
-        private static GUIStyle? _sliderBare, _bubbleText, _bubbleCallText;
+        private static GUIStyle? _sliderBare, _bubbleText, _bubbleCallText, _bubbleBg, _bubbleCallBg, _displayBase;
+        private static GUIStyle BubbleBg(Texture2D bg) => new GUIStyle { normal = { background = bg }, border = new RectOffset(28, 28, 26, 26) };
         private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> Decors = new System.Collections.Generic.Dictionary<string, Texture2D?>();
 
         private static void Load()
@@ -102,6 +103,25 @@ namespace DanGian.Game
             t.LoadImage(a.bytes, true);
             Resources.UnloadAsset(a);
             return t;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<(GUIStyle, Color, int, TextAnchor), GUIStyle> Variants =
+            new System.Collections.Generic.Dictionary<(GUIStyle, Color, int, TextAnchor), GUIStyle>();
+
+        /// <summary>
+        /// Bản sao có màu chữ / cỡ chữ / căn lề khác của một kiểu chữ, tạo một lần rồi dùng lại.
+        /// OnGUI chạy nhiều lần mỗi khung hình: tạo GUIStyle mới mỗi lần sinh rác bộ nhớ, trên điện thoại gây giật.
+        /// size 0 / align null = giữ như kiểu gốc.
+        /// </summary>
+        public static GUIStyle Variant(GUIStyle baseStyle, Color color, int size = 0, TextAnchor? align = null)
+        {
+            var a = align ?? baseStyle.alignment;
+            var key = (baseStyle, color, size, a);
+            if (Variants.TryGetValue(key, out var st)) return st;
+            st = new GUIStyle(baseStyle) { alignment = a };
+            if (size > 0) st.fontSize = size;
+            st.normal.textColor = color;
+            return Variants[key] = st;
         }
 
         /// <summary>Gán phông cho kiểu chữ; có phông riêng thì bỏ in đậm giả (phông Bold / SC Bold đã đậm sẵn).</summary>
@@ -287,9 +307,8 @@ namespace DanGian.Game
         /// <summary>Chữ tiêu đề thư pháp (Charmonman), không đổ bóng.</summary>
         public static void DisplayText(Rect r, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter)
         {
-            var st = WithFont(new GUIStyle(Skin.label) { fontSize = size, alignment = align, wordWrap = false, fontStyle = FontStyle.Bold }, DisplayFont);
-            st.normal.textColor = color;
-            GUI.Label(r, text, st);
+            _displayBase ??= WithFont(new GUIStyle(Skin.label) { wordWrap = false }, DisplayFont);
+            GUI.Label(r, text, Variant(_displayBase, color, size, align));
         }
 
         /// <summary>Nút "Trở lại" (mũi tên + chữ) kiểu nút phụ.</summary>
@@ -320,9 +339,9 @@ namespace DanGian.Game
         public static void Backdrop(Rect? drum = null, float alpha = 0.18f, float discAlpha = 0f, float cornerSize = 200f)
         {
             Load();
-            float w = Screen.width / Gui.Scale, h = Screen.height / Gui.Scale;
-            var full = new Rect(0, 0, w, h);
-            if (_paper != null) GUI.DrawTextureWithTexCoords(full, _paper, new Rect(0, 0, w / 512f, h / 512f));
+            var full = Gui.Full;
+            float w = Gui.Width, h = Gui.Height;
+            if (_paper != null) GUI.DrawTextureWithTexCoords(full, _paper, new Rect(0, 0, full.width / 512f, full.height / 512f));
             else GUI.Box(full, GUIContent.none);
             if (_drum != null && alpha > 0f)
             {
@@ -357,7 +376,7 @@ namespace DanGian.Game
         public static void Banner(Rect r, string text, int fontSize = 40)
         {
             Load();
-            GUI.Label(r, text, new GUIStyle(Title) { fontSize = fontSize });
+            GUI.Label(r, text, Variant(Title, Title.normal.textColor, fontSize));
             var seal = UiLayout.TitleSeal(new Box(r.x, r.y, r.width, r.height), text, fontSize);
             if (_seal != null) GUI.DrawTexture(Gui.R(seal), _seal);
         }
@@ -404,7 +423,7 @@ namespace DanGian.Game
             var rect = Gui.R(b.Box);
             if (bg != null)
             {
-                var st = new GUIStyle { normal = { background = bg }, border = new RectOffset(28, 28, 26, 26) };
+                var st = call ? _bubbleCallBg ??= BubbleBg(bg) : _bubbleBg ??= BubbleBg(bg);
                 if (Event.current.type == EventType.Repaint) st.Draw(rect, false, false, false, false);
             }
             else GUI.Box(rect, GUIContent.none);
@@ -416,7 +435,7 @@ namespace DanGian.Game
                 float dx = b.TipX - b.BaseX, dy = b.TipY - b.BaseY;
                 float ang = Mathf.Atan2(-dx, dy) * Mathf.Rad2Deg;
                 var pivot = new Vector2(b.BaseX, b.BaseY);
-                GUIUtility.RotateAroundPivot(ang, pivot * Gui.Scale);
+                GUIUtility.RotateAroundPivot(ang, Gui.ToScreenPx(pivot));
                 float len = b.TailLength + 2f, tw = Mathf.Min(26f, 12f + len * 0.25f);
                 GUI.DrawTexture(new Rect(b.BaseX - tw / 2, b.BaseY - 6f, tw, len + 6f), tail, ScaleMode.StretchToFill);
                 GUI.matrix = keep;
@@ -439,10 +458,9 @@ namespace DanGian.Game
         public static void Shade(float alpha = 0.55f)
         {
             Load();
-            float w = Screen.width / Gui.Scale, h = Screen.height / Gui.Scale;
             var old = GUI.color;
             GUI.color = new Color(1, 1, 1, alpha / 0.84f);
-            GUI.DrawTexture(new Rect(0, 0, w, h), _shade != null ? _shade : Texture2D.blackTexture);
+            GUI.DrawTexture(Gui.Full, _shade != null ? _shade : Texture2D.blackTexture);
             GUI.color = old;
         }
 

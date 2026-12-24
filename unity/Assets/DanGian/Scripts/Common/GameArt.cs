@@ -7,8 +7,8 @@ using UnityEngine;
 namespace DanGian.Game
 {
     /// <summary>
-    /// Ảnh minh hoạ của mỗi trò trên menu và màn của trò, lấy từ skin người chơi đang dùng
-    /// (đổi skin là ảnh menu đổi theo): Cờ tướng là hai quân Tướng Đỏ và Đen, Tam cúc là quạt ba lá bài.
+    /// Ảnh minh hoạ của mỗi trò trên menu và màn của trò. Cờ tướng: hai quân Tướng Đỏ và Đen của bộ gỗ khắc
+    /// tiêu chuẩn, không đổi theo skin. Tam cúc: quạt ba lá của bộ bài đang dùng.
     /// Thiếu ảnh skin thì vẽ mặt trống đồng nhỏ thay vào.
     /// </summary>
     public static class GameArt
@@ -21,7 +21,7 @@ namespace DanGian.Game
 
         private static void DrawPieces(Rect r)
         {
-            var atlas = PieceSkins.Pieces;
+            var atlas = PieceSkins.Standard;
             if (atlas == null) { Fallback(r, FolkUi.Dong); return; }
             float d = Mathf.Min(r.width * 0.6f, r.height * 0.76f);
             var black = new Rect(r.xMax - d - r.width * 0.06f, r.y + r.height * 0.02f, d, d);

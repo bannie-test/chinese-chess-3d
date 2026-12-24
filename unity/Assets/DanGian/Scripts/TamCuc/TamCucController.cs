@@ -190,11 +190,15 @@ namespace DanGian.Game
             }
         }
 
-        private static float PxPerUnit => Gui.Height / (2f * FlatOrtho);
+        /// <summary>Điểm giao diện trên một đơn vị chiếu: camera trực giao phủ cả màn (kể cả ngoài vùng an toàn).</summary>
+        private static float PxPerUnit => Gui.Full.height / (2f * FlatOrtho);
 
-        /// <summary>Điểm giao diện (gốc trên trái) sang điểm trên chiếu, ở độ cao <paramref name="y"/> (lá cao hơn vẽ đè lên).</summary>
-        private static Vector3 FlatPos(float gx, float gy, float y) =>
-            new Vector3((gx - Gui.Width / 2f) / PxPerUnit, y, (Gui.Height / 2f - gy) / PxPerUnit);
+        /// <summary>Điểm giao diện (gốc trên trái vùng an toàn) sang điểm trên chiếu, ở độ cao <paramref name="y"/> (lá cao hơn vẽ đè lên).</summary>
+        private static Vector3 FlatPos(float gx, float gy, float y)
+        {
+            var f = Gui.Full; // tâm màn hình (tâm camera) trong toạ độ giao diện
+            return new Vector3((gx - f.center.x) / PxPerUnit, y, (f.center.y - gy) / PxPerUnit);
+        }
 
         /// <summary>Đặt lá vào ô <paramref name="b"/> của bố cục: dựng dọc, hoặc nằm ngang (chồng bài đã ăn).</summary>
         private static void FlatPlace(CardView v, Box b, bool faceUp, float y, bool horizontal = false, float delay = 0f, float arc = 0.3f, bool snap = false)
@@ -210,7 +214,7 @@ namespace DanGian.Game
         {
             foreach (Transform c in _flatRoot) Destroy(c.gameObject);
             var p = TablePage;
-            float u = PxPerUnit, w = Gui.Width, h = Gui.Height;
+            float u = PxPerUnit, w = Gui.Full.width, h = Gui.Full.height; // sàn phủ cả phần ngoài vùng an toàn
             var floor = new Vector2(w / u + 2f, h / u + 2f);
             Venues.FlatQuad(_flatRoot, "Sàn", new Vector3(0, -0.16f, 0), floor, Color.white, "floor", floor * u / 256f);
             float tx = p.Trick.X, tw = p.Trick.W, ty = p.Trick.Y, th = p.Hand.Bottom - p.Trick.Y;
@@ -988,11 +992,11 @@ namespace DanGian.Game
             else status = SeatName[view.ToAct] + " đang nghĩ...";
             if (_run != null && _run.Current != null)
                 status = _run.Current.Title + " · " + _run.StageScore + "/" + _run.Current.Target + " điểm · ván " + (_run.DealsPlayed + 1) + "/" + _run.Current.MaxDeals + " · mạng " + _run.Hearts + "\n" + status;
-            GUI.Label(Gui.R(p.Status), status, FolkUi.WithFont(new GUIStyle(FolkUi.Big)
-                { fontSize = _run != null ? 16 : 19, alignment = TextAnchor.MiddleLeft, wordWrap = false, normal = { textColor = view.ToAct == Me ? FolkUi.Cham : FolkUi.Than } }, FolkUi.BoldFont));
+            _statusBase ??= FolkUi.WithFont(new GUIStyle(FolkUi.Big) { alignment = TextAnchor.MiddleLeft, wordWrap = false }, FolkUi.BoldFont);
+            GUI.Label(Gui.R(p.Status), status, FolkUi.Variant(_statusBase, view.ToAct == Me ? FolkUi.Cham : FolkUi.Than, _run != null ? 16 : 19));
             GUI.Label(Gui.R(p.Score),
                 "Lượt ăn   " + string.Join("   ", Enumerable.Range(0, 4).Select(s => ShortName(s) + " " + view.TricksWon[s])),
-                new GUIStyle(FolkUi.Small) { fontSize = 16, alignment = TextAnchor.MiddleRight, wordWrap = false });
+                _scoreStyle ??= new GUIStyle(FolkUi.Small) { fontSize = 16, alignment = TextAnchor.MiddleRight, wordWrap = false });
 
             if (_flat) DrawTable2D(view);
 
@@ -1054,7 +1058,7 @@ namespace DanGian.Game
                 GUI.Box(Ui(Gui.R(st.Plate)), GUIContent.none, FolkUi.Plate);
                 if (s != Me && TableFolk.FaceTexture(_mood[s]) is Texture2D face)
                     GUI.DrawTexture(Gui.R(st.Face), face, ScaleMode.ScaleToFit);
-                var nameStyle = new GUIStyle(_seatName) { normal = { textColor = playing && view.ToAct == s ? FolkUi.Cham : FolkUi.Than } };
+                var nameStyle = FolkUi.Variant(_seatName, playing && view.ToAct == s ? FolkUi.Cham : FolkUi.Than);
                 GUI.Label(Gui.R(st.Name), ShortName(s), nameStyle);
                 GUI.Label(Gui.R(st.Count), "ăn " + view.TricksWon[s], _seatCount);
             }
@@ -1078,7 +1082,7 @@ namespace DanGian.Game
                 Layout();
             }
             GUI.enabled = true;
-            GUI.Label(Gui.R(p.Hint), UiLayout.TamCucActionHint, new GUIStyle(FolkUi.Caption) { fontSize = (int)UiLayout.ActionHintFont, normal = { textColor = FolkUi.Muted } });
+            GUI.Label(Gui.R(p.Hint), UiLayout.TamCucActionHint, FolkUi.Variant(FolkUi.Caption, FolkUi.Muted, (int)UiLayout.ActionHintFont));
             DrawChung(Ui(Gui.R(p.Chung)), p);
         }
 
@@ -1136,7 +1140,7 @@ namespace DanGian.Game
                 if (GUI.Button(new Rect(r.x + 360, r.y + 8, 170, 46), "Đánh →", FolkUi.Gold)) PlaySelected(false, false);
                 GUI.enabled = true;
                 // Gợi ý vuốt nằm trong tấm giấy (trước đây chữ trắng ngay trên chiếu: chiếu màu cói thì không đọc được).
-                GUI.Label(new Rect(r.x, r.y + 56, r.width, 24), "vuốt trái để úp · vuốt phải để đánh", new GUIStyle(FolkUi.Caption) { normal = { textColor = FolkUi.Muted } });
+                GUI.Label(new Rect(r.x, r.y + 56, r.width, 24), "vuốt trái để úp · vuốt phải để đánh", FolkUi.Variant(FolkUi.Caption, FolkUi.Muted));
             }
 
             // Nút Chưng riêng: chỉ hiện khi tay bài có bộ chưng được.
@@ -1187,11 +1191,12 @@ namespace DanGian.Game
             GUILayout.EndArea();
         }
 
-        private static GUIStyle Small() => new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
+        private static GUIStyle? _small, _statusBase, _scoreStyle;
+        private static GUIStyle Small() => _small ??= new GUIStyle(FolkUi.Skin.label) { fontSize = 14, wordWrap = true };
 
         private static Rect CenterRect(float w, float h)
         {
-            float cx = UnityEngine.Screen.width / Gui.Scale / 2f, cy = UnityEngine.Screen.height / Gui.Scale / 2f;
+            float cx = Gui.Width / 2f, cy = Gui.Height / 2f;
             return new Rect(cx - w / 2, cy - h / 2, w, h);
         }
 

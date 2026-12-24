@@ -82,9 +82,15 @@ Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
 
 - Lần chạy đầu mở màn **Giới thiệu** (lịch sử và cách chơi hai trò), sau đó mở thẳng **Menu** chia theo bộ môn:
   thẻ **Cờ tướng** và thẻ **Tam cúc** trên nền trống đồng, cùng Bộ sưu tập, Cài đặt, Giới thiệu. Bấm một thẻ là vào màn
-  của trò để chọn chế độ (Tam cúc: Ván lẻ hoặc Hành trình; Cờ tướng: Chơi với máy) hoặc đổi bộ quân / bộ bài.
+  của trò để chọn chế độ (Tam cúc: Ván lẻ hoặc Hành trình; Cờ tướng: Cờ tướng hoặc Cờ úp) hoặc xem các bộ quân / bộ bài.
+  **Bộ sưu tập chỉ để xem**; chọn bộ dùng cho ván ở màn Sẵn sàng đầu ván.
   Mọi màn phụ có nút Trở lại ở góc trên trái. Muốn xem lại Giới thiệu như lần đầu: xoá PlayerPrefs.
 - Phông chữ ở `Assets/DanGian/Resources/DanGian/Fonts/` (Taviraj cho chữ thường và nút, Charmonman thư pháp cho tiêu đề; giấy phép OFL đi kèm).
+  **Nếu chữ hiện sai ký tự** ("Vd menu" thay cho "Về menu"): kéo code mới (phông đã có `.meta` mới), rồi trong Unity chuột phải
+  thư mục `Fonts` chọn **Reimport**. Nếu vẫn sai: đóng Unity, xoá thư mục `Library` của project, mở lại.
+- **Điện thoại:** máy có màn nhỏ (theo dpi) dùng khung giao diện gọn 960 x 540 nên chữ và nút to hơn; giao diện tránh tai thỏ
+  (vùng an toàn), chỉ chơi màn ngang. Thử trong Editor bằng cửa sổ **Simulator** (Window > General > Device Simulator)
+  chọn một điện thoại: cửa sổ Game thường không có dpi điện thoại nên vẫn hiện khung lớn.
 - Giao diện kiểu tranh Đông Hồ lấy ảnh ở `Assets/DanGian/Resources/DanGian/UI/` (giấy điệp, nút khắc gỗ, khung, con dấu,
   câu đối, cành đào/mai, ô thoại). Sinh lại bằng `python3 -I tools/build_dongho_art.py` (cần Node + Playwright);
   trống đồng, hoa sen góc, đĩa nền, lớp tối vẫn ở `python3 -I tools/build_folk_ui.py`.

@@ -40,7 +40,15 @@ namespace DanGian.Game
 
         private void Awake()
         {
+            // Điện thoại: 60 khung hình, chỉ màn nằm ngang (xoay hai chiều ngang được), tắt đa chạm (bàn cờ, lá bài
+            // chỉ cần một ngón; Input.mousePosition giả lập từ chạm, ngón thứ hai chỉ gây bấm nhầm).
             Application.targetFrameRate = 60;
+            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = true;
+            Screen.autorotateToLandscapeRight = true;
+            Screen.orientation = ScreenOrientation.AutoRotation;
+            Input.multiTouchEnabled = false;
             _level = Mathf.Clamp(PlayerPrefs.GetInt(KeyLevel, 1), 0, LevelNames.Length - 1);
             _page = PlayerPrefs.GetInt(KeyIntroSeen, 0) == 1 ? Page.Menu : Page.Intro;
             Visuals.EnsureCameraAndLight();
@@ -52,6 +60,7 @@ namespace DanGian.Game
         /// <summary>Thoát ván: về màn của trò vừa chơi (chơi tiếp chế độ khác hay về menu từ đó).</summary>
         public void BackToMenu()
         {
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
             if (_current != null) Destroy(_current);
             _current = null;
             _page = _page == Page.Game ? Page.Game : Page.Menu;
@@ -75,7 +84,7 @@ namespace DanGian.Game
             if (page == Page.Collection)
             {
                 _collectionBack = _page == Page.Game ? Page.Game : Page.Menu;
-                _collection = new SkinPanel(_page == Page.Game && _game == UiLayout.Game.CoTuong ? SkinGame.CoTuong : SkinGame.TamCuc);
+                _collection = new SkinPanel(_page == Page.Game && _game == UiLayout.Game.CoTuong ? SkinGame.CoTuong : SkinGame.TamCuc) { ViewOnly = true };
             }
             _page = page;
         }
@@ -89,6 +98,8 @@ namespace DanGian.Game
         private void StartMode(string key)
         {
             _page = Page.Game;
+            // Trong ván màn không tự tắt khi người chơi ngồi nghĩ lâu; ra menu thì theo cài đặt của máy.
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
             switch (key)
             {
                 case "vs_bot": OpenGame<CoTuongController>("Cờ tướng"); break;
@@ -145,8 +156,11 @@ namespace DanGian.Game
         {
             var p = UiLayout.Intro(Gui.Width, Gui.Height);
             FolkUi.Backdrop(alpha: 0f, cornerSize: 0f);
-            FolkUi.Decor(Gui.R(p.DecorDao), "dao_vase");
-            FolkUi.Decor(Gui.R(p.DecorMai), "mai_pot");
+            if (!p.Compact)
+            {
+                FolkUi.Decor(Gui.R(p.DecorDao), "dao_vase");
+                FolkUi.Decor(Gui.R(p.DecorMai), "mai_pot");
+            }
             if (FolkUi.Back(Gui.R(p.Back), "Về menu"))
             {
                 PlayerPrefs.SetInt(KeyIntroSeen, 1);
@@ -155,9 +169,12 @@ namespace DanGian.Game
                 return;
             }
             FolkUi.Banner(Gui.R(p.Banner), "Giới thiệu", 40);
-            GUI.Label(Gui.R(p.Epigraph1), UiLayout.IntroEpigraph[0], Epigraph);
-            GUI.Label(Gui.R(p.Epigraph2), UiLayout.IntroEpigraph[1], Epigraph);
-            GUI.Label(Gui.R(p.EpigraphBy), UiLayout.IntroEpigraphBy, EpigraphBy);
+            if (!p.Compact)
+            {
+                GUI.Label(Gui.R(p.Epigraph1), UiLayout.IntroEpigraph[0], Epigraph);
+                GUI.Label(Gui.R(p.Epigraph2), UiLayout.IntroEpigraph[1], Epigraph);
+                GUI.Label(Gui.R(p.EpigraphBy), UiLayout.IntroEpigraphBy, EpigraphBy);
+            }
             GUI.Box(Gui.R(p.Panel), GUIContent.none);
             if (GUI.Toggle(Gui.R(p.TabCoTuong), _introGame == UiLayout.Game.CoTuong, "Cờ tướng", FolkUi.Toggle)) SetIntro(UiLayout.Game.CoTuong);
             if (GUI.Toggle(Gui.R(p.TabTamCuc), _introGame == UiLayout.Game.TamCuc, "Tam cúc", FolkUi.Toggle)) SetIntro(UiLayout.Game.TamCuc);
@@ -184,15 +201,17 @@ namespace DanGian.Game
         {
             var p = UiLayout.Menu(Gui.Width, Gui.Height);
             FolkUi.Backdrop(Gui.R(p.Drum), 0.4f, 0.12f, 210f);
-            FolkUi.DisplayText(Gui.R(p.Title), "Dân Gian", (int)UiLayout.MenuTitleFont, FolkUi.Than);
-            FolkUi.Divider(Gui.R(p.Divider));
-            GUI.Label(Gui.R(p.Subtitle), UiLayout.MenuSubtitle, Subtitle);
+            FolkUi.DisplayText(Gui.R(p.Title), "Dân Gian", (int)p.TitleFont, FolkUi.Than);
+            if (!p.Compact)
+            {
+                FolkUi.Divider(Gui.R(p.Divider));
+                GUI.Label(Gui.R(p.Subtitle), UiLayout.MenuSubtitle, Subtitle);
+            }
             GameCard(p.CoTuong, UiLayout.Game.CoTuong);
             GameCard(p.TamCuc, UiLayout.Game.TamCuc);
             if (GUI.Button(Gui.R(p.Collection), "Bộ sưu tập", FolkUi.Secondary)) Go(Page.Collection);
             if (GUI.Button(Gui.R(p.Settings), "Cài đặt", FolkUi.Secondary)) Go(Page.Settings);
             if (GUI.Button(Gui.R(p.Intro), "Giới thiệu", FolkUi.Secondary)) Go(Page.Intro);
-            GUI.Label(Gui.R(p.Footer), "Sức bot: " + LevelNames[_level] + "  ·  đổi trong Cài đặt", new GUIStyle(FolkUi.Caption) { normal = { textColor = FolkUi.Muted } });
             DrawResourceWarning();
         }
 
@@ -217,8 +236,6 @@ namespace DanGian.Game
             FolkUi.Banner(Gui.R(p.Banner), UiLayout.GameName(_game), 40);
             GUI.Box(Gui.R(p.Panel), GUIContent.none);
             GameArt.Draw(Gui.R(p.Art), _game);
-            GUI.Label(Gui.R(p.Footer), "Sức bot: " + LevelNames[_level] + " · đổi trong Cài đặt",
-                new GUIStyle(FolkUi.Small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = FolkUi.Muted } });
             GUI.Label(Gui.R(p.Text), UiLayout.GameText(_game), Body);
             var modes = UiLayout.Modes(_game);
             for (int i = 0; i < modes.Count; i++)
@@ -230,7 +247,7 @@ namespace DanGian.Game
                 }
                 GUI.Label(Gui.R(p.ModeNotes[i]), modes[i].Note, Note);
             }
-            if (GUI.Button(Gui.R(p.Skins), _game == UiLayout.Game.CoTuong ? "Đổi bộ quân" : "Đổi bộ bài", FolkUi.Secondary)) Go(Page.Collection);
+            if (GUI.Button(Gui.R(p.Skins), UiLayout.SkinsButton(_game), FolkUi.Secondary)) Go(Page.Collection);
         }
 
         // ---------------- Cài đặt ----------------
@@ -308,6 +325,6 @@ namespace DanGian.Game
                 WithColor(FolkUi.Small, Color.white));
         }
 
-        private static GUIStyle WithColor(GUIStyle s, Color c) => new GUIStyle(s) { normal = { textColor = c } };
+        private static GUIStyle WithColor(GUIStyle s, Color c) => FolkUi.Variant(s, c);
     }
 }
