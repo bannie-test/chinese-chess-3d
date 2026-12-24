@@ -28,6 +28,54 @@ namespace DanGian.Tests
 
         private static bool IsDecor(Part p) => p.Name.StartsWith("decor.");
 
+        /// <summary>
+        /// Nút có biểu tượng: mũi tên và chữ (một dòng, đo theo phông thật) nằm trọn trong nút, chừa viền khắc,
+        /// và chữ cao vừa nút. Unity vẽ đúng hai ô của UiLayout.IconButton (lỗi #43: "Về menu" gãy hai dòng, mất dấu).
+        /// </summary>
+        private static void CheckIconButton(string what, Box r, string text, float size)
+        {
+            var (icon, label) = UiLayout.IconButton(r, text, size);
+            var inner = r.Inset(text.Length == 0 ? 8 : UiLayout.IconButtonPad, 6); // nút chỉ có biểu tượng: viền 8
+            Assert.True(icon.Inside(inner), $"{what}: biểu tượng {icon} lấn viền nút {r}");
+            Assert.True(icon.W >= 24, $"{what}: biểu tượng nhỏ quá {icon.W}");
+            if (text.Length == 0) return;
+            Assert.True(label.X >= icon.Right && label.Right <= inner.Right + 0.01f, $"{what}: chữ \"{text}\" {label} tràn nút {r}");
+            Assert.True(UiLayout.LineHeight(size, FontKind.Bold) <= r.H - 8, $"{what}: nút thấp quá cho một dòng chữ cỡ {size}");
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void PopupsFitTheScreen(int sw, int sh, int dpi)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh, dpi);
+            var canvas = new Box(0, 0, w, h);
+            // Mọi cỡ bảng nổi TamCucController dùng (bản đồ, báo ván, thưởng bùa, kết thúc, bảng điểm).
+            foreach (var (pw, ph) in new[] { (640f, 620f), (520f, 480f), (620f, 520f), (480f, 300f), (520f, 460f) })
+            {
+                var b = UiLayout.Popup(w, h, pw, ph);
+                Assert.True(b.Inside(canvas.Inset(11.9f, 11.9f)), $"{sw}x{sh}@{dpi}: bảng {pw}x{ph} tràn màn {b}");
+                Assert.True(b.H >= System.Math.Min(ph, 480f) && b.W >= System.Math.Min(pw, 480f), $"bảng {pw}x{ph} thu nhỏ quá {b}");
+            }
+        }
+
+        [Fact]
+        public void MultiLineButtonsFitTheirLines()
+        {
+            // Nút chặng Hành trình ghi hai dòng; bản cũ cao 52 với chữ 18 (cần 62) nên dòng dưới bị cắt mất dấu.
+            for (int lines = 1; lines <= 3; lines++)
+                Assert.True(UiLayout.MultiButtonH(lines) - 2 * UiLayout.MultiButtonPadY >= lines * UiLayout.LineHeight(UiLayout.MultiButtonFont, FontKind.Bold));
+            Assert.True(UiLayout.MultiButtonH(1) >= UiLayout.MinTouch);
+        }
+
+        [Fact]
+        public void EveryBackButtonUsageFits()
+        {
+            // Mọi chỗ Unity gọi FolkUi.Back / Close, kể cả nút vẽ bằng GUILayout (không qua Parts).
+            CheckIconButton("Tam cúc: menu trong ván", new Box(0, 0, 172, 48), "Về menu", 18);
+            CheckIconButton("Tam cúc: nút đóng", new Box(0, 0, 48, 48), "", 18);
+            foreach (var t in new[] { "Về menu", "Trở lại", "Rời bàn" })
+                CheckIconButton("nút Trở lại chuẩn", UiLayout.BackButton(), t, 18);
+        }
+
         private static void CheckPage(string page, float w, float h, IEnumerable<Part> parts, Box? panel, params string[] outsidePanel)
         {
             var canvas = new Box(0, 0, w, h);
@@ -50,7 +98,8 @@ namespace DanGian.Tests
                     // Nút có chữ rộng ít nhất 88; nút chỉ có biểu tượng (đóng ×) thì vuông, đủ cỡ ngón tay.
                     Assert.True(p.Box.W >= (p.Text.Length > 0 ? 88 : UiLayout.MinTouch), $"{page}: {p.Name} hẹp quá ({p.Box.W})");
                 }
-                if (p.Text.Length > 0)
+                if (p.Icon) CheckIconButton($"{page} {w}x{h}: {p.Name}", p.Box, p.Text, p.Text.Length > 0 ? p.FontSize : 18);
+                if (p.Text.Length > 0 && !p.Icon)
                 {
                     // Chữ phải có cỡ: cỡ 0 thì không đo được bề rộng, phần tử tràn chữ vẫn lọt test (lỗi #37).
                     Assert.True(p.FontSize > 0, $"{page}: {p.Name} có chữ nhưng không ghi cỡ chữ");

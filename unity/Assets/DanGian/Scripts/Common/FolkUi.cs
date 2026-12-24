@@ -212,7 +212,9 @@ namespace DanGian.Game
             st.normal.textColor = st.focused.textColor = st.hover.textColor = st.active.textColor = text;
             st.fontStyle = FontStyle.Bold;
             st.alignment = TextAnchor.MiddleCenter;
-            st.wordWrap = true;
+            // Nút luôn một dòng: gãy dòng trong nút cao 44 làm dòng dưới bị cắt mất dấu (lỗi #43).
+            // Bố cục đo chữ đủ rộng cho mọi nút (CheckPage).
+            st.wordWrap = false;
         }
 
         /// <summary>Nút phụ: giấy viền mực, chữ mực.</summary>
@@ -311,25 +313,41 @@ namespace DanGian.Game
             GUI.Label(r, text, Variant(_displayBase, color, size, align));
         }
 
-        /// <summary>Nút "Trở lại" (mũi tên + chữ) kiểu nút phụ.</summary>
+        /// <summary>Nút "Trở lại" (mũi tên + chữ) kiểu nút phụ. Vị trí mũi tên và chữ tính ở UiLayout.IconButton.</summary>
         public static bool Back(Rect r, string text = "Trở lại")
         {
             Load();
-            return GUI.Button(r, new GUIContent(" " + text, _iconBack), IconStyle);
+            return IconButton(r, _iconBack, text);
         }
 
         /// <summary>Nút đóng vuông (dấu ×) kiểu nút phụ.</summary>
         public static bool Close(Rect r)
         {
             Load();
-            return _iconClose != null ? GUI.Button(r, new GUIContent(_iconClose), IconStyle) : GUI.Button(r, "Đóng", Secondary);
+            return _iconClose != null ? IconButton(r, _iconClose, "") : GUI.Button(r, "Đóng", Secondary);
         }
 
-        private static GUIStyle IconStyle => _iconStyle ??= new GUIStyle(Secondary)
+        /// <summary>
+        /// Nền nút phụ, rồi tự vẽ biểu tượng và chữ một dòng vào hai ô của UiLayout.IconButton.
+        /// Không đưa ảnh vào GUIContent: IMGUI đặt ảnh theo cỡ gốc và đẩy chữ xuống dòng (lỗi #43).
+        /// </summary>
+        private static bool IconButton(Rect r, Texture2D? icon, string text)
         {
-            imagePosition = ImagePosition.ImageLeft,
-            padding = new RectOffset(10, 14, 6, 6),
-        };
+            bool clicked = GUI.Button(r, GUIContent.none, Secondary);
+            var (ib, tb) = UiLayout.IconButton(new Box(r.x, r.y, r.width, r.height), text, IconText.fontSize);
+            if (Event.current.type == EventType.Repaint)
+            {
+                if (icon != null) GUI.DrawTexture(Gui.R(ib), icon, ScaleMode.ScaleToFit);
+                if (text.Length > 0) IconText.Draw(Gui.R(new Box(tb.X - 2, tb.Y, tb.W + 8, tb.H)), new GUIContent(text), false, false, false, false);
+            }
+            return clicked;
+        }
+
+        private static GUIStyle IconText => _iconStyle ??= WithFont(new GUIStyle(Skin.label)
+        {
+            fontSize = 18, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow,
+            padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0), normal = { textColor = Than },
+        }, BoldFont);
 
         /// <summary>
         /// Nền: giấy lát gạch, mặt trống đồng ĐỨNG YÊN (đĩa đồng nhạt + hoa văn đồng sẫm), hoa sen hai góc dưới.

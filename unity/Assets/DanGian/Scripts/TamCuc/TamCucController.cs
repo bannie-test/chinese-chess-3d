@@ -1161,6 +1161,8 @@ namespace DanGian.Game
                 Audio.Play(SoundCue.UiClick);
             }
             GUILayout.EndHorizontal();
+            // Phần giữa cuộn được: khung điện thoại thấp, danh sách bùa dài có thể đẩy nút "Về menu" ra ngoài bảng.
+            _sheetScroll = GUILayout.BeginScrollView(_sheetScroll, false, false);
             GUI.enabled = CanAct;
             if (GUILayout.Button(_hintTask == null ? "Gợi ý nước bài" : "Đang nghĩ...", GUILayout.Height(46)))
             {
@@ -1186,24 +1188,51 @@ namespace DanGian.Game
                     GUILayout.Label("• " + b.Name + ": " + b.Description, FolkUi.Small);
                 }
             }
-            GUILayout.FlexibleSpace();
-            if (FolkUi.Back(GUILayoutUtility.GetRect(160, 48, GUILayout.Width(160), GUILayout.Height(48)), "Về menu")) BackToMenu();
+            GUILayout.EndScrollView();
+            GUILayout.Space(6);
+            if (FolkUi.Back(GUILayoutUtility.GetRect(172, 48, GUILayout.Width(172), GUILayout.Height(48)), "Về menu")) BackToMenu();
             GUILayout.EndArea();
         }
 
+        private Vector2 _sheetScroll;
+
+        /// <summary>
+        /// Nút nhiều dòng (chặng trên bản đồ, lá bùa được thưởng): gãy dòng, chữ nhỏ hơn, đệm mỏng.
+        /// Nút thường không gãy dòng (lỗi #43); chiều cao theo UiLayout.MultiButtonH (có test).
+        /// </summary>
+        private static GUIStyle MultiButton => _multiButton ??= new GUIStyle(FolkUi.Skin.button)
+        {
+            fontSize = (int)UiLayout.MultiButtonFont, wordWrap = true,
+            padding = new RectOffset(12, 12, (int)UiLayout.MultiButtonPadY, (int)UiLayout.MultiButtonPadY),
+        };
+        private static GUIStyle? _multiButton;
         private static GUIStyle? _small, _statusBase, _scoreStyle;
         private static GUIStyle Small() => _small ??= new GUIStyle(FolkUi.Skin.label) { fontSize = 14, wordWrap = true };
 
-        private static Rect CenterRect(float w, float h)
+        private Vector2 _popupScroll;
+        private string _popupKey = "";
+
+        /// <summary>
+        /// Bảng nổi giữa màn (bản đồ Hành trình, thưởng bùa, bảng điểm...). Cỡ mong muốn thu lại cho vừa khung
+        /// (UiLayout.Popup, có test: khung điện thoại chỉ cao 540), nội dung cuộn được nếu dài hơn bảng.
+        /// </summary>
+        private void BeginPopup(float w, float h, [System.Runtime.CompilerServices.CallerMemberName] string key = "")
         {
-            float cx = Gui.Width / 2f, cy = Gui.Height / 2f;
-            return new Rect(cx - w / 2, cy - h / 2, w, h);
+            if (key != _popupKey) { _popupKey = key; _popupScroll = Vector2.zero; }
+            GUILayout.BeginArea(Gui.R(UiLayout.Popup(Gui.Width, Gui.Height, w, h)), GUI.skin.box);
+            _popupScroll = GUILayout.BeginScrollView(_popupScroll, false, false);
+        }
+
+        private static void EndPopup()
+        {
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
         }
 
         private void DrawMap()
         {
             var run = _run!;
-            GUILayout.BeginArea(CenterRect(640, 620), GUI.skin.box);
+            BeginPopup(640, 620);
             GUILayout.Label("HÀNH TRÌNH TAM CÚC   ·   Mạng " + run.Hearts + "/" + TamCucRun.StartingHearts + "   ·   Tổng điểm " + run.TotalScore);
             GUILayout.Label("Chọn chặng tiếp theo. Đạt đủ điểm trong số ván cho phép để qua chặng và nhận lá bùa; trượt thì mất một mạng.", Small());
             GUILayout.Space(6);
@@ -1220,7 +1249,7 @@ namespace DanGian.Game
                     bool chosen = r < _path.Count && _path[r] == i;
                     GUI.enabled = current;
                     GUI.color = chosen ? new Color(1f, 0.85f, 0.4f) : Color.white;
-                    if (GUILayout.Button(text, GUILayout.Height(52)))
+                    if (GUILayout.Button(text, MultiButton, GUILayout.Height(UiLayout.MultiButtonH(2))))
                     {
                         Audio.Play(SoundCue.UiClick);
                         _path.Add(i);
@@ -1234,15 +1263,15 @@ namespace DanGian.Game
                 GUILayout.EndHorizontal();
             }
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Về menu", GUILayout.Height(36))) BackToMenu();
-            GUILayout.EndArea();
+            if (GUILayout.Button("Về menu", GUILayout.Height(48))) BackToMenu();
+            EndPopup();
         }
 
         private void DrawDealReport()
         {
             var run = _run!;
             var r = _report!;
-            GUILayout.BeginArea(CenterRect(520, 480), GUI.skin.box);
+            BeginPopup(520, 480);
             GUILayout.Label("KẾT QUẢ VÁN");
             var res = _game.Result!;
             for (int s = 0; s < 4; s++)
@@ -1269,13 +1298,13 @@ namespace DanGian.Game
                     default: _screen = Screen.Map; Audio.PlayMusic(MusicTrack.Menu); break;
                 }
             }
-            GUILayout.EndArea();
+            EndPopup();
         }
 
         private void DrawReward()
         {
             var run = _run!;
-            GUILayout.BeginArea(CenterRect(620, 520), GUI.skin.box);
+            BeginPopup(620, 520);
             GUILayout.Label(run.Current!.Kind == NodeKind.Rest ? "QUÁN NƯỚC: nghỉ chân, chọn một lá bùa" : "PHẦN THƯỞNG: chọn một lá bùa");
             bool full = run.Bua.Count >= TamCucRun.MaxBua;
             if (full)
@@ -1290,7 +1319,7 @@ namespace DanGian.Game
                 GUI.color = Color.Lerp(Color.white, CardArt.BuaColor(b.Rarity), 0.6f);
                 GUI.enabled = !full || _replaceSlot >= 0;
                 string rarity = b.Rarity == BuaRarity.Legendary ? "Huyền thoại" : b.Rarity == BuaRarity.Rare ? "Hiếm" : "Thường";
-                if (GUILayout.Button(b.Name + "  (" + rarity + ")\n" + b.Description, GUILayout.Height(64)))
+                if (GUILayout.Button(b.Name + "  (" + rarity + ")\n" + b.Description, MultiButton, GUILayout.MinHeight(UiLayout.MultiButtonH(2))))
                 {
                     Audio.Play(SoundCue.BuaTrigger);
                     run.ChooseReward(i, full ? _replaceSlot : -1);
@@ -1312,7 +1341,7 @@ namespace DanGian.Game
                 AfterReward();
             }
             GUILayout.EndHorizontal();
-            GUILayout.EndArea();
+            EndPopup();
         }
 
         private void AfterReward()
@@ -1325,7 +1354,7 @@ namespace DanGian.Game
         private void DrawRunEnd()
         {
             var run = _run!;
-            GUILayout.BeginArea(CenterRect(480, 300), GUI.skin.box);
+            BeginPopup(480, 300);
             GUILayout.Label(run.Phase == RunPhase.Won ? "THẮNG HÀNH TRÌNH! Quan phủ cũng phải chịu." : "HÀNH TRÌNH KẾT THÚC");
             GUILayout.Label("Tổng điểm: " + run.TotalScore + "   ·   Đi được " + run.Row + "/" + run.Map.Rows.Count + " chặng");
             GUILayout.Label("Lá bùa: " + string.Join(", ", run.Bua.Select(id => BuaCatalog.Get(id).Name)), Small());
@@ -1339,13 +1368,13 @@ namespace DanGian.Game
                 _screen = Screen.Map;
                 NewReadyPhase();
             }
-            if (GUILayout.Button("Về menu", GUILayout.Height(40))) BackToMenu();
-            GUILayout.EndArea();
+            if (GUILayout.Button("Về menu", GUILayout.Height(48))) BackToMenu();
+            EndPopup();
         }
 
         private void DrawScoreSheet(TamCucScoreSheet sheet)
         {
-            GUILayout.BeginArea(CenterRect(520, 460), GUI.skin.box);
+            BeginPopup(520, 460);
             GUILayout.Label("KẾT THÚC VÁN " + _gamesPlayed);
             var result = _game.Result!;
             if (result.Chung != null)
@@ -1364,7 +1393,7 @@ namespace DanGian.Game
             GUILayout.Label("  (cộng điểm chênh lệch số lượt giữa từng cặp)", Small());
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Ván mới", GUILayout.Height(48))) NewDeal();
-            GUILayout.EndArea();
+            EndPopup();
         }
 
         private void BackToMenu()

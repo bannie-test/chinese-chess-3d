@@ -66,7 +66,7 @@ namespace DanGian.Presentation
             {
                 yield return new Part("panel", Sheet);
                 yield return new Part("sheet.title", SheetTitle, false, "Tuỳ chọn ván", 24, FontKind.Display);
-                yield return new Part("sheet.close", SheetClose, true);
+                yield return new Part("sheet.close", SheetClose, true, icon: true);
                 for (int i = 0; i < SheetButtons.Length; i++) yield return new Part("sheet." + i, SheetButtons[i], true, CoTuongMenuItems[i], 18);
             }
 

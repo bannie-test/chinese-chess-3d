@@ -33,6 +33,8 @@ namespace DanGian.Presentation
         public readonly Box Box;
         /// <summary>Bấm được (nút, thanh trượt) thì phải đủ lớn cho ngón tay.</summary>
         public readonly bool Touch;
+        /// <summary>Nút có biểu tượng bên trái chữ (Trở lại, Đóng): chữ đo theo UiLayout.IconButton.</summary>
+        public readonly bool Icon;
         public readonly string Text;
         public readonly float FontSize;
         public readonly FontKind Font;
@@ -42,9 +44,9 @@ namespace DanGian.Presentation
         /// Không có góc (thanh giấy bo tròn): con chỉ cần cách mép 4 điểm.</summary>
         public readonly bool Framed;
         public Part(string name, Box box, bool touch = false, string text = "", float fontSize = 0, FontKind font = FontKind.Auto,
-            bool container = false, bool framed = true)
+            bool container = false, bool framed = true, bool icon = false)
         {
-            Name = name; Box = box; Touch = touch; Text = text; FontSize = fontSize; Container = container; Framed = container && framed;
+            Name = name; Box = box; Touch = touch; Text = text; FontSize = fontSize; Container = container; Framed = container && framed; Icon = icon;
             Font = font != FontKind.Auto ? font : touch || fontSize >= 22 ? FontKind.Bold : FontKind.Body;
         }
     }
@@ -199,8 +201,43 @@ namespace DanGian.Presentation
 
         // ------------------------------------------------------------------ Chung
 
+        /// <summary>Nút nhiều dòng (chặng Hành trình, lá bùa thưởng): cỡ chữ và đệm trên/dưới.</summary>
+        public const float MultiButtonFont = 15f, MultiButtonPadY = 6f;
+
+        /// <summary>Chiều cao nút nhiều dòng đủ cho <paramref name="lines"/> dòng (phông Bold).</summary>
+        public static float MultiButtonH(int lines) => Math.Max(MinTouch, lines * LineHeight(MultiButtonFont, FontKind.Bold) + 2 * MultiButtonPadY + 2);
+
+        /// <summary>Lề tối thiểu từ mép nút có biểu tượng tới mũi tên / chữ (viền khắc của ảnh nút chiếm khoảng 12).</summary>
+        public const float IconButtonPad = 12f, IconGap = 6f;
+
+        /// <summary>
+        /// Nút có biểu tượng (mũi tên Trở lại, dấu ×): biểu tượng vuông cạnh min(cao - 16, 32), chữ một dòng bên phải,
+        /// cả cụm căn giữa. Unity vẽ đúng hai ô này (không để IMGUI tự đặt ảnh: IMGUI đặt ảnh theo cỡ gốc 64 điểm,
+        /// chiếm chỗ chữ làm "Về menu" gãy hai dòng và mất dấu, lỗi #43). Ảnh xem trước cũng dùng hàm này.
+        /// </summary>
+        public static (Box Icon, Box Text) IconButton(Box r, string label, float fontSize = 18)
+        {
+            float s = (float)Math.Round(Math.Min(r.H - 16, 32));
+            if (string.IsNullOrEmpty(label))
+                return (new Box(r.X + (r.W - s) / 2, r.Y + (r.H - s) / 2, s, s), new Box(r.X + r.W / 2, r.Y, 0, r.H));
+            float tw = TextWidth(label, fontSize, FontKind.Bold);
+            float x0 = r.X + (r.W - (s + IconGap + tw)) / 2;
+            var icon = new Box(x0, r.Y + (r.H - s) / 2, s, s);
+            return (icon, new Box(icon.Right + IconGap, r.Y, tw, r.H));
+        }
+
+        /// <summary>
+        /// Bảng nổi giữa màn: cỡ mong muốn <paramref name="pw"/> x <paramref name="ph"/>, thu lại cho vừa khung với lề 12
+        /// (bảng cao 620 không vừa khung điện thoại 540; nội dung trong bảng cuộn được).
+        /// </summary>
+        public static Box Popup(float w, float h, float pw, float ph)
+        {
+            pw = Math.Min(pw, w - 24); ph = Math.Min(ph, h - 24);
+            return new Box(w / 2 - pw / 2, h / 2 - ph / 2, pw, ph);
+        }
+
         /// <summary>Nút "Trở lại" / "Về menu" ở góc trên trái của mọi màn phụ.</summary>
-        public static Box BackButton() => new Box(16, 14, 150, 50);
+        public static Box BackButton() => new Box(16, 14, 172, 50); // đủ mũi tên + "Về menu" + viền khắc (lỗi #43)
 
         /// <summary>Cuốn thư tiêu đề của màn phụ, chừa chỗ nút Trở lại bên trái.</summary>
         private static Box PageBanner(float w, float maxWidth)
@@ -220,7 +257,7 @@ namespace DanGian.Presentation
             public Box Back, Banner, Panel, TabCards, TabPieces, View;
             public IEnumerable<Part> Parts()
             {
-                yield return new Part("back", Back, true, "Trở lại", 18);
+                yield return new Part("back", Back, true, "Trở lại", 18, icon: true);
                 yield return new Part("banner", Banner, false, "Bộ sưu tập", 36, FontKind.Display);
                 yield return new Part("panel", Panel);
                 yield return new Part("tab.cards", TabCards, true, "Bài Tam cúc", 18);
@@ -251,7 +288,7 @@ namespace DanGian.Presentation
             public IEnumerable<Part> Parts()
             {
                 yield return new Part("panel", Panel);
-                yield return new Part("leave", Leave, true, "Rời bàn", 18);
+                yield return new Part("leave", Leave, true, "Rời bàn", 18, icon: true);
                 yield return new Part("title", Title, false, "Sẵn sàng ván cờ · chọn bộ quân", 22, FontKind.Bold);
                 yield return new Part("timer", Timer, false, "Còn 60 giây", 22, FontKind.Bold);
                 yield return new Part("bar", Bar);
@@ -418,7 +455,7 @@ namespace DanGian.Presentation
             public IEnumerable<Part> Parts()
             {
                 var modes = Modes(Game);
-                yield return new Part("back", Back, true, "Về menu", 18);
+                yield return new Part("back", Back, true, "Về menu", 18, icon: true);
                 yield return new Part("banner", Banner, false, GameName(Game), 40, FontKind.Display);
                 yield return new Part("panel", Panel);
                 yield return new Part("art", Art);
@@ -509,7 +546,7 @@ namespace DanGian.Presentation
             public Box[] Views = Array.Empty<Box>();
             public IEnumerable<Part> Parts()
             {
-                yield return new Part("back", Back, true, "Trở lại", 18);
+                yield return new Part("back", Back, true, "Trở lại", 18, icon: true);
                 yield return new Part("banner", Banner, false, "Cài đặt", 40, FontKind.Display);
                 yield return new Part("seal", Seal);
                 yield return new Part("panel", Panel);
@@ -590,7 +627,7 @@ namespace DanGian.Presentation
             public bool Compact;
             public IEnumerable<Part> Parts()
             {
-                yield return new Part("back", Back, true, "Về menu", 18);
+                yield return new Part("back", Back, true, "Về menu", 18, icon: true);
                 yield return new Part("banner", Banner, false, "Giới thiệu", 40, FontKind.Display);
                 yield return new Part("seal", Seal);
                 if (!Compact)
@@ -720,7 +757,7 @@ namespace DanGian.Presentation
                 yield return new Part("new", NewGame, true, "Ván mới", 18);
                 yield return new Part("hint", Hint, true, "Đang nghĩ...", 18);
                 yield return new Part("view", View, true, "Góc nhìn 3D", 18);
-                yield return new Part("back", Back, true, "Về menu", 18);
+                yield return new Part("back", Back, true, "Về menu", 18, icon: true);
             }
         }
 
