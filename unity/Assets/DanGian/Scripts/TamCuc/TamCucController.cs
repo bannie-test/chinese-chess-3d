@@ -120,7 +120,8 @@ namespace DanGian.Game
         private void Start()
         {
             _cam = Visuals.EnsureCameraAndLight();
-            _flat = PlayerPrefs.GetInt(KeyFlat, 0) == 1;
+            // Bản phát hành chỉ có 2D (Product.Use3D = false); mã 3D (khung cảnh, người ngồi quanh chiếu) giữ lại để làm tiếp.
+            _flat = !Product.Use3D || PlayerPrefs.GetInt(KeyFlat, 0) == 1;
             var app = Visuals.FindAny<AppController>();
             _level = app != null ? app.Level : BotLevel.Medium;
             _envRoot = Child("Khung cảnh");
@@ -229,6 +230,12 @@ namespace DanGian.Game
         {
             if (_builtVenue == venue) return;
             _builtVenue = venue;
+            if (!Product.Use3D)
+            {
+                // Bản 2D: không dựng gian nhà, chiếu 3D và nhân vật.
+                ApplyViewModeLater();
+                return;
+            }
             foreach (Transform c in _envRoot) Destroy(c.gameObject);
             _theme = Venues.Build(_envRoot, venue, _cam);
             ApplyViewModeLater();
@@ -602,12 +609,12 @@ namespace DanGian.Game
         }
 
         /// <summary>
-        /// Ô thoại cạnh đầu ba người máy (chỉ ở bàn 3D). Vị trí: UiLayout.PlaceBubble, tránh thanh trên, lời nhắn,
+        /// Ô thoại của ba người máy: bàn 3D cạnh đầu người nói, bàn 2D cạnh khay bài của ghế. Vị trí: UiLayout.PlaceBubble, tránh thanh trên, lời nhắn,
         /// bảng hành động, tay bài và các ô thoại khác. Mờ dần 0,4 giây cuối.
         /// </summary>
         private void DrawBubbles(UiLayout.TamCucHudPage hud)
         {
-            if (_flat || _cam == null) return;
+            if (_cam == null) return;
             float w = Gui.Width, h = Gui.Height;
             var avoid = new List<Box> { new Box(0, 0, w, hud.Bar.Bottom + 6) };
             if (_message.Length > 0 && Time.time - _messageAt < 4.5f) avoid.Add(hud.Message);
@@ -617,8 +624,13 @@ namespace DanGian.Game
             for (int s = 1; s < 4; s++)
             {
                 var sp = _speech[s];
-                if (sp.Text == null || Time.time >= sp.Until || _folk[s] is not TableFolk f) continue;
-                var head = _cam.WorldToScreenPoint(f.HeadTop);
+                if (sp.Text == null || Time.time >= sp.Until) continue;
+                // 3D: cạnh đầu người nói. 2D: cạnh khay bài của ghế đó.
+                Vector3 anchor;
+                if (_flat) anchor = SeatFrame(s).center;
+                else if (_folk[s] is TableFolk f) anchor = f.HeadTop;
+                else continue;
+                var head = _cam.WorldToScreenPoint(anchor);
                 if (head.z <= 0f) continue;
                 var g = Gui.ToGui(head);
                 var b = UiLayout.PlaceBubble(w, h, g.x, g.y, sp.Text, sp.Call, avoid);
@@ -965,7 +977,7 @@ namespace DanGian.Game
                 _menuOpen = false;
             }
             GUI.enabled = true;
-            if (GUILayout.Button(_flat ? "Xem 3D" : "Xem 2D (nhìn từ trên)", FolkUi.Secondary, GUILayout.Height(46))) ToggleViewMode();
+            if (Product.Use3D && GUILayout.Button(_flat ? "Xem 3D" : "Xem 2D (nhìn từ trên)", FolkUi.Secondary, GUILayout.Height(46))) ToggleViewMode();
             var audio = AudioDirector.Instance;
             GUILayout.Label("Hiệu ứng", FolkUi.Small);
             audio.SfxVolume = GUILayout.HorizontalSlider(audio.SfxVolume, 0f, 1f);

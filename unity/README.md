@@ -25,7 +25,7 @@ như một **local package**, không chép code. Sửa luật ở `src/`, chạy
 | Màn | Tính năng |
 |---|---|
 | Menu | Hai thẻ Cờ tướng, Tam cúc trên nền trống đồng; Bộ sưu tập, Cài đặt (mức bot Dễ / Vừa / Khó / Cao thủ), Giới thiệu (lịch sử, cách chơi) |
-| Cờ tướng | Bạn cầm Đỏ. Chạm quân để chọn, chạm ô xanh để đi. Bot nghĩ trên luồng nền. Gợi ý, đổi góc nhìn 3D / từ trên xuống. Chỉ có bàn cờ trên nền trơn; quân bị ăn bị đánh văng |
+| Cờ tướng | Bàn 2D (bản phát hành), hai chế độ: cờ thường và **Cờ úp**. Bạn cầm Đỏ. Chạm quân để nhấc lên, chấm lục là ô đi được, chạm ô để đặt. Đồng hồ 10 phút / 60 giây mỗi nước (tắt được trong Cài đặt). Gợi ý; Tuỳ chọn: đi lại, cầu hoà, xin thua, ván mới, về menu. Bản 3D cũ lưu ở `Scripts/CoTuong/Archive3D` |
 | Tam cúc · ván lẻ | Lá bài dọc trên chiếu hoa cói, gian nhà ngày Tết. Chạm lá để chọn rồi bấm Đánh / Úp / Chưng. Gợi ý, sổ điểm cuối ván, cộng dồn cả buổi |
 | Tam cúc · Hành trình | Bản đồ 6 chặng, lá bùa đổi luật, lệ làng, quán nước, ải cuối Phủ quan |
 | Âm thanh | Hiệu ứng cho mọi hành động và nhạc nền, tổng hợp bằng code; chỉnh âm lượng ở menu |
@@ -99,7 +99,7 @@ Script này **không thay được việc mở Unity**. Sau khi kéo code mới:
   - Thanh hành động hiện trên tay bài khi đã chọn lá: Úp / Bỏ chọn / Đánh.
   - Vuốt phải để đánh, vuốt trái để úp.
   - Nút **CHƯNG!** riêng ở bên phải.
-  - Nút **Menu** trên cùng mở bảng: gợi ý, đổi 2D/3D, âm lượng, lá bùa, về menu; nút × để đóng.
+  - Nút **Menu** trên cùng mở bảng: gợi ý, âm lượng, lá bùa, về menu; nút × để đóng. (Nút đổi 2D/3D chỉ hiện khi bật `Product.Use3D`.)
 - **Cờ tướng:**
   - Ảnh ở `Assets/DanGian/Resources/DanGian/CoTuong/Skins/<bộ>/`: `pieces.bytes` (PNG, 7 x 2 ô 256 px), `board.bytes` (JPG, 1000 x 1100), `thumb.bytes` (PNG).
     Tên file chỉ được có một dấu chấm: `Resources.Load` không nạp được tên kiểu `pieces.png.bytes`.

@@ -351,7 +351,11 @@ namespace DanGian.Presentation
 
         /// <summary>Các chế độ của mỗi trò. Tam cúc: ván lẻ và Hành trình (trước đây là hai mục riêng trên menu).</summary>
         public static IReadOnlyList<Mode> Modes(Game g) => g == Game.CoTuong
-            ? new[] { new Mode("vs_bot", "Chơi với máy", "Bạn cầm quân Đỏ, đi trước. Sức bot đổi trong Cài đặt.") }
+            ? new[]
+            {
+                new Mode("vs_bot", "Cờ tướng", "Cờ thường với máy. Bạn cầm quân Đỏ, đi trước."),
+                new Mode("coup", "Cờ úp", "Quân úp đi theo chỗ đứng, đi rồi mới lật mặt."),
+            }
             : new[]
             {
                 new Mode("single", "Ván lẻ", "Một ván bốn người: bạn và ba bot."),
@@ -436,8 +440,15 @@ namespace DanGian.Presentation
 
         // ------------------------------------------------------------------ Cài đặt
 
-        public const string SettingsBotHeader = "Sức chơi của bot", SettingsViewHeader = "Góc nhìn bàn Tam cúc";
-        public static readonly string[] SettingsViewNames = { "3D · ngồi quanh chiếu", "2D · nhìn từ trên" };
+        public const string SettingsBotHeader = "Sức chơi của bot";
+        /// <summary>
+        /// Mục cuối của Cài đặt. Bản 3D để chọn góc nhìn bàn Tam cúc; bản phát hành 2D (<see cref="Product.Use3D"/>)
+        /// dùng chỗ đó cho đồng hồ ván cờ tướng.
+        /// </summary>
+        public static string SettingsViewHeader => Product.Use3D ? "Góc nhìn bàn Tam cúc" : "Đồng hồ ván cờ tướng";
+        public static string[] SettingsViewNames => Product.Use3D
+            ? new[] { "3D · ngồi quanh chiếu", "2D · nhìn từ trên" }
+            : new[] { "10 phút · 1 phút/nước", "Không tính giờ" };
 
         /// <summary>
         /// Màn Cài đặt kiểu tranh Đông Hồ (bản duyệt docs/mockups/tet-dong-ho/caidat.png): tờ giấy cài đặt ở giữa,

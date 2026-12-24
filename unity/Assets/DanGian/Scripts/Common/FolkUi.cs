@@ -362,6 +362,13 @@ namespace DanGian.Game
             if (_seal != null) GUI.DrawTexture(Gui.R(seal), _seal);
         }
 
+        /// <summary>Ảnh giao diện theo tên trong Resources/DanGian/UI (nạp một lần, giữ trong bộ nhớ).</summary>
+        public static Texture2D? Image(string name)
+        {
+            if (!Decors.TryGetValue(name, out var t)) Decors[name] = t = Tex(name);
+            return t;
+        }
+
         /// <summary>Tranh trang trí (cành đào, câu đối, bình hoa...) vẽ vừa ô, giữ tỉ lệ.</summary>
         public static void Decor(Rect r, string name)
         {

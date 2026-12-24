@@ -251,27 +251,60 @@ namespace DanGian.Presentation
                     break;
                 case SoundCue.StageFail: b = new Buf(2.2f); b.Add(0, Bell(Note(0, 2) * 1.5f, 2.2f, 1.4f, gong: true), 0.9f); break;
 
+                // Cờ tướng: tiếng gỗ là chính. Ăn quân "nặng" và gắt hơn đi thường; chiếu có trống và chiêng riêng,
+                // để nghe là biết mà không cần nhìn bàn.
+                case SoundCue.PiecePick:
+                    b = new Buf(0.1f);
+                    b.Add(0, Wood(1900f, 0.06f, 90f), 0.45f);
+                    b.Add(0, Swish(0.06f, 7000f, 0.002f, 60f), 0.2f);
+                    break;
                 case SoundCue.PieceMove:
-                    b = new Buf(0.15f);
-                    b.Add(0, Wood(880f, 0.12f, 50f), 0.8f);
-                    b.Add(0.004f, Wood(1320f, 0.08f, 70f), 0.4f);
+                    b = new Buf(0.18f);
+                    b.Add(0, Wood(820f, 0.14f, 48f), 0.85f);
+                    b.Add(0.003f, Wood(1350f, 0.08f, 75f), 0.45f);
+                    b.Add(0, Swish(0.05f, 3000f, 0.002f, 60f), 0.25f);
                     break;
                 case SoundCue.PieceCapture:
-                    b = new Buf(0.8f);
-                    b.Add(0, Wood(760f, 0.15f, 40f), 0.9f);
-                    b.Add(0.02f, Bell(600f, 0.7f, 6f, gong: true), 0.6f);
-                    b.Add(0, Swish(0.1f, 6000f, 0.002f, 50f), 0.6f);
+                    // Đập mạnh: hai tiếng gỗ chồng nhau + tiếng trầm "bộp" + chiêng nhỏ ngân ngắn.
+                    b = new Buf(0.75f);
+                    b.Add(0, Wood(640f, 0.16f, 32f), 1f);
+                    b.Add(0.012f, Wood(980f, 0.12f, 45f), 0.8f);
+                    b.Add(0, Drum(120f, 0.25f), 0.7f);
+                    b.Add(0, Swish(0.08f, 8000f, 0.001f, 55f), 0.5f);
+                    b.Add(0.05f, Bell(Note(0, 5), 0.6f, 6f), 0.35f);
                     break;
                 case SoundCue.PieceCaptured:
-                    b = new Buf(0.9f);
-                    b.Add(0, Drum(95f, 0.5f), 0.9f);
-                    b.Add(0.05f, Pluck(Note(2, 3), 0.8f, -0.4f), 0.6f);
+                    // Bị ăn: tiếng đập như trên nhưng trầm hơn, theo sau là tiếng đàn luyến xuống.
+                    b = new Buf(0.95f);
+                    b.Add(0, Wood(520f, 0.16f, 30f), 0.9f);
+                    b.Add(0, Drum(80f, 0.5f), 0.9f);
+                    b.Add(0.08f, Pluck(Note(2, 3), 0.8f, -0.5f), 0.6f);
                     break;
                 case SoundCue.CheckGiven:
-                    b = new Buf(1.0f);
+                    b = new Buf(1.1f);
                     b.Add(0, Drum(85f, 0.45f), 1f);
-                    b.Add(0.16f, Drum(85f, 0.45f), 1f);
-                    b.Add(0.34f, Bell(Note(4, 4), 0.6f, 4f), 0.4f);
+                    b.Add(0.15f, Drum(85f, 0.45f), 1f);
+                    b.Add(0.3f, Bell(Note(4, 4), 0.8f, 3f, gong: true), 0.6f);
+                    break;
+                case SoundCue.PieceFlip:
+                    // Lật quân úp: gỗ cọ nhẹ rồi "tách" khi ngửa mặt.
+                    b = new Buf(0.3f);
+                    b.Add(0, Swish(0.12f, 2500f, 0.01f, 30f), 0.5f);
+                    b.Add(0.1f, Wood(1500f, 0.09f, 70f), 0.7f);
+                    b.Add(0.1f, Bell(Note(3, 5), 0.2f, 14f), 0.25f);
+                    break;
+                case SoundCue.InvalidMove:
+                    b = new Buf(0.22f);
+                    b.Add(0, Wood(200f, 0.18f, 30f), 0.8f);
+                    b.Add(0.07f, Wood(170f, 0.14f, 35f), 0.6f);
+                    break;
+                case SoundCue.TurnStart:
+                    b = new Buf(0.5f);
+                    b.Add(0, Bell(Note(2, 5), 0.5f, 7f), 0.35f);
+                    break;
+                case SoundCue.ClockTick:
+                    b = new Buf(0.07f);
+                    b.Add(0, Wood(2600f, 0.05f, 120f), 0.6f);
                     break;
                 case SoundCue.CheckReceived: b = new Buf(2.0f); b.Add(0, Bell(98f, 2.0f, 1.6f, gong: true), 1f); break;
                 case SoundCue.CrossRiver: b = new Buf(0.9f); b.Add(0, Splash(0.9f), 0.8f); break;

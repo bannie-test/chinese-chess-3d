@@ -92,6 +92,7 @@ namespace DanGian.Game
             switch (key)
             {
                 case "vs_bot": OpenGame<CoTuongController>("Cờ tướng"); break;
+                case "coup": OpenGame<CoTuongController>("Cờ úp").CoUp = true; break;
                 case "single": OpenGame<TamCucController>("Tam cúc · ván lẻ"); break;
                 case "run": OpenGame<TamCucController>("Tam cúc · Hành trình").RunMode = true; break;
             }
@@ -273,13 +274,16 @@ namespace DanGian.Game
             FolkUi.Divider(Divider(p.SfxLabel, p.BoardHeader, p.BotBar));
 
             GUI.Label(Gui.R(p.BoardHeader), UiLayout.SettingsViewHeader, HeaderBold);
-            bool flat = PlayerPrefs.GetInt(TamCucController.KeyFlat, 0) == 1;
+            // Bản 3D: góc nhìn bàn Tam cúc. Bản 2D (phát hành): bật / tắt đồng hồ ván cờ tướng.
+            string key = Product.Use3D ? TamCucController.KeyFlat : CoTuongController.KeyClock;
+            int current = Product.Use3D ? PlayerPrefs.GetInt(key, 0) : 1 - PlayerPrefs.GetInt(key, 1);
+            var names = UiLayout.SettingsViewNames;
             for (int i = 0; i < p.Views.Length; i++)
             {
-                bool selected = flat == (i == 1);
-                if (GUI.Button(Gui.R(p.Views[i]), UiLayout.SettingsViewNames[i], selected ? FolkUi.Skin.button : FolkUi.Toggle) && !selected)
+                bool selected = current == i;
+                if (GUI.Button(Gui.R(p.Views[i]), names[i], selected ? FolkUi.Skin.button : FolkUi.Toggle) && !selected)
                 {
-                    PlayerPrefs.SetInt(TamCucController.KeyFlat, i == 1 ? 1 : 0);
+                    PlayerPrefs.SetInt(key, Product.Use3D ? i : 1 - i);
                     AudioDirector.Instance.Play(SoundCue.UiClick);
                 }
             }

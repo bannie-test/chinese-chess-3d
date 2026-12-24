@@ -24,6 +24,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from dongho_svg import *  # noqa: E402,F401,F403
+from dongho_svg import _petal_flower  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
 RES = os.path.join(ROOT, "unity", "Assets", "DanGian", "Resources", "DanGian")
@@ -162,6 +163,31 @@ def pot_mai():
     return svg(340, 880, f'<g transform="translate(-1430 -300) scale(1.6)">{"".join(s)}</g>')
 
 
+def piece_back(side_color):
+    """Mặt lưng quân úp (Cờ úp): đĩa gỗ, vành màu bên, giữa là hoa bốn cánh khắc mực."""
+    flower = _petal_flower(80, 80, 30, side_color, side_color, HOE, rot=45, n=4)
+    return svg(160, 160, f'''<g filter="url(#khac)"><circle cx="81.5" cy="82.5" r="74" fill="#00000033"/>
+<circle cx="80" cy="80" r="74" fill="#C9A06A" stroke="{DEN}" stroke-width="4"/>
+<circle cx="80" cy="80" r="64" fill="none" stroke="{side_color}" stroke-width="8"/>
+<circle cx="80" cy="80" r="56" fill="#DDB984" stroke="{DEN}" stroke-width="2"/>
+<circle cx="80" cy="80" r="46" fill="none" stroke="{NAU}" stroke-width="1.4" stroke-dasharray="4 5"/></g>{flower}''')
+
+
+def soft_tex(kind):
+    """Dấu trên bàn cờ 2D: bóng quân, chấm nước đi, vòng ăn quân, vòng chiếu (vẽ trắng/xám để tô màu trong game)."""
+    if kind == "shadow":
+        body = ('<defs><radialGradient id="g"><stop offset="0.55" stop-color="#000" stop-opacity="0.55"/>'
+                '<stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle cx="64" cy="64" r="64" fill="url(#g)"/>')
+    elif kind == "glow":
+        body = ('<defs><radialGradient id="g"><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.95"/>'
+                '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="64" cy="64" r="64" fill="url(#g)"/>')
+    elif kind == "dot":
+        body = '<g filter="url(#khac)"><circle cx="64" cy="64" r="40" fill="#fff" stroke="#000" stroke-opacity="0.5" stroke-width="6"/></g>'
+    else:  # ring
+        body = '<g filter="url(#khac)"><circle cx="64" cy="64" r="56" fill="none" stroke="#fff" stroke-width="10"/></g>'
+    return svg(128, 128, body)
+
+
 def face_tex(expr):
     return svg(256, 256, f'<g transform="translate(128 118) scale(5)">{face(0, 0, 1, expr)}</g>')
 
@@ -197,6 +223,12 @@ def jobs():
         (UI, "mai_branch"): (480, 300, mai_branch()),
         (UI, "dao_vase"): (340, 880, vase_dao()),
         (UI, "mai_pot"): (340, 880, pot_mai()),
+        (UI, "piece_back_red"): (160, 160, piece_back(SON)),
+        (UI, "piece_back_black"): (160, 160, piece_back(DEN)),
+        (UI, "mark_shadow"): (128, 128, soft_tex("shadow")),
+        (UI, "mark_glow"): (128, 128, soft_tex("glow")),
+        (UI, "mark_dot"): (128, 128, soft_tex("dot")),
+        (UI, "mark_ring"): (128, 128, soft_tex("ring")),
     }
     for k, t in COUPLETS.items():
         j[(UI, k)] = (150, 800, couplet_tex(t))

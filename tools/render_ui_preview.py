@@ -45,7 +45,32 @@ UI_NAMES = ["paper", "drum", "disc", "frame", "divider", "corner", "shade", "but
             "icon_back", "icon_close", "coin", "track", "track_fill", "scroll_track", "scroll_thumb", "seal",
             "bubble", "bubble_call", "tail", "tail_call",
             "dao_branch", "mai_branch", "dao_vase", "mai_pot", "couplet_left", "couplet_right"]
+UI_NAMES += ["piece_back_red", "piece_back_black", "mark_shadow", "mark_glow", "mark_dot", "mark_ring"]
 UI = {n: res("UI/" + n) for n in UI_NAMES}
+TINT = {"cham": CHAM, "hoe": (226, 177, 60), "son": SON, "luc": LUC, "than": THAN, "muted": MUTED}
+_atlas = {}
+
+
+def piece_img(code, size, key):
+    """code: r|b + số PieceType (1..7), hoặc r?/b? cho quân úp. Mặt quân cắt từ tấm ghép 7 x 2 của bộ quân."""
+    if code[1] == "?":
+        return UI["piece_back_red" if code[0] == "r" else "piece_back_black"].resize((size, size), Image.LANCZOS)
+    if key not in _atlas:
+        _atlas[key] = res("CoTuong/Skins/" + key + "/pieces")
+    a = _atlas[key]
+    cw, ch = a.width / 7, a.height / 2
+    col, row = int(code[1:]) - 1, 0 if code[0] == "r" else 1
+    return a.crop((round(col * cw), round(row * ch), round((col + 1) * cw), round((row + 1) * ch))).resize((size, size), Image.LANCZOS)
+
+
+def tinted(tex, color, size, alpha=1.0):
+    t = tex.resize(size, Image.LANCZOS)
+    solid = Image.new("RGBA", t.size, color + (0,))
+    solid.putalpha(t.getchannel("A").point(lambda v: int(v * alpha)))
+    return solid
+
+
+BOARD_KEY = [None]
 COVERS = res("TamCuc/Skins/covers")
 _fonts = {}
 
@@ -266,6 +291,28 @@ def render(page, out):
             m = res("TamCuc/Scene/mat")
             ms = round(min(w, h) * 1.1)
             img.alpha_composite(m.resize((ms, round(ms * 0.62)), Image.LANCZOS), (round(w / 2 - ms / 2), round(h - ms * 0.62)))
+        elif kind == "board2d":
+            BOARD_KEY[0] = op["extra"]
+            b = res("CoTuong/Skins/" + op["extra"] + "/board").convert("RGBA")
+            sh = UI["mark_shadow"].resize((round(box[2] + 36), round(box[3] + 34)))
+            img.alpha_composite(sh, (round(box[0] - 18), round(box[1] - 10)))
+            img.alpha_composite(b.resize((round(box[2]), round(box[3])), Image.LANCZOS), (round(box[0]), round(box[1])))
+        elif kind in ("piece", "piece_lifted"):
+            size = round(box[2])
+            lifted = kind == "piece_lifted"
+            off = size * (0.12 if lifted else 0.05)
+            sh = UI["mark_shadow"].resize((round(size * 1.06),) * 2)
+            sh.putalpha(sh.getchannel("A").point(lambda v: int(v * (0.75 if lifted else 0.6))))
+            target.alpha_composite(sh, (round(box[0] + off * 0.6), round(box[1] + off)))
+            target.alpha_composite(piece_img(op["extra"], size, BOARD_KEY[0] or "classic"), (round(box[0]), round(box[1])))
+        elif kind == "mark":
+            name, col = op["extra"].split(":")
+            t = tinted(UI[name], TINT[col], (round(box[2]), round(box[3])), 0.95)
+            target.alpha_composite(t, (round(box[0]), round(box[1])))
+        elif kind == "plate_on":
+            nine(target, UI["frame"], box, (32, 32, 32, 32))
+        elif kind == "clock":
+            text(target, box, op["text"], op["font"], TINT[op["extra"]], "bold", "left", "middle", name="clock")
         elif kind == "board":
             img.paste(Image.new("RGBA", (w, h), (214, 208, 192, 255)))
             b = res("CoTuong/Skins/" + op["extra"] + "/board")

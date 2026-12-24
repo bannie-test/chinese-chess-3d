@@ -42,7 +42,8 @@ namespace DanGian.Tests
                 if (p.Touch)
                 {
                     Assert.True(p.Box.H >= UiLayout.MinTouch, $"{page}: {p.Name} thấp quá ({p.Box.H})");
-                    Assert.True(p.Box.W >= 88, $"{page}: {p.Name} hẹp quá ({p.Box.W})");
+                    // Nút có chữ rộng ít nhất 88; nút chỉ có biểu tượng (đóng ×) thì vuông, đủ cỡ ngón tay.
+                    Assert.True(p.Box.W >= (p.Text.Length > 0 ? 88 : UiLayout.MinTouch), $"{page}: {p.Name} hẹp quá ({p.Box.W})");
                 }
                 if (p.Text.Length > 0)
                 {
@@ -195,7 +196,8 @@ namespace DanGian.Tests
         {
             var modes = UiLayout.Modes(UiLayout.Game.TamCuc).Select(m => m.Key).ToArray();
             Assert.Equal(new[] { "single", "run" }, modes);
-            Assert.Single(UiLayout.Modes(UiLayout.Game.CoTuong));
+            // Cờ tướng: cờ thường và cờ úp (theo lối các bàn cờ online Việt Nam).
+            Assert.Equal(new[] { "vs_bot", "coup" }, UiLayout.Modes(UiLayout.Game.CoTuong).Select(m => m.Key).ToArray());
         }
 
         [Fact]
@@ -224,6 +226,46 @@ namespace DanGian.Tests
             var p = UiLayout.CoTuongHud(w, h);
             CheckPage("Cờ tướng trong ván", w, h, p.Parts(), p.Panel);
             Assert.True(p.Panel.Right <= w * 0.3f, $"{sw}x{sh}: bảng che bàn cờ {p.Panel}");
+        }
+
+        [Theory, MemberData(nameof(Screens))]
+        public void CoTuongTable2DFits(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var p = UiLayout.CoTuongTable(w, h);
+            CheckPage("Bàn cờ 2D", w, h, p.Parts("Cờ úp · 10 phút"), null);
+            CheckPage("Bảng tuỳ chọn ván", w, h, p.SheetParts(), p.Sheet);
+            CheckPage("Bảng kết quả ván", w, h, p.ResultParts(), p.Result);
+            // Bàn cờ giữ đúng tỉ lệ ảnh và to hết mức: cao ít nhất 85% màn, trừ màn gần vuông (4:3)
+            // khi bề ngang đã hết chỗ (hai cột bên giữ bề rộng tối thiểu).
+            Assert.Equal(UiLayout.BoardArtW / UiLayout.BoardArtH, p.Board.W / p.Board.H, 3);
+            float widthLimited = (w - 2 * (UiLayout.CoTuongSideMin + 24)) * UiLayout.BoardArtH / UiLayout.BoardArtW;
+            Assert.True(p.Board.H >= System.Math.Min(h * 0.85f, widthLimited) - 0.5f, $"{sw}x{sh}: bàn cờ nhỏ {p.Board}");
+            // Mười sáu quân đã ăn vừa dải hai hàng.
+            foreach (var card in new[] { p.Opponent, p.Me })
+                for (int i = 0; i < 16; i++) Assert.True(UiLayout.CapturedSlot(card.Captured, i).Inside(card.Captured), $"quân đã ăn {i} tràn");
+        }
+
+        [Theory]
+        [InlineData(1100, 720)]
+        [InlineData(1600, 720)]
+        [InlineData(2048, 1536)]
+        public void BoardSquareAtRoundTripsEveryPoint(int sw, int sh)
+        {
+            var (w, h) = UiLayout.Canvas(sw, sh);
+            var board = UiLayout.CoTuongTable(w, h).Board;
+            float cell = board.W / 10f;
+            for (int r = 0; r < 10; r++)
+                for (int f = 0; f < 9; f++)
+                {
+                    var (x, y) = UiLayout.BoardPoint(board, f, r);
+                    Assert.Equal(r * 9 + f, UiLayout.BoardSquareAt(board, x, y));
+                    // Chạm lệch 40% ô vẫn trúng ô đó (ngón tay không chạm đúng tâm).
+                    Assert.Equal(r * 9 + f, UiLayout.BoardSquareAt(board, x + cell * 0.4f, y - cell * 0.4f));
+                }
+            Assert.Equal(-1, UiLayout.BoardSquareAt(board, board.X + 2, board.Y + 2)); // lề bàn, không phải giao điểm
+            // Hàng 0 (bên Đỏ, người chơi) ở dưới.
+            Assert.True(UiLayout.BoardPoint(board, 0, 0).Y > UiLayout.BoardPoint(board, 0, 9).Y);
         }
 
         [Theory, MemberData(nameof(Screens))]

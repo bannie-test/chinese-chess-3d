@@ -9,7 +9,7 @@ namespace DanGian.CoTuong
     /// Một ván cờ tướng: giữ thế cờ, kiểm tra nước đi, lịch sử, điều kiện kết thúc và phát sự kiện.
     /// Chạy trên server khi đấu online; client chỉ gửi nước đi dạng ICCS.
     /// </summary>
-    public sealed class CoTuongGame
+    public sealed class CoTuongGame : ICoTuongMatch
     {
         private sealed class HistoryEntry
         {
@@ -69,6 +69,17 @@ namespace DanGian.CoTuong
         public IEnumerable<Move> LegalMovesFrom(int square) => LegalMoves.Where(m => m.From == square);
 
         public void MakeMove(string iccs) => MakeMove(Move.Parse(iccs));
+
+        public SeenPiece See(int square) => SeenPiece.Of(_position[square]);
+
+        /// <summary>Đi một nước và trả về kết quả (quân bị ăn, có chiếu không) cho màn chơi.</summary>
+        public PlayedMove Play(Move move)
+        {
+            Side mover = _position.SideToMove;
+            Piece moved = _position[move.From], captured = _position[move.To];
+            MakeMove(move);
+            return new PlayedMove(move, mover, moved, false, captured, false, _history[_history.Count - 1].GivesCheck);
+        }
 
         public void MakeMove(Move move)
         {

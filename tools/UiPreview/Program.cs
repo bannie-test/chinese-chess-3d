@@ -156,16 +156,73 @@ foreach (var (sw, sh, sname) in screens)
     ops.Add(Op("button", r.Ready, "Sẵn sàng", 20));
     Page("ready");
 
-    var ch = UiLayout.CoTuongHud(w, h);
-    ops.Add(Op("board", new Box(0, 0, w, h), "", 0, pieceKey));
-    ops.Add(Op("frame", ch.Panel));
-    ops.Add(Op("display_left", ch.Title, "Cờ tướng", 30));
-    ops.Add(Op("status", ch.Status, "Lượt bạn (Đỏ) — CHIẾU TƯỚNG!", 18, "son"));
-    ops.Add(Op("button", ch.NewGame, "Ván mới"));
-    ops.Add(Op("ghost", ch.Hint, "Gợi ý"));
-    ops.Add(Op("ghost", ch.View, "Nhìn từ trên"));
-    Back(ch.Back, "Về menu");
-    Page("ingame-cotuong");
+    // Bàn cờ 2D: một thế giữa ván (cờ thường) và một thế cờ úp đầu ván, kèm bảng tuỳ chọn và bảng kết quả.
+    foreach (var variant in new[] { "classic", "coup", "menu", "result" })
+    {
+        var t = UiLayout.CoTuongTable(w, h);
+        float ps = UiLayout.PieceSize(t.Board);
+        Box At(int sq, float k = 1f) { var (x, y) = UiLayout.BoardPoint(t.Board, sq % 9, sq / 9); return new Box(x - ps * k / 2, y - ps * k / 2, ps * k, ps * k); }
+        ops.Add(Op("backdrop_plain", new Box(0, 0, w, h)));
+        ops.Add(Op("board2d", t.Board, "", 0, pieceKey));
+        DanGian.CoTuong.ICoTuongMatch g;
+        if (variant == "coup") g = new DanGian.CoTuong.CoUpGame(3);
+        else
+        {
+            var cg = new DanGian.CoTuong.CoTuongGame(mode: DanGian.Core.MatchMode.Solo);
+            foreach (var mv in new[] { "h2e2", "h9g7", "h0g2", "i9h9", "b2b6", "b9c7", "b6e6", "a9a8" }) cg.MakeMove(mv);
+            g = cg;
+        }
+        int sel = variant == "classic" ? DanGian.CoTuong.Square.ParseIccs("e2") : -1;
+        if (variant != "coup")
+        {
+            ops.Add(Op("mark", At(DanGian.CoTuong.Square.ParseIccs("a9"), 0.55f), "", 0, "mark_ring:cham"));
+            ops.Add(Op("mark", At(DanGian.CoTuong.Square.ParseIccs("a8"), 1.35f), "", 0, "mark_glow:hoe"));
+        }
+        for (int sq = 0; sq < 90; sq++)
+        {
+            var sp = g.See(sq);
+            if (sp.IsNone || sq == sel) continue;
+            ops.Add(Op("piece", At(sq), "", 0, PieceCode(sp)));
+        }
+        if (sel >= 0)
+        {
+            foreach (var mv in g.LegalMoves.Where(m => m.From == sel))
+                ops.Add(g.See(mv.To).IsNone ? Op("mark", At(mv.To, 0.32f), "", 0, "mark_dot:luc") : Op("mark", At(mv.To, 1.08f), "", 0, "mark_ring:son"));
+            ops.Add(Op("piece_lifted", At(sel, 1.1f), "", 0, PieceCode(g.See(sel))));
+        }
+        foreach (var (card, name, red, clock, move) in new[] { (t.Opponent, "Máy · Cao thủ", false, "9:41", ""), (t.Me, "Bạn", true, "9:12", "nước 0:47") })
+        {
+            ops.Add(Op(red ? "plate_on" : "plate", card.Card));
+            ops.Add(Op("mark", card.Dot, "", 0, red ? "mark_dot:son" : "mark_dot:than"));
+            ops.Add(Op("big", card.Name, name, UiLayout.PlayerCardFont));
+            ops.Add(Op("clock", card.Clock, clock, UiLayout.ClockFont, red ? "cham" : "muted"));
+            if (move.Length > 0) ops.Add(Op("note", card.MoveClock, move, UiLayout.MoveClockFont));
+            string[] taken = red ? new[] { "b4", "b7", "b7", "b6" } : new[] { "r7" };
+            for (int i = 0; i < taken.Length; i++) ops.Add(Op("piece", UiLayout.CapturedSlot(card.Captured, i), "", 0, taken[i]));
+        }
+        ops.Add(Op("plate", t.Status));
+        ops.Add(Op("status", t.Status.Inset(14, 10), "Lượt bạn\n" + (variant == "coup" ? "Cờ úp · 10 phút" : "Cờ tướng · 10 phút"), 18, "cham"));
+        ops.Add(Op("ghost", t.Hint, "Gợi ý"));
+        ops.Add(Op("ghost", t.Menu, "Tuỳ chọn"));
+        if (variant == "menu")
+        {
+            ops.Add(Op("shade", new Box(0, 0, w, h)));
+            ops.Add(Op("frame", t.Sheet));
+            ops.Add(Op("section", t.SheetTitle, "Tuỳ chọn ván", 24));
+            ops.Add(Op("close", t.SheetClose));
+            for (int i = 0; i < t.SheetButtons.Length; i++) ops.Add(Op(i == 3 ? "button" : "ghost", t.SheetButtons[i], UiLayout.CoTuongMenuItems[i]));
+        }
+        if (variant == "result")
+        {
+            ops.Add(Op("shade", new Box(0, 0, w, h)));
+            ops.Add(Op("frame", t.Result));
+            ops.Add(Op("display", t.ResultTitle, "Bạn thắng!", 40));
+            ops.Add(Op("muted_center", t.ResultReason, "Chiếu bí Tướng máy.", 18));
+            ops.Add(Op("button", t.ResultAgain, "Ván mới", 20));
+            ops.Add(Op("ghost", t.ResultLeave, "Về menu", 20));
+        }
+        Page("ingame-cotuong-" + variant);
+    }
 
     foreach (bool sheet in new[] { false, true })
     {
@@ -204,6 +261,9 @@ foreach (var (sw, sh, sname) in screens)
         Page(sheet ? "ingame-tamcuc-menu" : "ingame-tamcuc");
     }
 }
+static string PieceCode(DanGian.CoTuong.SeenPiece p) =>
+    (p.Side == DanGian.CoTuong.Side.Red ? "r" : "b") + (p.Hidden ? "?" : ((int)p.Type).ToString());
+
 System.IO.File.WriteAllText(args.Length > 0 ? args[0] : "ui_preview.json",
     JsonSerializer.Serialize(pages, new JsonSerializerOptions { WriteIndented = false }));
 System.Console.WriteLine(pages.Count + " màn");

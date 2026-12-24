@@ -1,10 +1,17 @@
-# Tài liệu thiết kế game (GDD) — Dân Gian 3D
+# Tài liệu thiết kế game (GDD) — Dân Gian
 
 Tài liệu sống: cập nhật sau mỗi bước. Mục "Nhật ký lỗi và bài học" ghi lại lỗi gặp phải và cách phát hiện sớm hơn lần sau.
 
 ## 1. Tầm nhìn
 
-Game mobile 3D về trò chơi dân gian Việt Nam, gồm hai game trên một nền tảng chung:
+Game mobile về trò chơi dân gian Việt Nam, gồm hai game trên một nền tảng chung.
+
+**Đổi hướng 24/12: bản phát hành là game 2D.** Người chơi chạy thử bản 3D thấy không ổn, quyết định quay về 2D:
+giữ nguyên luật và logic, làm nổi bật đồ hoạ của quân cờ, lá bài và các bộ skin. Mã 3D (bàn cờ khối, gian nhà Tết,
+người ngồi quanh chiếu, nét mặt) **giữ lại trong dự án để làm tiếp sau**, nhưng sản phẩm không bật: cờ
+`Product.Use3D = false` (`src/DanGian.Presentation/CoTuongTableLayout.cs`). Bàn cờ 3D cũ lưu ở
+`Scripts/CoTuong/Archive3D/CoTuong3DController.cs`; Tam cúc luôn mở bàn nhìn từ trên, ẩn nút đổi góc nhìn.
+Các mục 2.8, 3c dưới đây mô tả phần 3D đã thiết kế, hiện không có trong bản phát hành.
 
 - **Tam cúc:** giữ nguyên nét vẽ phẳng truyền thống trên lá bài dọc dài. Lá nằm trên chiếu hoa cói, trong gian nhà ngày Tết (mục 3c).
   Chiều sâu đến từ chế độ **Hành trình**: bản đồ nhiều chặng, **lá bùa** đổi luật và **lệ làng**.
@@ -127,6 +134,33 @@ Người chơi muốn ba người ngồi quanh chiếu "biểu cảm tuỳ hứn
 
 ## 3. Cờ tướng
 
+### 3.0 Bàn cờ 2D và Cờ úp (24/12, tham khảo các bàn cờ online Việt Nam như Cờ Tướng ZingPlay)
+Bài học lấy từ ZingPlay: **tiết chế hình và tiếng**. Bàn tương phản rõ, tiếng ăn quân gắt hơn tiếng đi thường,
+báo chiếu và sắp hết giờ bằng cả màu lẫn tiếng. Không có chơi mạng (chưa có máy chủ); đối thủ là máy.
+- **Bàn 2D** (`CoTuongController`, bố cục `UiLayout.CoTuongTable`, có test trên 10 cỡ màn):
+  - Ảnh bàn và mặt quân của bộ đang dùng vẽ thẳng lên màn. Bàn cao gần hết màn; ở màn 4:3 bàn nhỏ lại vì hai cột bên
+    giữ bề rộng tối thiểu.
+  - Cột trái: thẻ máy (trên) và thẻ mình (dưới). Mỗi thẻ có chấm màu bên, tên, đồng hồ cả ván, giờ của nước đang đi,
+    và tối đa 16 quân đã ăn được. Cột phải: trạng thái lượt, nút **Gợi ý**, nút **Tuỳ chọn**.
+  - **Đi lại, Cầu hoà, Xin thua, Ván mới, Về menu** nằm trong bảng Tuỳ chọn, để tránh bấm nhầm. Xin thua phải xác nhận lần nữa.
+  - Chạm quân là **nhấc quân** lên: quân to ra, bóng đổ xa hơn. Ô đi được có chấm lục, quân ăn được có vòng son.
+    Chạm ô không đi được thì có tiếng báo. Chạm lệch tới 40% ô vẫn trúng (có test).
+  - **Nước vừa đi:** vòng chàm ở ô đi, quầng vàng ở ô đến; quân trượt 0,22 giây; quân bị ăn mờ dần dưới quân ăn.
+  - **Chiếu:** dấu "Chiếu!" son đóng giữa bàn, Tướng bị chiếu có quầng son nhấp nháy.
+- **Đồng hồ** (`TurnClock`, thuần C#, có test): 10 phút cả ván, 60 giây mỗi nước; hết một trong hai là thua.
+  Mười giây cuối chữ đỏ và tích tắc mỗi giây. Có thể tắt trong Cài đặt (mục "Đồng hồ ván cờ tướng" thay chỗ mục góc nhìn 3D).
+- **Đi lại:** lùi tới lượt mình (thường hai nửa nước). Chỉ có khi chơi đơn.
+- **Cầu hoà** (`DrawOffer`): máy nhận khi thế cân bằng (máy hơn không quá 80) sau 30 nửa nước, hoặc khi máy kém từ 200 trở lên.
+- **Cờ úp** (`CoUpBoard`, `CoUpGame`, bot `CoUpBot`; test `CoUpTests`):
+  - Hai Tướng ngửa. Mỗi bên 15 quân còn lại úp, xáo ngẫu nhiên trên đúng 15 ô xuất phát của bên đó.
+  - Quân úp đi theo loại quân của ô đang đứng (ô Xe đi như Xe...). Đi xong thì lật mặt, từ đó đi theo loại thật.
+  - Sĩ và Tượng đã lật được đi khắp bàn (Tượng vẫn bị cản mắt). Quân úp bị ăn thì lộ mặt. Không xét lặp thế cờ;
+    120 nửa nước liên tiếp không ăn quân thì hoà.
+  - Không ai biết quân úp của mình là gì cho tới khi lật. Bot chỉ thấy bàn công khai: quân úp mang loại của ô
+    và giá trị trung bình các quân chưa lật của bên đó, nên không "nhìn trộm" được (có test).
+  - Mặt lưng quân úp là đĩa gỗ khắc hoa bốn cánh kiểu Đông Hồ, vành son (Đỏ) hoặc mực (Đen).
+- Hai chế độ cùng đi qua giao diện `ICoTuongMatch`. Màn chơi không phân biệt cờ thường hay cờ úp, chỉ bot và gợi ý khác nhau.
+
 ### 3.1 Bàn cờ (bỏ bản đồ, 23/12)
 - Chỉ còn bàn cờ: ảnh bàn của bộ quân đang dùng, đặt trên tấm đế mỏng, nền trơn màu giấy dó ngả xám `#D6D0C0`.
   Thiếu ảnh thì kẻ vạch mực trên tấm giấy.
@@ -185,9 +219,14 @@ Người chơi muốn ba người ngồi quanh chiếu "biểu cảm tuỳ hứn
 
 | Sự kiện | Tín hiệu |
 |---|---|
-| Đi quân | `PieceMove` |
-| Ăn quân / bị ăn quân | `PieceCapture` / `PieceCaptured` |
-| Chiếu / bị chiếu | `CheckGiven` / `CheckReceived` |
+| Nhấc quân (chạm chọn) | `PiecePick`: tiếng gỗ khẽ, cao |
+| Đặt quân | `PieceMove`: "cạch" gỗ gọn |
+| Ăn quân / bị ăn quân | `PieceCapture`: hai tiếng gỗ chồng nhau + tiếng trầm + chiêng nhỏ (test: năng lượng 0,15 giây đầu lớn hơn đi thường 1,3 lần) / `PieceCaptured`: trầm hơn, đàn luyến xuống |
+| Chiếu / bị chiếu | `CheckGiven` (hai tiếng trống + chiêng) / `CheckReceived` (chiêng trầm) |
+| Cờ úp: lật quân | `PieceFlip` |
+| Chạm ô không đi được | `InvalidMove` |
+| Tới lượt mình | `TurnStart` (chuông nhỏ, chỉ khi nước máy không ăn, không chiếu) |
+| Mười giây cuối | `ClockTick` mỗi giây |
 | Sang sông | `CrossRiver` |
 | Thắng / thua / hoà | `GameWin` / `GameLose` / `GameDraw` |
 | Nhạc nền | `CoTuongBattle` |
@@ -381,6 +420,8 @@ Mục tiêu cho người thật: khoảng 35–45% thắng hành trình đầu.
 | 32 | Đổi phông sang Taviraj/Charmonman làm 81 test bố cục đỏ: dòng chữ cao 1,71–1,90 cỡ chữ (Alegreya 1,37), tiêu đề, phụ đề, chân trang không còn vừa ô | `font_metrics.py` + `UiLayoutTests` ngay khi đổi phông, trước khi mở Unity | Ô chữ tính bằng `UiLayout.LineHeight(cỡ)` theo phông thật, không ghi số cứng. Test vừa chữ dùng đúng đệm nút của `FolkUi` (`UiLayout.ButtonPadX/Y`) thay vì đệm riêng nhỏ hơn |
 | 33 | Ảnh trang trí (bình đào, chậu mai) bị cắt mất ngọn; chữ câu đối dài ("nguyệt") tràn ra ngoài dải giấy | Bảng ảnh tổng (contact sheet) và ảnh xem trước giao diện | Sau mỗi lần sinh ảnh thì xem bảng ảnh tổng. Chữ trong hình có khung tự đo bằng phông thật và co cỡ cho vừa, không chọn một cỡ chung |
 | 34 | Con dấu son và câu thơ đầu màn Giới thiệu bị test báo "ngoài khung" / "chồng băng tiêu đề" | `UiLayoutTests` | Phần trang trí có tiền tố `decor.`, dấu son thuộc băng tiêu đề: test có luật riêng cho chúng, không tắt kiểm tra chồng chéo cho phần còn lại |
+| 35 | Bản 3D chưa đạt sau nhiều vòng sửa (cảnh, người, mặt), người chơi quyết định quay về 2D | Người dùng chạy thử | Trước khi đầu tư đồ hoạ 3D, dựng một bản 2D chơi được và hỏi người chơi trước. Không xoá mã 3D mà tắt bằng cờ `Product.Use3D`, để quay lại được |
+| 36 | Thế cờ dựng tay trong test Cờ úp đặt hai Tướng cùng cột mà không có quân chắn, nên bên đi đã bị "lộ mặt tướng" ngay từ đầu | Test `CoUpTests` | Thế cờ dựng tay trong test: đặt hai Tướng khác cột, trừ khi đang thử chính luật lộ mặt tướng |
 | 18 | Tài sản SVG nhỏ (dưới khoảng 100 KB) không tải xuống đĩa được qua công cụ đọc tài sản | Lần nhập 11 bộ còn lại | Dùng bản trang thiết kế có thư mục `project/svg/`, đọc bằng `read_file` nhiều đường dẫn một lần: file được lưu thẳng xuống đĩa |
 | 12 | Ánh xạ ô ảnh dễ sai (gốc toạ độ UV ở dưới, thứ tự quân trong ảnh khác thứ tự enum) | Dựng lại bằng script Python cùng công thức UV rồi xem ảnh | Mọi phép cắt atlas phải có ảnh kiểm tra dựng từ đúng công thức trong code |
 

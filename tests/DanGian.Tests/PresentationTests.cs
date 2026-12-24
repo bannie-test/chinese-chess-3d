@@ -72,6 +72,29 @@ namespace DanGian.Tests
         }
 
         [Fact]
+        public void PlayedMoveCues_CoverFlipCaptureAndCheck()
+        {
+            var m = M("a3a4");
+            var flipCapture = new PlayedMove(m, Side.Red, new Piece(Side.Red, PieceType.Horse), true, new Piece(Side.Black, PieceType.Soldier), true, true);
+            Assert.Equal(new[] { SoundCue.PieceFlip, SoundCue.PieceCapture, SoundCue.CheckGiven }, CoTuongCues.ForPlayed(flipCapture, Side.Red, GameStatus.Ongoing));
+            Assert.Equal(new[] { SoundCue.PieceFlip, SoundCue.PieceCaptured, SoundCue.CheckReceived }, CoTuongCues.ForPlayed(flipCapture, Side.Black, GameStatus.Ongoing));
+            var quiet = new PlayedMove(m, Side.Black, new Piece(Side.Black, PieceType.Chariot), false, Piece.None, false, false);
+            Assert.Equal(new[] { SoundCue.PieceMove }, CoTuongCues.ForPlayed(quiet, Side.Red, GameStatus.Ongoing));
+            // Kết ván thì báo thắng/thua, không báo chiếu nữa.
+            Assert.Equal(new[] { SoundCue.PieceCapture, SoundCue.GameWin },
+                CoTuongCues.ForPlayed(new PlayedMove(m, Side.Red, new Piece(Side.Red, PieceType.Chariot), false, new Piece(Side.Black, PieceType.Horse), false, true), Side.Red, GameStatus.RedWins));
+        }
+
+        [Fact]
+        public void CaptureSoundsHeavierThanAPlainMove()
+        {
+            // Ăn quân phải "đầm" hơn đi thường: năng lượng 0,15 giây đầu lớn hơn rõ.
+            static double Energy(SoundCue c) => ProceduralAudio.Samples(c).Take(ProceduralAudio.Rate * 15 / 100).Sum(x => (double)x * x);
+            Assert.True(Energy(SoundCue.PieceCapture) > 1.3 * Energy(SoundCue.PieceMove));
+            Assert.True(Energy(SoundCue.PieceMove) > Energy(SoundCue.PiecePick));
+        }
+
+        [Fact]
         public void ProceduralAudio_EveryCueIsAudibleAndClean()
         {
             foreach (SoundCue cue in System.Enum.GetValues(typeof(SoundCue)))

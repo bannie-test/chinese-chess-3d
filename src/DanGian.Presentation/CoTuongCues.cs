@@ -36,6 +36,24 @@ namespace DanGian.Presentation
             return cues;
         }
 
+        /// <summary>
+        /// Âm thanh cho một nước đã đi (cờ thường và cờ úp): lật quân, ăn / bị ăn hoặc đặt quân, qua sông,
+        /// rồi kết ván hoặc chiếu. Nước của đối phương ăn quân mình là "bị ăn".
+        /// </summary>
+        public static IReadOnlyList<SoundCue> ForPlayed(PlayedMove r, Side viewer, GameStatus status)
+        {
+            var cues = new List<SoundCue>(4);
+            bool mine = r.Mover == viewer;
+            if (r.Revealed) cues.Add(SoundCue.PieceFlip);
+            cues.Add(r.IsCapture ? (mine ? SoundCue.PieceCapture : SoundCue.PieceCaptured) : SoundCue.PieceMove);
+            if (CrossesRiver(r.Mover, r.Move)) cues.Add(SoundCue.CrossRiver);
+            if (status != GameStatus.Ongoing)
+                cues.Add(status == GameStatus.Draw ? SoundCue.GameDraw
+                    : (status == GameStatus.RedWins) == (viewer == Side.Red) ? SoundCue.GameWin : SoundCue.GameLose);
+            else if (r.GivesCheck) cues.Add(mine ? SoundCue.CheckGiven : SoundCue.CheckReceived);
+            return cues;
+        }
+
         /// <summary>Nước đi đưa quân từ phần sân nhà sang phần sân đối phương.</summary>
         public static bool CrossesRiver(Side side, Move move) =>
             Square.OnOwnHalf(side, Square.Rank(move.From)) && !Square.OnOwnHalf(side, Square.Rank(move.To));

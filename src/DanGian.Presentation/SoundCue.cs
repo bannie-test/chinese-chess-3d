@@ -48,6 +48,9 @@ namespace DanGian.Presentation
         StageFail,
 
         // ---- Cờ tướng ----
+        /// <summary>Nhấc quân lên (chạm chọn quân): tiếng gỗ khẽ, cao.</summary>
+        PiecePick,
+        /// <summary>Đặt quân xuống ô trống: tiếng "cạch" gỗ sơn mài, gọn.</summary>
         PieceMove,
         /// <summary>Mình ăn quân đối phương.</summary>
         PieceCapture,
@@ -59,6 +62,14 @@ namespace DanGian.Presentation
         CheckReceived,
         /// <summary>Một quân sang sông lần đầu (vượt qua giữa bàn).</summary>
         CrossRiver,
+        /// <summary>Cờ úp: quân úp đi lần đầu và lật mặt.</summary>
+        PieceFlip,
+        /// <summary>Chạm vào ô không đi được khi đang cầm quân.</summary>
+        InvalidMove,
+        /// <summary>Tới lượt mình.</summary>
+        TurnStart,
+        /// <summary>Sắp hết giờ: tích tắc mỗi giây trong 10 giây cuối.</summary>
+        ClockTick,
         GameWin,
         GameLose,
         GameDraw,
