@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <!-- netstandard2.1: Unity 6.x (Mono và CoreCLR thử nghiệm đều dừng ở .NET Standard 2.1 / C# 9). net10.0: server, công cụ, test. -->
-    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
-    <RootNamespace>DanGian.Cosmetics</RootNamespace>
-  </PropertyGroup>
-</Project>
