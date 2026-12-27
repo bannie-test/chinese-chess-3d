@@ -1,4 +1,4 @@
-import { h, t, pick, store, sfx, playMusic, button, soundButton, backLink, dialog, choice, skinPicker } from "../ui.js";
+import { h, t, pick, store, sfx, playMusic, button, soundButton, backLink, dialog, choice, skinPicker, iconButton, buzz, preload } from "../ui.js";
 import { CHESS_SKINS, asset, byId } from "../skins.js";
 import { Game, RED, BLACK, fromOf, toOf, encode, rowOf, colOf } from "./engine.js";
 
@@ -52,16 +52,17 @@ export function mountChess(app) {
   const moves = h("ol", { class: "moves", tabindex: "0", "aria-label": t("Biên bản ván cờ", "Move record") });
   const lost = { [RED]: h("div", { class: "lost" }), [BLACK]: h("div", { class: "lost" }) };
   const title = h("p", { class: "skin-title" });
-  const undoBtn = button(t("Đi lại", "Undo"), undo), hintBtn = button(t("Gợi ý", "Hint"), askHint), resignBtn = button(t("Xin thua", "Resign"), resign);
+  const undoBtn = iconButton("undo", t("Đi lại", "Undo"), undo), hintBtn = iconButton("hint", t("Gợi ý", "Hint"), askHint), resignBtn = iconButton("flag", t("Xin thua", "Resign"), resign);
 
   const page = h("main", { class: "chess" },
     h("div", { class: "board-wrap" }, board),
     h("section", { class: "panel" },
-      h("div", { class: "bar" }, backLink(), h("h1", {}, t("Cờ tướng", "Chinese chess")), soundButton()),
+      h("div", { class: "bar" }, backLink(), h("h1", {}, t("Cờ tướng", "Chinese chess")),
+        iconButton("skins", t("Đổi bộ cờ", "Change set"), chooseSkin, "tool compact"), iconButton("book", t("Luật chơi", "Rules"), rules, "tool compact"), soundButton()),
       status, lost[RED], lost[BLACK],
-      h("div", { class: "actions" }, undoBtn, hintBtn, resignBtn, button(t("Ván mới", "New game"), setup, "primary")),
+      h("div", { class: "actions controls" }, undoBtn, hintBtn, resignBtn, iconButton("fresh", t("Ván mới", "New game"), setup, "primary")),
       moves,
-      h("div", { class: "foot" }, title, h("div", { class: "actions" }, button(t("Đổi bộ cờ", "Change set"), chooseSkin), button(t("Luật chơi", "Rules"), rules)))));
+      h("div", { class: "foot" }, title, h("div", { class: "actions" }, iconButton("skins", t("Đổi bộ cờ", "Change set"), chooseSkin), iconButton("book", t("Luật chơi", "Rules"), rules)))));
   app.replaceChildren(page);
 
   const flipped = () => opts.mode === "bot" && opts.side === BLACK;
@@ -78,6 +79,8 @@ export function mountChess(app) {
 
   function layPieces() {
     piecesLayer.replaceChildren(); els.clear();
+    // Màn hẹp: quân mỗi bên ăn được nằm sát phía bên đó, một hàng trên và một hàng dưới bàn.
+    lost[flipped() ? BLACK : RED].dataset.at = "top"; lost[flipped() ? RED : BLACK].dataset.at = "bottom";
     game.pos.board.forEach((v, s) => { if (v) { const el = face(v); place(el, s); els.set(s, el); piecesLayer.append(el); } });
     cells.forEach((c, s) => place(c, s));
   }
@@ -110,7 +113,7 @@ export function mountChess(app) {
     const rows = [];
     for (let i = 0; i < game.log.length; i += 2) rows.push(h("li", {}, h("span", {}, game.log[i].note), h("span", {}, game.log[i + 1]?.note || "")));
     moves.replaceChildren(...(rows.length ? rows : [h("li", { class: "empty" }, t("Nước đi sẽ ghi ở đây, ví dụ P2-5.", "Moves appear here, for example P2-5."))]));
-    moves.scrollTop = moves.scrollHeight;
+    moves.scrollTop = moves.scrollHeight; moves.scrollLeft = moves.scrollWidth;
     undoBtn.disabled = !game.log.some((e) => human(e.side));
     hintBtn.disabled = resignBtn.disabled = !!over || thinking;
   }
@@ -131,8 +134,11 @@ export function mountChess(app) {
     el.getBoundingClientRect(); // để trình duyệt nhận vị trí cũ trước khi trượt
     place(el, to);
     selected = -1; targets = []; hint = null;
-    sfx(e.captured ? "PieceCapture" : "PieceMove");
-    if (e.check && !game.result) setTimeout(() => sfx("CheckGiven", 0.5), 160);
+    // Tiếng dằn quân rơi đúng lúc quân trượt tới ô; tiếng ăn quân đã có sẵn đoạn vút 0,17 giây ở đầu.
+    const against = opts.mode === "bot" && e.side !== opts.side;
+    if (e.captured) { sfx(against ? "PieceCaptured" : "PieceCapture", 0.85, 0.03); setTimeout(() => buzz(against ? [30, 40, 30] : 35), 180); }
+    else setTimeout(() => sfx("PieceMove", 0.75, 0.05), 170);
+    if (e.check && !game.result) setTimeout(() => { sfx(against ? "CheckReceived" : "CheckGiven", 0.7); buzz([20, 60, 40]); }, 430);
     save();
     if (game.result) finish(); else next();
   }
@@ -156,7 +162,7 @@ export function mountChess(app) {
     hint = null;
     if (v * game.side > 0 && s !== selected) {
       selected = s; targets = game.legal().filter((m) => fromOf(m) === s).map(toOf);
-      sfx("PiecePick", 0.5);
+      sfx("PiecePick", 0.6, 0.05);
     } else { selected = -1; targets = []; }
     refresh();
   }
@@ -218,6 +224,7 @@ export function mountChess(app) {
   function begin(next_) {
     stopThinking(); opts = next_; store.set("chess.opts", opts);
     game = new Game(); selected = -1; targets = []; hint = null; focusAt = flipped() ? 4 : 85;
+    sfx("GameStart", 0.6);
     save(); layPieces(); next();
   }
 
@@ -242,6 +249,7 @@ export function mountChess(app) {
   applySkin(byId(CHESS_SKINS, store.get("chess.skin", "dong_ho")));
   document.title = t("Cờ tướng", "Chinese chess");
   playMusic("chess");
+  preload(["PiecePick", "PieceMove", "PieceCapture", "PieceCaptured", "CheckGiven", "CheckReceived"]);
   const saved = store.get("chess.game", null);
   try {
     if (saved?.moves.length) {

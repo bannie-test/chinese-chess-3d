@@ -1,4 +1,4 @@
-import { h, t, pick, store, sfx, playMusic, button, soundButton, backLink, dialog, choice, skinPicker } from "../ui.js";
+import { h, t, pick, store, sfx, playMusic, button, soundButton, backLink, dialog, choice, skinPicker, iconButton } from "../ui.js";
 import { CARD_SKINS, asset, byId } from "../skins.js";
 import { Deal, TYPE, IS_RED, chungLevel, settle, viewOf } from "./engine.js";
 import { choose } from "./ai.js";
@@ -18,7 +18,7 @@ export function mountTamCuc(app) {
   const status = h("p", { class: "status", role: "status" }), actions = h("div", { class: "actions" });
   const page = h("main", { class: "tamcuc" },
     h("div", { class: "bar" }, backLink(), h("h1", {}, t("Tam cúc", "Tam cuc")),
-      h("div", { class: "actions" }, button(t("Đổi bộ bài", "Change deck"), chooseSkin), button(t("Luật chơi", "Rules"), rules), button(t("Chiếu mới", "New table"), setup), soundButton())),
+      h("div", { class: "actions" }, iconButton("skins", t("Đổi bộ bài", "Change deck"), chooseSkin, "tool"), iconButton("book", t("Luật chơi", "Rules"), rules, "tool"), iconButton("fresh", t("Chiếu mới", "New table"), setup, "tool"), soundButton())),
     seats, h("div", { class: "prompt" }, status, actions), hand);
   app.replaceChildren(page);
 

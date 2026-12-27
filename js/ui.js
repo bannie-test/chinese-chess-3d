@@ -34,7 +34,8 @@ const music = new Audio();
 music.loop = true; music.volume = 0.22; music.preload = "none";
 export const isSoundOn = () => soundOn;
 export function setSound(on) { soundOn = on; store.set("sound", on); if (on) playMusic(wanted); else music.pause(); }
-export async function sfx(name, volume = 0.6) {
+/** Phát tiếng; pitch lệch ngẫu nhiên một chút để các nước đi không nghe y hệt nhau. */
+export async function sfx(name, volume = 0.6, vary = 0) {
   if (!soundOn) return;
   try {
     ctx ??= new AudioContext();
@@ -43,9 +44,16 @@ export async function sfx(name, volume = 0.6) {
       buffers.set(name, fetch(new URL(`../assets/audio/${name}.wav`, import.meta.url)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)));
     }
     const src = ctx.createBufferSource(), gain = ctx.createGain();
-    src.buffer = await buffers.get(name); gain.gain.value = volume;
+    src.buffer = await buffers.get(name); gain.gain.value = volume; src.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
     src.connect(gain).connect(ctx.destination); src.start();
   } catch { buffers.delete(name); }
+}
+/** Rung nhẹ trên điện thoại khi có va chạm lớn; tắt cùng với âm thanh. */
+export function buzz(pattern) { if (soundOn && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(pattern); }
+/** Nạp sẵn để tiếng đầu tiên không bị trễ. */
+export function preload(names) {
+  if (!soundOn) return;
+  for (const n of names) fetch(new URL(`../assets/audio/${n}.wav`, import.meta.url)).catch(() => {});
 }
 export function playMusic(name) {
   wanted = name;
@@ -58,6 +66,8 @@ addEventListener("pointerdown", () => { if (wanted && soundOn && music.paused) p
 document.addEventListener("visibilitychange", () => { if (document.hidden) music.pause(); else if (wanted) playMusic(wanted); });
 
 const ICONS = {
+  skins: "M4 8l9-3 5 13-9 3zM13 5l6 1v11", book: "M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v14", fresh: "M20 11a8 8 0 10-2 6M20 5v6h-6",
+  undo: "M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-2", hint: "M9 18h6M10 21h4M8 14a6 6 0 118 0c-1 1-1 2-1 4H9c0-2 0-3-1-4z", flag: "M6 21V4M6 5h12l-3 4 3 4H6",
   back: "M15 5l-7 7 7 7", close: "M6 6l12 12M18 6L6 18",
   sound: "M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11", mute: "M4 10v4h4l5 4V6l-5 4zM17 10l4 4M21 10l-4 4",
 };
@@ -69,6 +79,8 @@ export function icon(name) {
   return s;
 }
 export const button = (label, onclick, cls = "", attrs = {}) => h("button", { type: "button", class: "btn " + cls, onclick, ...attrs }, label);
+/** Nút có biểu tượng; màn hẹp chỉ hiện biểu tượng nếu mang lớp "tool". */
+export const iconButton = (name, label, onclick, cls = "") => h("button", { type: "button", class: "btn with-icon " + cls, title: label, "aria-label": label, onclick }, icon(name), h("span", {}, label));
 export function soundButton() {
   const b = h("button", { type: "button", class: "btn icon-btn", onclick: () => { setSound(!soundOn); paint(); } });
   const paint = () => { b.replaceChildren(icon(soundOn ? "sound" : "mute")); b.setAttribute("aria-label", soundOn ? t("Tắt âm thanh", "Mute sound") : t("Bật âm thanh", "Turn sound on")); };

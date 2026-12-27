@@ -25,6 +25,7 @@ js/ui.js, js/skins.js đồ nghề giao diện, âm thanh; danh mục skin và m
 js/chess/             engine.js (luật), ai.js (máy), worker.js, view.js (giao diện)
 js/tamcuc/            engine.js (luật, điểm), ai.js (bot), view.js (giao diện)
 assets/               ảnh, âm thanh, phông
+tools/make_sounds.py   dựng lại tiếng quân cờ, trống, chiêng (cần Python và numpy)
 tests/                kiểm thử bằng node --test
 ```
 
